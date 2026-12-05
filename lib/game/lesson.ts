@@ -24,7 +24,12 @@ export function lessonFacts(s:GameState){
  const fresh=s.tests?.mission===s.mission&&s.tests.hash===sourceHash(fs);
  const trial=!!fresh&&s.tests!.checks.length===MISSIONS[s.mission].checkNames.length&&s.tests!.checks.every(c=>c.passed);
  // Measured proof can accept equivalent markup and CSS that the introductory token patterns cannot describe.
- return {sign:isCafeName(/<h1\b[^>]*>([^<]*)<\/h1>/i.exec(fs['index.html']??'')?.[1]??'')||(s.mission===0&&trial),size:/\.menu-grid\s*\{[^}]*width:\s*100%/.test(fs['style.css']??'')||(s.mission===0&&trial),rule,serve:rule&&s.gameplay.servedCustomers===3,route,keep,trial,deliver:s.completed.includes(s.mission),fresh:!!fresh};
+ const cafeChecks=fresh&&s.mission===0?s.tests!.checks:[];
+ const measured=(index:number)=>cafeChecks.find(check=>check.name===MISSIONS[0].checkNames[index])?.passed;
+ const phone=measured(1),desktop=measured(2);
+ const sign=measured(0)??isCafeName(/<h1\b[^>]*>([^<]*)<\/h1>/i.exec(fs['index.html']??'')?.[1]??'');
+ const size=phone!==undefined&&desktop!==undefined?phone&&desktop:/\.menu-grid\s*\{[^}]*width:\s*100%/.test(fs['style.css']??'');
+ return {sign:sign||(s.mission===0&&trial),size:size||(s.mission===0&&trial),rule,serve:rule&&s.gameplay.servedCustomers===3,route,keep,trial,deliver:s.completed.includes(s.mission),fresh:!!fresh};
 }
 export function resumeLesson(s:GameState):LessonStep{
  const facts=lessonFacts(s);

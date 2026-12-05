@@ -31,6 +31,8 @@ with sync_playwright() as pw:
   page.locator('.pc-shortcuts').get_by_role('button',name='Messages',exact=True).click()
   expect(page.locator('.pc-mail-toast')).to_have_count(0)
   page.locator('.message-body>.primary-button').click()
+  expect(page.get_by_test_id('customer-before-screen')).to_be_visible()
+  page.get_by_test_id('coach-manual-setup').click()
   commands=[]
   for _ in range(10):
    if page.get_by_test_id('coach-inspect').is_visible():break
@@ -51,6 +53,18 @@ with sync_playwright() as pw:
   assert page.evaluate('(k)=>JSON.parse(localStorage.getItem(k)).completed',KEY)==[]
   page.screenshot(path=str(OUT/'manual-terminal-setup.png'))
   report['checks'].append({'manualSetupCommands':commands,'setupDoesNotCompleteMission':True})
+
+  page.get_by_test_id('coach-inspect-menu').click()
+  editor=page.get_by_test_id('coach-source-editor')
+  expect(editor.locator('header strong')).to_have_text('style.css')
+  draft=editor.locator('textarea')
+  draft.fill(draft.input_value().replace('width: 960px','width: calc(100% - 0px)'))
+  page.get_by_test_id('coach-apply').click()
+  page.get_by_test_id('coach-source-test').click()
+  expect(editor.locator('header strong')).to_have_text('index.html')
+  expect(page.get_by_test_id('client-brief').locator('[data-done=true]')).to_have_count(1)
+  expect(page.get_by_test_id('coach-deliver')).to_have_count(0)
+  report['checks'].append({'layoutFirst':True,'partialRepairDoesNotDeliver':True})
 
   page.locator('.pc-shortcuts').get_by_role('button',name='Terminal',exact=True).click()
   field=page.locator('.pc-window[data-window=terminal] .terminal-form input')
