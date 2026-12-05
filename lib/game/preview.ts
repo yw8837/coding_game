@@ -37,9 +37,9 @@ function measure(files:Files,width:number):Promise<Measurement>{return new Promi
 
 export async function checkLayout(files:Files,targetColor?:string):Promise<Check[]>{
  try{const [mobile,desktop]=await Promise.all([measure(files,360),measure(files,1024)]);return [
-  {name:MISSIONS[0].checkNames[0],passed:mobile.title&&desktop.title,detail:mobile.title&&desktop.title?'HTML의 큰 제목에 카페 이름이 표시돼요.':'index.html의 h1 태그 사이에 모노 카페를 넣어 주세요.'},
-  {name:MISSIONS[0].checkNames[1],passed:!mobile.overflow&&mobile.visible,detail:mobile.overflow?'style.css의 .menu-grid 너비를 100%로 바꿔 360px 화면에 맞춰 주세요.':!mobile.visible?'메뉴 3개의 이름과 주문 버튼을 모두 보이게 해 주세요. 주문 버튼 높이는 44px 이상이어야 해요.':`화면 360px / 콘텐츠 ${mobile.scrollWidth}px · 메뉴 ${mobile.cards}개`},
-  {name:MISSIONS[0].checkNames[2],passed:desktop.row&&!desktop.overflow&&desktop.visible,detail:desktop.row&&!desktop.overflow&&desktop.visible?'PC에서 세 메뉴가 같은 줄에 있습니다.':!desktop.visible?'메뉴 3개의 이름과 주문 버튼을 모두 보이게 해 주세요. 주문 버튼 높이는 44px 이상이어야 해요.':desktop.overflow?'style.css의 .menu-grid 너비를 100%로 바꿔 360px 화면에 맞춰 주세요.':'PC에서는 메뉴를 세 열로 유지해 주세요.'},
+  {name:MISSIONS[0].checkNames[0],passed:mobile.title&&desktop.title,detail:mobile.title&&desktop.title?'HTML의 큰 제목에 카페 이름이 표시돼요.':'손님 휴대폰에 부탁받은 가게 이름이 보이지 않아요. 화면의 간판을 확인해 보세요.'},
+  {name:MISSIONS[0].checkNames[1],passed:!mobile.overflow&&mobile.visible,detail:mobile.overflow?'휴대폰에서 메뉴가 화면 오른쪽으로 잘려요. 옆으로 밀지 않고 세 음료를 볼 수 있어야 해요.':!mobile.visible?'메뉴 3개의 이름과 주문 버튼을 모두 보이게 해 주세요. 주문 버튼 높이는 44px 이상이어야 해요.':`화면 360px / 콘텐츠 ${mobile.scrollWidth}px · 메뉴 ${mobile.cards}개`},
+  {name:MISSIONS[0].checkNames[2],passed:desktop.row&&!desktop.overflow&&desktop.visible,detail:desktop.row&&!desktop.overflow&&desktop.visible?'PC에서 세 메뉴가 같은 줄에 있습니다.':!desktop.visible?'메뉴 3개의 이름과 주문 버튼을 모두 보이게 해 주세요. 주문 버튼 높이는 44px 이상이어야 해요.':desktop.overflow?'PC에서도 메뉴가 화면 오른쪽으로 잘려요. 넓은 화면에서 세 음료가 한 줄에 들어오는지 확인해 보세요.':'PC에서는 메뉴를 세 열로 유지해 주세요.'},
  ...(targetColor?[{name:'선택한 버튼 색상',passed:mobile.colors.length===3&&desktop.colors.length===3&&[...mobile.colors,...desktop.colors].every(c=>c===targetColor),detail:'모든 주문 버튼의 실제 배경색을 확인합니다.'}]:[]),
  ];}catch(e){return [...MISSIONS[0].checkNames,...(targetColor?['선택한 버튼 색상']:[])].map(name=>({name,passed:false,detail:(e as Error).message}));}
 }

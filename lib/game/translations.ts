@@ -4,6 +4,9 @@ import {translateZh} from './zh.ts';
 export type Language='ko'|'en'|'ja'|'zh';
 // Each row is Korean ¦ English ¦ Japanese. Source/code and commands are never translated.
 const rows=String.raw`
+손님 휴대폰에 부탁받은 가게 이름이 보이지 않아요. 화면의 간판을 확인해 보세요.¦The customer can’t see the requested café name. Check the sign on the page.¦お客さんのスマホに依頼された店名が表示されていません。画面の看板を確認しましょう。
+휴대폰에서 메뉴가 화면 오른쪽으로 잘려요. 옆으로 밀지 않고 세 음료를 볼 수 있어야 해요.¦The menu spills past the right edge of the phone. Customers should see all three drinks without scrolling sideways.¦スマホではメニューの右側が切れています。横にスクロールせずに3品すべてを見られるようにしましょう。
+PC에서도 메뉴가 화면 오른쪽으로 잘려요. 넓은 화면에서 세 음료가 한 줄에 들어오는지 확인해 보세요.¦The menu spills past the right edge on desktop. Check whether all three drinks fit in one row on a wide screen.¦PCでもメニューの右側が切れています。広い画面で3品すべてが横一列に収まるか確認しましょう。
 현재 저장한 파일을 검사합니다. 결과는 이 터미널 아래에 표시됩니다.¦Checking your saved files. Results will appear below in this terminal.¦保存済みのファイルを検査します。結果はこのターミナルの下部に表示されます。
 style.css의 .menu-grid 너비를 100%로 바꿔 360px 화면에 맞춰 주세요.¦In style.css, set the width of .menu-grid to 100% so it fits the 360px screen.¦style.css の .menu-grid の幅を 100% にして、360px の画面に収めましょう。
 메뉴 3개의 이름과 주문 버튼을 모두 보이게 해 주세요. 주문 버튼 높이는 44px 이상이어야 해요.¦Make all three menu names and their order buttons visible. Each order button must be at least 44px tall.¦3 品すべての名前と注文ボタンを表示してください。各ボタンの高さは 44px 以上必要です。
