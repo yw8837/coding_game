@@ -1,3 +1,4 @@
+import {authoredDiagnostic} from './authored-diagnostic.ts';
 import {authoredWidthsFit,type AuthoredLayoutRule} from './authored-css-layout.ts';
 import authoredRuntime from '../../desktop/authored-runtime.json' with {type:'json'};
 export const AUTHORED_RUNTIME=authoredRuntime.source;
@@ -228,7 +229,7 @@ export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredL
  const csp=extras?.csp?extras.csp.replace(/script-src ([^;]*)/,(_match,policy:string)=>'script-src '+policy.replace("'unsafe-inline'","'nonce-"+AUTHORED_NONCE+"'")):AUTHORED_CSP;
  const tail=extras?.tail?.replaceAll('<script>','<script nonce="'+AUTHORED_NONCE+'">')??'';
  const script=parsed.format==='webapp'&&parsed.htmlValid&&parsed.projectValid&&parsed.widgetsReady?`<script nonce="${AUTHORED_NONCE}" id="authored-app-data" type="application/json">${scriptJson(data)}</script><script nonce="${AUTHORED_NONCE}">${AUTHORED_RUNTIME}</script>`:'';
- const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${parsed.htmlValid?parsed.bodyHtml:'<main><p>'+escape(parsed.diagnostics[0]??'Check your HTML.')+'</p></main>'}${script}${tail}</body>\n</html>\n`;
+ const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${parsed.htmlValid?parsed.bodyHtml:'<main><p>'+escape(authoredDiagnostic(parsed.diagnostics[0]??'Check your HTML.',language))+'</p></main>'}${script}${tail}</body>\n</html>\n`;
  if(new TextEncoder().encode(result).byteLength>MAX_AUTHORED_HTML_BYTES){if(options?.draft)return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escape(AUTHORED_CSP)}"></head><body><p>The preview exceeds 512 KiB. Import smaller images or shorten the content.</p></body></html>`;throw Error('The exported HTML exceeds 512 KiB. Import smaller images or shorten the content.');}
  return result;
 }

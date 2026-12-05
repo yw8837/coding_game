@@ -1,4 +1,4 @@
-"""Cafe source-editing playthrough with real checks, three sequential locales.
+"""Cafe source-editing playthrough with real checks, all four supported locales.
 Functional QA only, not a study of novice learning or enjoyment.
 """
 from playwright.sync_api import sync_playwright, expect
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True)
     reports = []
     try:
-        for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP')]:
+        for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP'), ('zh', 'zh-CN')]:
             c = b.new_context(viewport={'width': 1366, 'height': 768}, locale=locale)
             p = c.new_page()
             p.set_default_timeout(12000)
@@ -99,7 +99,7 @@ with sync_playwright() as pw:
             assert '달빛 빵집' in json.dumps(state(p)['machines']['local']['files'], ensure_ascii=False)
             assert p.get_by_test_id('coach-source-editor').locator('header strong').inner_text() == 'index.html'
             assert p.get_by_test_id('coach-hint').count() == 0
-            name = {'ko': '모노 카페', 'en': 'Mono Cafe', 'ja': 'モノカフェ'}[lang]
+            name = {'ko': '모노 카페', 'en': 'Mono Cafe', 'ja': 'モノカフェ', 'zh': '莫诺咖啡馆'}[lang]
             write(p, wrong.replace('달빛 빵집', name), save=False)
             source(p).focus()
             source(p).press('End')
@@ -190,7 +190,7 @@ with sync_playwright() as pw:
                 click(p, 'career-test')
                 assert state(p)['gameplay']['career']['proofs']['bakery-price']['passed'] is False
                 assert state(p)['gameplay']['career']['completed'] == []
-                p.get_by_role('tab', name={'ko': '파일', 'en': 'Files', 'ja': 'ファイル'}[lang], exact=True).click()
+                p.get_by_role('tab', name={'ko': '파일', 'en': 'Files', 'ja': 'ファイル', 'zh': '文件'}[lang], exact=True).click()
                 editor = p.locator('.career-editor textarea')
                 expect(editor).to_be_visible()
                 draft = json.loads(editor.input_value())
