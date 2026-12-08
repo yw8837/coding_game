@@ -14,7 +14,7 @@ cacheDir: ${SITES_PNPM_SHARED_STORE:-.sites-runtime/pnpm-store}/policy-cache
 enableGlobalVirtualStore: false
 patchedDependencies:
   "braces@3.0.3": patches/braces@3.0.3.patch
-  "minimatch@11.0.1": patches/minimatch@11.0.1.patch
+  "minimatch@11.0.10": patches/minimatch@11.0.10.patch
 # Reuse store files with clones or hardlinks before falling back to copies.
 packageImportMethod: auto
 # The explicit installer owns dependency setup, including restored workspaces.
@@ -25,8 +25,10 @@ packageExtensions:
     peerDependencies:
       next: "16.4.5"
 overrides:
+  "cross-spawn": "7.1.2"
+  "terser": "5.51.4"
   "esbuild": "0.28.1"
-  "ws": "8.21.0"
+  "ws": "8.23.1"
   "undici": "7.30.1"
   "js-yaml": "4.3.2"
   "@babel/core": "7.29.6"
@@ -42,4 +44,4 @@ overrides:
   "zod": "4.6.7"
   "zod-validation-error": "4.0.2"
   "satori": "0.33.5"
-  "minimatch": "11.0.1"
+  "minimatch": "11.0.10"
