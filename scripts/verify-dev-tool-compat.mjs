@@ -25,7 +25,7 @@ for (const [entry, ...dependencies] of chains) {
   const match = require(file);
   const manifestPath = require.resolve('minimatch/package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  assert.equal(manifest.version, '11.0.1');
+  assert.equal(manifest.version, '11.0.10');
   assert.equal(typeof match, 'function', `${entry}: legacy CommonJS API`);
   assert.equal(match.minimatch, match);
   for (const [input, pattern, expected] of cases) {
