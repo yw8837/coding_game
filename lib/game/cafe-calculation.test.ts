@@ -23,10 +23,10 @@ test('cafe arithmetic accepts simple ASI and multiline equivalent expressions',(
 });
 
 test('ASI support does not turn a bare return or missing separator into a valid result',()=>{
- for(const body of ['return\n price * quantity','return /* newline\n comment */ price * quantity','const total = price * quantity return total','const total = price *\n return total']){
-  assert.throws(()=>calculateTotal('function calculateTotal(price, quantity) { '+body+' }'));
+ for(const body of ['return\n price * quantity','return  \r\n price * quantity','return /* newline\n comment */ price * quantity','const total = price * quantity return total','const total = price *\n return total']){
+  assert.throws(()=>calculateTotal('function calculateTotal(price, quantity) { '+body+' }',4500,3));
  }
- assert.equal(calculateTotal('function calculateTotal(price, quantity) { return (\n price * quantity\n); }',5000,2),10000);
+ assert.equal(calculateTotal('function calculateTotal(price, quantity) { return(\n price * quantity\n); }',5000,2),10000);
 });
 
 test('cafe checks reject a training-only rule and preserve the four saved check names',()=>{

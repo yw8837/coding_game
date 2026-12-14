@@ -71,7 +71,7 @@ export function calculateTotal(code:string,price:number,quantity:number):number{
  // Support ASI only at a new declaration or return; arithmetic continues across other lines.
  const statements=match[1].trim().split(/;|\r?\n(?=\s*(?:const\b|let\b|return\b))/).map(x=>x.trim()).filter(Boolean);
  if(statements.length>20)throw new Error('이 실습에서는 20개 이하의 문장을 지원합니다.');
- for(const st of statements){if(returned)throw new Error('return 다음 문장은 이 실습에서 지원하지 않습니다.');const decl=st.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+)$/);if(decl){if(Object.hasOwn(vars,decl[1]))throw new Error('이미 선언한 변수입니다.');vars[decl[1]]=expr(decl[2]);continue;}const ret=st.match(/^return[ \t]+([^\r\n][\s\S]*)$/);if(ret){result=expr(ret[1]);returned=true;continue;}throw new Error('지원 범위: const/let 변수 선언과 return 산술식.');}
+ for(const st of statements){if(returned)throw new Error('return 다음 문장은 이 실습에서 지원하지 않습니다.');const decl=st.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+)$/);if(decl){if(Object.hasOwn(vars,decl[1]))throw new Error('이미 선언한 변수입니다.');vars[decl[1]]=expr(decl[2]);continue;}const ret=st.match(/^return\b[ \t]*(\S[\s\S]*)$/);if(ret){result=expr(ret[1]);returned=true;continue;}throw new Error('지원 범위: const/let 변수 선언과 return 산술식.');}
  if(!returned)throw new Error('return으로 합계를 돌려주세요.');return result;
 }
 
