@@ -45,7 +45,13 @@ test('JavaScript receives a request illustration, never a guessed packing of its
 });
 
 test('invalid configuration cannot fabricate a current packing',()=>{
- for(const config of [{},{'pricing.json':'{'},{'pricing.json':'{"unitPrice":1800,"packSize":0,"packPrice":10000}'},{...files,'solution-mode.json':'{"mode":"wrong"}'}]){
+ const invalidFiles:Record<string,string>[]=[
+  {},
+  {'pricing.json':'{'},
+  {'pricing.json':'{"unitPrice":1800,"packSize":0,"packPrice":10000}'},
+  {...files,'solution-mode.json':'{"mode":"wrong"}'},
+ ];
+ for(const config of invalidFiles){
   const model=bakeryPacking(config,6);
   assert.equal(model.source,'unavailable');assert.equal(model.current,null);
   assert.deepEqual(model.target,{size:6,boxes:1,singles:0});

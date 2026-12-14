@@ -10,15 +10,15 @@ export type CafeReturnKind='bakery-price'|'library-loans';
 const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
 /** Read only actual completed jobs whose saved files still satisfy their contract. */
-export function deliveredWork(state:Host):DeliveredWork[]{
- return CAREER_JOBS.filter(job=>state.gameplay.career.completed.includes(job.id)).flatMap(job=>{
+export function deliveredWork(state:Host,ids:readonly string[]=state.gameplay.career.completed):DeliveredWork[]{
+ return CAREER_JOBS.filter(job=>ids.includes(job.id)&&state.gameplay.career.completed.includes(job.id)).flatMap(job=>{
   const prefix='/home/dev/jobs/'+job.id+'/',files=Object.fromEntries(Object.entries(state.machines.local.files).filter(([path])=>path.startsWith(prefix)).map(([path,value])=>[path.slice(prefix.length),value]));
   return evaluateCareer(job.id,files).passed?[{job,files}]:[];
  });
 }
 
 export function cafeReturns(state:Host):DeliveredWork[]{
- return deliveredWork(state).filter(({job})=>job.id==='bakery-price'||job.id==='library-loans').sort((a,b)=>state.gameplay.career.completed.indexOf(a.job.id)-state.gameplay.career.completed.indexOf(b.job.id));
+ return deliveredWork(state,['bakery-price','library-loans']).sort((a,b)=>state.gameplay.career.completed.indexOf(a.job.id)-state.gameplay.career.completed.indexOf(b.job.id));
 }
 
 /** Reuse the repaired rule in a new café order/table scenario, inside the existing interpreter. */
