@@ -60,6 +60,22 @@ function attributes(tag:string):Record<string,string> {
  while((match=re.exec(body))){const name=match[1].toLowerCase();if(Object.hasOwn(attrs,name))throw new Error('duplicate HTML attribute');attrs[name]=match[2]??match[3]??match[4]??'';}
  return attrs;
 }
+export function bakeryRule(files:Record<string,string>){
+    const c=json(files,'pricing.json'),unit=numeric(c.unitPrice),size=integer(c.packSize,1,100),pack=numeric(c.packPrice);
+    const total=(n:number)=>Math.floor(n/size)*pack+(n%size)*unit;
+    return {size,pack,total};
+}
+export function libraryRule(files:Record<string,string>){
+    const c=json(files,'policy.json'),limit=integer(c.limit,1,20),inclusive=flag(c.inclusive),overdue=flag(c.allowOverdue);
+    const eligible=(borrowed:number,requested:number,days:number)=>(inclusive?borrowed+requested<=limit:borrowed+requested<limit)&&(overdue||days===0);
+    return eligible;
+}
+export function deliveryRule(files:Record<string,string>){
+    const c=json(files,'delivery.json'),base=integer(c.base),per=integer(c.perKm),free=integer(c.freeAt),max=numeric(c.maxKm);
+    const fee=(km:number,total:number)=>km>max?'unavailable':total>=free?0:base+per*km;
+    return {fee,max};
+}
+
 /** Pure, bounded interpreters only. User files are data, never executable JS/Python/HTML. */
 export function evaluateCareer(id:string,files:Record<string,string>):CareerEvaluation {
  const job=CAREER_JOBS.find(j=>j.id===id);if(!job)return bad('unknown job');
@@ -72,8 +88,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
   const unchanged=(path:string,columns:string[],numbers:string[]=[])=>sameRecords(csv(files,path,columns),csv(job.files,path,columns),columns,numbers);
   switch(id){
    case 'bakery-price':{
-    const c=json(files,'pricing.json'),unit=numeric(c.unitPrice),size=integer(c.packSize,1,100),pack=numeric(c.packPrice);
-    const total=(n:number)=>Math.floor(n/size)*pack+(n%size)*unit;
+    const {size,pack,total}=bakeryRule(files);
     const boxReceipt='13,600 − 2 × 1,800';
     [0,6,8].forEach((n,i)=>add(`${n}개 합계`,`${n} rolls total`,`${n}個合計`,[0,10000,13600][i],total(n),n===6?boxReceipt:undefined));
     add('낱개 1개','One single','単品1個',1800,total(1));
@@ -85,8 +100,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     add('10개 합계','Ten rolls total','10個合計',17200,total(10));break;
    }
    case 'library-loans':{
-    const c=json(files,'policy.json'),limit=integer(c.limit,1,20),inclusive=flag(c.inclusive),overdue=flag(c.allowOverdue);
-    const eligible=(borrowed:number,requested:number,days:number)=>(inclusive?borrowed+requested<=limit:borrowed+requested<limit)&&(overdue||days===0);
+    const eligible=libraryRule(files);
     add('2권 + 1권, 연체 없음','2 + 1 books, no overdue','2冊+1冊、延滞なし',true,eligible(2,1,0));
     add('3권 + 1권, 연체 없음','3 + 1 books, no overdue','3冊+1冊、延滞なし',false,eligible(3,1,0));
     add('0권 + 1권, 연체 1일','0 + 1 books, one day overdue','0冊+1冊、延滞1日',false,eligible(0,1,1));break;
@@ -174,8 +188,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     add('수업 수','Class count','講座数',3,rows.length);break;
    }
    case 'delivery-fees':{
-    const c=json(files,'delivery.json'),base=integer(c.base),per=integer(c.perKm),free=integer(c.freeAt),max=numeric(c.maxKm);
-    const fee=(km:number,total:number)=>km>max?'unavailable':total>=free?0:base+per*km;
+    const {fee,max}=deliveryRule(files);
     add('3km · 5,000원 주문','3km · order 5,000','3km · 注文5,000',2900,fee(3,5000));
     add('10km · 20,000원 주문','10km · order 20,000','10km · 注文20,000',0,fee(10,20000));
     add('11km · 30,000원 주문','11km · order 30,000','11km · 注文30,000','unavailable',fee(11,30000));

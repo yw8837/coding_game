@@ -35,6 +35,16 @@ function measure(files:Files,width:number):Promise<Measurement>{return new Promi
  frame.srcdoc=previewDocument(files);document.body.appendChild(frame);
 });}
 
+export async function inspectMenu(html:string,css:string){
+ const files={'index.html':html,'style.css':css};
+ const [phone,desktop]=await Promise.all([measure(files,360),measure(files,1024)]);
+ return {
+  overflow:phone.overflow?phone.scrollWidth-360:0,
+  visible:phone.visible,
+  row:desktop.row&&desktop.visible&&!desktop.overflow,
+ };
+}
+
 export async function checkLayout(files:Files,targetColor?:string):Promise<Check[]>{
  try{const [mobile,desktop]=await Promise.all([measure(files,360),measure(files,1024)]);return [
   {name:MISSIONS[0].checkNames[0],passed:mobile.title&&desktop.title,detail:mobile.title&&desktop.title?'HTML의 큰 제목에 카페 이름이 표시돼요.':'손님 휴대폰에 부탁받은 가게 이름이 보이지 않아요. 화면의 간판을 확인해 보세요.'},

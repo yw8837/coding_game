@@ -1,8 +1,37 @@
 'use client';
 import {useState} from 'react';
 import Image from 'next/image';
+import type {CareerCheck} from '@/lib/game/career-evaluation';
 
 type Translate=(ko:string,en:string,ja:string,zh:string)=>string;
+
+export function EventDesk({checks,tr}:{checks:CareerCheck[];tr:Translate}){
+ const [sent,setSent]=useState(false);
+ const [reopened,setReopened]=useState(false);
+ const [list,registration,stored]=checks;
+ const accepted=registration.actual==='201';
+ const booked=accepted&&(!reopened||stored.actual==='1');
+ return <section className="customer-evidence event-desk" data-testid="event-desk">
+  <h4>{tr('동네 축제 참가 신청','Neighborhood festival sign-up','まちのお祭りの参加申込','社区庆典报名')}</h4>
+  <p>{tr('신청 후 페이지를 다시 열어 보세요. 내 이름이 남아 있나요?','Sign up, then reopen the page. Is your name still on the list?','申し込んでからページを開き直しましょう。名前は残っていますか？','报名后重新打开页面。名单上还有你的名字吗？')}</p>
+  <div className="evidence-accounts">
+   <button type="button" className="outline-button" disabled={sent&&!reopened}
+    onClick={()=>{setSent(true);setReopened(false);}}>
+    {tr('참가 신청','Sign up','参加する','报名')}
+   </button>
+   <button type="button" className="outline-button" disabled={!sent||reopened}
+    onClick={()=>setReopened(true)}>{tr('다시 열기','Reopen page','開き直す','重新打开')}</button>
+  </div>
+  <div role="status" data-testid="event-result">
+   <code>{sent&&!reopened?'POST /api/rsvp · '+registration.actual:'GET /api/events · '+list.actual}</code>
+   {(!sent||reopened)&&list.actual!=='200'?tr('행사 목록을 불러올 수 없어요.','Event list unavailable.','一覧を読み込めません。','无法加载活动列表。')
+    :!sent?tr('아직 신청하지 않았어요.','You haven’t signed up yet.','まだ申し込んでいません。','尚未报名。')
+    :!accepted?tr('신청을 받지 못했어요.','Sign-up failed.','申し込みに失敗しました。','报名失败。')
+    :booked?tr('참가자 명단에 내 이름이 있어요.','You’re on the list.','参加者名簿に名前があります。','你在名单上。')
+    :tr('새로 열자 신청이 사라졌어요.','Your entry disappeared on reload.','開き直すと申し込みが消えました。','重新打开后，报名记录消失了。')}
+  </div>
+ </section>;
+}
 
 export function PhotoCounter({lioAlbum,tr}:{lioAlbum:string;tr:Translate}){
  const [account,setAccount]=useState<'Mina'|'Lio'>('Mina');

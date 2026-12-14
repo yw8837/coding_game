@@ -83,3 +83,16 @@
 .coach-client-brief { display:flex; flex-wrap:wrap; gap:6px 20px; max-width:1000px; margin:0 auto 14px; padding:0; list-style:none; font-size:13px; color:#dbe4ec; }
 .coach-client-brief span { margin-inline-end:6px; }
 .coach-client-brief li[data-done="true"] { color:#9ddcb3; }
+.menu-fit {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 4px 16px;
+ margin: 0 12px 10px;
+ min-height: 22px;
+ font-size: 12px;
+ line-height: 1.65;
+ color: #c6d6e1;
+}
+.menu-fit [data-ok=false] { color: #ffc28c; }
+.menu-fit [data-ok=true] { color: #93e4b6; }
+.menu-fit [data-ok=true]::before { content: '✓ '; }

@@ -72,7 +72,7 @@ function validInput(id:string,input:unknown):input is CodeValue {
  });
  return false;
 }
-function expected(id:string,input:CodeValue):CodeValue {
+export function careerExpected(id:string,input:CodeValue):CodeValue {
  const x=input as Record<string,CodeValue>;
  if(id==='bakery-price'){const n=x.quantity as number;return Math.floor(n/6)*10000+(n%6)*1800;}
  if(id==='library-loans')return (x.borrowed as number)+(x.requested as number)<=3&&x.overdueDays===0;
@@ -183,7 +183,7 @@ function diagnose(id:string,input:CodeValue,want:CodeValue,result:CodeResult):Lo
  return answerHint(id,input,want,result.value)??L('반환값이 기대값과 달라요. 이 입력을 "다른 입력으로 직접 실행"에 넣고 반환값과 기대값을 비교해 보세요.','The return value differs from the expected value. Paste this input into "Try another input" and compare the two.','戻り値が期待値と違います。この入力を「別の入力で試す」に入れて、戻り値と期待値を比べてみましょう。');
 }
 function run(id:string,source:string,input:CodeValue):CareerCodeRun {
- const result=runCode(source,input),want=expected(id,input),passed=!result.error&&equal(result.value,want);
+ const result=runCode(source,input),want=careerExpected(id,input),passed=!result.error&&equal(result.value,want);
  return {input,expected:want,actual:result.value,error:result.error,steps:result.steps,passed,diagnosis:passed?null:diagnose(id,input,want,result)};
 }
 export function runCareerCode(id:string,source:string,inputText:string):CareerCodeRun {

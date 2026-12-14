@@ -16,7 +16,7 @@ export function coachEdit(state:GameState,key:CoachEdit,value:string):Extract<Ac
  }
  if(key==='size'){
   if(!/^\d{2,3}%$/.test(value)||parseInt(value)<50||parseInt(value)>180)return null;
-  return replace('style.css',/(\.menu-grid\s*\{[^}]*?\bwidth\s*:)\s*[^;]+;/,(_all,start)=>start+' '+value+';');
+  return replace('style.css',/(\.menu-grid\s*\{(?:[^}]*?;)?\s*width\s*:)\s*[^;]+;/,(_all,start)=>start+' '+value+';');
  }
  if(key==='rule'){
   if(!['*','+','-','/'].includes(value))return null;
@@ -47,7 +47,7 @@ export function coachDraftEdit(state:GameState,stage:CoachStage,draft:string):Ex
 }
 /** Locating selects existing source only, so it works without writing a solution. */
 export function coachRepairSelection(stage:CoachStage,source:string):[number,number]|null {
- const pattern=stage==='sign'?/<h1\b[^>]*>([^<]*)<\/h1>/i:stage==='size'?/\.menu-grid\s*\{[^}]*?\bwidth\s*:\s*([^;]+)/:stage==='rule'?/return\s+([^;\n}]+)/:stage==='route'?/^MENU_PATH\s*=\s*(.*)$/m:stage==='keep'?/^SAVE_ORDERS\s*=\s*(.*)$/m:null;
+ const pattern=stage==='sign'?/<h1\b[^>]*>([^<]*)<\/h1>/i:stage==='size'?/\.menu-grid\s*\{(?:[^}]*?;)?\s*width\s*:\s*([^;]+)/:stage==='rule'?/return\s+([^;\n}]+)/:stage==='route'?/^MENU_PATH\s*=\s*(.*)$/m:stage==='keep'?/^SAVE_ORDERS\s*=\s*(.*)$/m:null;
  const match=pattern?.exec(source);if(!match)return null;
  const start=match.index+match[0].lastIndexOf(match[1]);return [start,start+match[1].length];
 }

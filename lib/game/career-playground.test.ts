@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {CAREER_SCENARIOS,careerScenarios} from './career-playground.ts';
+import {tryShop,type ShopTrial} from './shop-trials.ts';
 
 test('all eighteen client scenes expose real failing starter cases and working delivered cases',()=>{
  assert.equal(Object.keys(CAREER_SCENARIOS).length,18);
@@ -13,8 +14,33 @@ test('all eighteen client scenes expose real failing starter cases and working d
   const fixed=careerScenarios(job.id,exampleSolution(job.id))!;
   assert.ok(fixed.cases.length>=3);assert.ok(fixed.cases.every(check=>check.passed),job.id);
   assert.equal(fixed.unavailable,false);
-  for(const lang of ['ko','en','ja'] as const){assert.ok(fixed.title[lang]);assert.ok(fixed.action[lang]);}
+  for(const lang of ['ko','en','ja','zh'] as const){assert.ok(fixed.title[lang]);assert.ok(fixed.action[lang]);}
  }
+});
+test('free counter trials expose boundaries without changing files or granting proof',()=>{
+ const cases:[ShopTrial,number|boolean|string][]=[
+  [{id:'bakery-price',input:{quantity:5}},9000],
+  [{id:'bakery-price',input:{quantity:13}},21800],
+  [{id:'library-loans',input:{borrowed:1,requested:2,overdueDays:0}},true],
+  [{id:'library-loans',input:{borrowed:0,requested:1,overdueDays:1}},false],
+  [{id:'delivery-fees',input:{km:10,total:20000}},0],
+  [{id:'delivery-fees',input:{km:10.5,total:40000}},'unavailable'],
+ ];
+ for(const [trial,actual] of cases){
+  const files=CAREER_JOBS.find(job=>job.id===trial.id)!.files;
+  const before=JSON.stringify(files);
+  assert.equal(tryShop(trial,files)?.passed,false);
+  assert.equal(JSON.stringify(files),before);
+  assert.deepEqual(tryShop(trial,exampleSolution(trial.id)),{actual,passed:true});
+  assert.equal(tryShop(trial,{}),null);
+ }
+ const order:ShopTrial={id:'bakery-price',input:{quantity:13}};
+ const js={'solution.js':'function solve(input) { return input.quantity * 1800; }'};
+ assert.deepEqual(tryShop(order,js),{actual:23400,passed:false});
+ js['solution.js']='function solve(input) { return Math.floor(input.quantity/6)*10000 + input.quantity%6*1800; }';
+ assert.deepEqual(tryShop(order,js),{actual:21800,passed:true});
+ js['solution.js']='function solve(input) { while(true) {} }';
+ assert.equal(tryShop(order,js),null);
 });
 test('malformed source shows a file error rather than a fabricated successful client result',()=>{
  for(const job of CAREER_JOBS){const scene=careerScenarios(job.id,{})!;assert.equal(scene.unavailable,true);assert.equal(scene.cases.length,1);assert.equal(scene.cases[0].passed,false);}

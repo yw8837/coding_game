@@ -29,3 +29,63 @@
 .customer-evidence [role="status"]:not(:empty) { margin-top: 8px; }
 .coach-attachment { margin: 0 0 10px; }
 .coach-attachment .coach-phone { width: min(100%, 360px); margin: 8px 0; }
+.shop-trial {
+ grid-column: 1 / -1;
+ min-width: 0;
+ display: grid;
+ grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+ border: 1px solid #526278;
+ border-radius: 9px;
+ overflow: hidden;
+ background: #101e2a;
+ color: #f4f1e6;
+}
+.career-playground { container-type: inline-size; }
+.trial-art {
+ background-image: url('/game-art/shop-windows.png');
+ background-size: auto 309%;
+ background-position: 50% 0.65%;
+ background-repeat: no-repeat;
+ min-height: 145px;
+}
+.library-loans .trial-art { background-position: 50% 50%; }
+.delivery-fees .trial-art { background-position: 50% 99.35%; }
+.trial-body { padding: 14px; min-width: 0; }
+.trial-body h4 { margin: 0 0 12px; font-size: 14px; line-height: 1.45; text-wrap: pretty; }
+.trial-inputs { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; }
+.trial-dial {
+ display: grid;
+ flex: 1 1 115px;
+ min-width: 0;
+ grid-template-columns: minmax(0, 1fr) auto;
+ align-items: baseline;
+ gap: 3px 6px;
+ font-size: 12px;
+}
+.trial-dial b { color: var(--scene); font: 700 16px var(--mono); }
+.trial-dial input { grid-column: 1/-1; width: 100%; cursor: pointer; height: 26px; margin: 0; accent-color: var(--scene); }
+.trial-late { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.trial-late input { width: 17px; height: 17px; accent-color: var(--scene); }
+.trial-slip {
+ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+ margin-top: 10px; padding-top: 10px; border-top: 1px dashed #4b6171;
+}
+.trial-slip span { font-size: 11px; color: #bfd0db; min-width: 0; }
+.trial-slip b { display: block; margin-top: 2px; color: white; font-size: 17px; overflow-wrap: anywhere; }
+.trial-slip strong { display: flex; gap: 5px; align-items: center; color: #ffbd87; font-size: 12px; }
+.trial-slip strong[data-ok=true] { color: #7ee4b6; }
+.trial-slip svg { flex-shrink: 0; }
+.event-desk [role=status] { display: flex; flex-wrap: wrap; gap: 7px 16px; font-size: 14px; }
+.event-desk code { color: var(--scene); }
+.career-scenario-controls .coach-text-button { display: block; margin-top: 8px; }
+.coach-phone:has([data-draft=true]) { outline: 2px solid #ffcf87; outline-offset: 3px; }
+@container (max-width: 540px) {
+ .shop-trial { grid-template-columns: 1fr; }
+ .trial-art { min-height: 0; aspect-ratio: 3 / 1; }
+ .career-scenario-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+ .career-scenario-ticket>div { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+ .trial-slip span:last-of-type b { animation: trial-print 145ms ease-out; }
+ @keyframes trial-print { from { transform: translateY(-3px); opacity: .55; } }
+}

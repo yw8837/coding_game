@@ -5,6 +5,14 @@ import {assist} from './assisted.ts';
 import {coachEdit,coachEditIssue,coachDraftEdit,coachRepairSelection,type CoachEdit} from './coach-edit.ts';
 import {coachStage} from './coach.ts';
 
+test('locating the menu width skips max-width even when it comes first',()=>{
+ const css='.menu-grid { max-width: 100%; width: 960px; }';
+ const range=coachRepairSelection('size',css);
+ assert.ok(range);
+ assert.equal(css.slice(...range),'960px');
+ assert.equal(coachRepairSelection('size','.menu-grid { max-width: 100%; }'),null);
+});
+
 test('novice edits write typed values to actual files without granting completion or replacing other work',()=>{
  let s=assist(createGame(),'prepare');s=act(s,{type:'inspect-preview',mobile:true,quantity:0});
  const edit=(key:CoachEdit,value:string)=>{const a=coachEdit(s,key,value);assert.ok(a);s=act(s,a);};
