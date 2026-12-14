@@ -29,6 +29,39 @@ def write(p, content, save=True):
         click(p, 'coach-apply')
 
 
+def assert_phone_viewport(p, test_id, scaled=False):
+    selector = f'[data-testid="{test_id}"]'
+    phone = p.get_by_test_id(test_id)
+    expect(phone).to_be_visible()
+    expect(p.frame_locator(selector).locator('body')).to_be_visible()
+    p.wait_for_function("""({selector,scaled}) => {
+        const frame = document.querySelector(selector);
+        if (!frame || frame.clientWidth !== 360) return false;
+        const screen = frame.parentElement;
+        const width = frame.getBoundingClientRect().width;
+        return width <= screen.getBoundingClientRect().width + 1 && (!scaled || width < 350);
+    }""", arg={'selector': selector, 'scaled': scaled})
+    assert p.frame_locator(selector).locator('html').evaluate('() => window.innerWidth') == 360
+
+
+def assert_repair_target(p, filename):
+    expect(p.get_by_test_id('coach-source-editor').locator('header strong')).to_have_text(filename)
+    heading = p.locator('.coach-heading h1').inner_text()
+    expect(p.locator('#mission-sidebar .quest-next>strong')).to_have_text(heading)
+    expect(p.locator('#mission-sidebar .quest-target code')).to_have_text(filename)
+    expect(p.locator('.pc-compact-quest .quest-target code')).to_have_text(filename)
+
+
+def assert_counter_order(p, price, cups, charged, status):
+    click(p, f'counter-trial-price-{price}')
+    click(p, f'counter-trial-cups-{cups}')
+    expect(p.get_by_test_id(f'counter-trial-price-{price}')).to_have_attribute('aria-pressed', 'true')
+    expect(p.get_by_test_id(f'counter-trial-cups-{cups}')).to_have_attribute('aria-pressed', 'true')
+    expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-status', status)
+    expect(p.get_by_test_id('counter-trial-charged')).to_have_text(f'{charged:,} ₩')
+    expect(p.get_by_test_id('counter-trial-correct')).to_have_text(f'{price*cups:,} ₩')
+
+
 def acknowledge_reward(p):
     p.locator('[role=dialog] .primary-button').click()
     # Level-up is a real second modal, not an automatic timed notification.
@@ -67,8 +100,27 @@ with sync_playwright() as pw:
             legacy.evaluate('(el)=>el.remove()')
             p.locator('.pc-shortcuts button').filter(has=p.locator('svg.lucide-message-circle')).click()
             p.locator('.message-body>.primary-button').click()
+            assert_phone_viewport(p, 'customer-before-screen')
+            phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
+            assert_phone_viewport(p, 'customer-before-screen', scaled=True)
+            phone_scale.evaluate('(el)=>el.remove()')
             click(p, 'coach-prepare')
-            click(p, 'coach-inspect')
+            assert_phone_viewport(p, 'coach-saved-preview')
+            click(p, 'coach-inspect-menu')
+            assert_repair_target(p, 'style.css')
+            menu_original = source(p).input_value()
+            write(p, menu_original.replace('width: 960px', 'width: 100%'), save=False)
+            expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
+            phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
+            assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
+            assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
+            phone_scale.evaluate('(el)=>el.remove()')
+            # Resume drops only the UI choice and unsaved draft; source and inspection persist.
+            p.reload(wait_until='networkidle')
+            click(p, 'title-continue')
+            click(p, 'quest-task-action')
+            assert_repair_target(p, 'index.html')
+            assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
 
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-goal').is_visible()
@@ -104,6 +156,15 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')).to_have_text(name)
             assert '달빛 빵집' in json.dumps(state(p)['machines']['local']['files'], ensure_ascii=False)
+            phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
+            assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
+            phone_scale.evaluate('(el)=>el.remove()')
+            tests_before_draft = state(p)['tests']
+            source(p).press('Control+Enter')
+            expect(p.get_by_test_id('coach-save-reminder')).to_be_visible()
+            expect(p.get_by_test_id('coach-source-test')).to_be_disabled()
+            assert state(p)['tests'] == tests_before_draft
+            assert '달빛 빵집' in json.dumps(state(p)['machines']['local']['files'], ensure_ascii=False)
             click(p, 'restore-starter')
             expect(source(p)).to_have_value(original)
             source(p).press('Control+z')
@@ -117,8 +178,12 @@ with sync_playwright() as pw:
             p.get_by_test_id('coach-source-editor').scroll_into_view_if_needed()
             p.screenshot(path=str(out / f'{lang}-source-edit-150pct.png'))
             assert p.locator('.cafe-coach').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+            assert_phone_viewport(p, 'coach-saved-preview')
             zoom_style.evaluate('(el)=>el.remove()')
-            click(p, 'coach-apply')
+            source(p).press('Control+s')
+            expect(p.get_by_test_id('coach-save-reminder')).to_have_count(0)
+            assert_repair_target(p, 'style.css')
+            assert name in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/index.html']
             css = source(p).input_value()
             fit = p.get_by_test_id('menu-fit')
             expect(fit.locator('span').first).to_have_attribute('data-ok', 'false')
@@ -148,13 +213,34 @@ with sync_playwright() as pw:
             click(p, 'coach-inspect')
             assert p.get_by_test_id('coach-apply').is_disabled()
             broken = source(p).input_value()
-            write(p, broken.replace('price + quantity', '13500'))
+            assert_counter_order(p, 4500, 3, 4503, 'mismatch')
+            assert_counter_order(p, 5000, 2, 5002, 'mismatch')
+            assert_counter_order(p, 5500, 6, 5506, 'mismatch')
+            constant = broken.replace('price + quantity', '13500')
+            assert constant != broken
+            write(p, constant, save=False)
+            assert_counter_order(p, 4500, 3, 13500, 'match')
+            assert_counter_order(p, 5000, 2, 13500, 'mismatch')
+            assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
+            assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
+            source(p).press('Control+Enter')
+            expect(p.get_by_test_id('coach-save-reminder')).to_be_visible()
+            source(p).press('Control+s')
+            expect(p.get_by_test_id('coach-apply')).to_be_disabled()
             click(p, 'coach-source-test')
             p.get_by_test_id('coach-check-feedback').wait_for()
             assert any(not check['passed'] for check in state(p)['tests']['checks'])
             assert state(p)['completed'] == [0]
             assert p.get_by_test_id('coach-hint').count() == 0
-            write(p, '// alternate authored program\nfunction calculateTotal(price, quantity) {\n  const cups = quantity;\n  const amount = cups * price;\n  return amount;\n}\n')
+            alternate = '// alternate authored program\nfunction calculateTotal(price, quantity) {\n  const cups = quantity\n  const amount = cups * price\n  return amount\n}\n'
+            write(p, alternate, save=False)
+            for price, cups in [(4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
+                assert_counter_order(p, price, cups, price*cups, 'match')
+            assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == constant
+            assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
+            expect(p.get_by_test_id('coach-source-test')).to_be_disabled()
+            source(p).press('Control+s')
+            assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == alternate
             click(p, 'coach-serve')
             assert p.locator('.coach-retry').is_visible()
             for qty, target in [(2, '9,000'), (3, '15,000'), (1, '5,500')]:
@@ -240,7 +326,9 @@ with sync_playwright() as pw:
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
                 'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'alternateCssMeasured': True,
-                'alternateProgramPassed': True, 'constantAnswerRejected': True, 'hintsManualOnly': True,
+                'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
+                'counterDraftBrokenConstantAndCorrect': True, 'constantAnswerRejected': True, 'hintsManualOnly': True,
+                'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
                 'errors': errors, 'functionalTestOnly': True})
             c.close()

@@ -13,6 +13,7 @@ import '../../app/career-code.css';
 import '../../app/game-art.css';
 import '../../app/release.css';
 import '../../app/coach.css';
+import '../../app/counter-trial.css';
 import '../../app/learning.css';
 import '../../app/code-lab.css';
 import '../../app/challenges-hub.css';

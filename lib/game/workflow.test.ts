@@ -11,6 +11,13 @@ test('desktop app objectives lead through all chapters without assisted solution
  const replacements:Record<string,string>={sign:'모노 카페',size:'100%',rule:'*',route:'/api/menu',keep:'True'};
  for(let n=0;n<100&&s.completed.length<3;n++){
   const q=currentTask(s);visited.push(q.id);copy.add(q.title);copy.add(q.detail);
+  if(['sign','size','rule','route','keep'].includes(q.id)){
+   for(const language of ['ko','en','ja','zh'] as const){
+    const detail=translate(q.detail,language);
+    if(language!=='ko')assert.notEqual(detail,q.detail,`${q.id}: ${language} goal needs a translation`);
+    assert.doesNotMatch(detail,/960px|100%|False|True|\/api\/menu|\*|모노 카페|Mono Cafe|モノカフェ|莫诺咖啡馆/,`${q.id}: ${language} objective must leave the repair to the player`);
+   }
+  }
   if(q.command){const result=runCommand(s,q.command);assert.equal(result.error,false,q.id+': '+result.output);s=result.state;}
   else if(q.id==='message'){s=act(s,{type:'read-message',id:['welcome','chapter-two','chapter-three'][s.mission]});s=act(s,{type:'accept'});}
   else if(q.id==='repo')s=act(s,{type:'discover',what:'repo'});

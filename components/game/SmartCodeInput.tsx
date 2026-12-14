@@ -7,7 +7,7 @@ import {isKeystrokeKey} from '@/lib/game/audio-feedback';
 import {playGameFeedback} from './useGameFeedback';
 export type SmartCodeHandle={undo:()=>void;redo:()=>void;complete:()=>void;select:(start:number,end:number)=>void;replace:(text:string)=>void};
 type Edit={text:string;start:number;end:number};
-export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string;onChange:(value:string)=>void;onTest:()=>void;onScroll:(event:UIEvent<HTMLTextAreaElement>)=>void}>(function SmartCodeInput({file,value,onChange,onTest,onScroll},ref){
+export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string;onChange:(value:string)=>void;onSave?:()=>void;onTest:()=>void;onScroll:(event:UIEvent<HTMLTextAreaElement>)=>void}>(function SmartCodeInput({file,value,onChange,onSave,onTest,onScroll},ref){
  const field=useRef<HTMLTextAreaElement>(null),histories=useRef<Record<string,{undo:Edit[];redo:Edit[]}>>({}),composing=useRef(false);
  const [options,setOptions]=useState<Completion[]>([]),[active,setActive]=useState(0);
  const stack=()=>histories.current[file]??(histories.current[file]={undo:[],redo:[]});
@@ -26,7 +26,7 @@ export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string
   const el=e.currentTarget,start=el.selectionStart,end=el.selectionEnd,mod=e.ctrlKey||e.metaKey;
   if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();return;}
   if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
-  if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();setOptions([]);return;}
+  if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();setOptions([]);onSave?.();return;}
   if(mod&&e.key==='Enter'){e.preventDefault();setOptions([]);onTest();return;}
   if(e.ctrlKey&&e.code==='Space'){e.preventDefault();complete();return;}
   if(options.length){

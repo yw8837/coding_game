@@ -5,7 +5,7 @@ import {careerRouteCount} from '@/lib/game/career-progress';
 import {careerCurrent,careerNext} from '@/lib/game/career';
 import {CAREER_JOBS} from '@/lib/game/career-content';
 import {DEMO_SAMPLE_JOB} from '@/lib/game/edition';
-import {coachStage,COACH_COPY} from '@/lib/game/coach';
+import {coachStage,coachRepair,COACH_COPY} from '@/lib/game/coach';
 import {questGuidance} from '@/lib/game/quest-guidance';
 import {questProgress,type QuestProgress} from '@/lib/game/quest-progress';
 import {CampaignGoal} from './CampaignGoal';
@@ -29,6 +29,11 @@ function ProgressTrail({progress}:{progress:QuestProgress}){
 function TaskTarget({task,target=task.app}:{task:Task;target?:string}){
  const lang=useLanguage(),names:Record<string,[string,string,string]>={repair:['수리 작업','Repair workspace','修理作業'],career:['의뢰 센터','Contracts','依頼センター'],messages:['메시지','Messages','メッセージ'],browser:['브라우저','Browser','ブラウザー'],computer:['컴퓨터','Computer','コンピューター'],editor:['에디터','Editor','エディター'],terminal:['터미널','Terminal','ターミナル'],server:['서버','Server','サーバー'],api:['API','API','API'],achievements:['초대장','Invitation','招待状'],python:['Python 자동화','Python automation','Python自動化'],sql:['SQL 데이터베이스','SQL database','SQLデータベース'],challenges:['코딩 연습실','Coding lab','コーディング練習室']};
  return <p className="quest-target"><span>{(task.id==='demo-complete'?localizedCopy('데모 완료 기록','Demo summary','デモの記録'):localizedCopy(...names[target]??[target,target,target]))[lang]}</span>{task.file&&<code>{task.file}</code>}</p>;
+}
+
+function guidedTask(props:GameProps,task:Task,language:ReturnType<typeof useLanguage>):Task{
+ const stage=props.coachDisplayStage??coachStage(props.state),repair=coachRepair(stage);
+ return {...task,file:repair?.file,title:localizedCopy(...COACH_COPY[stage])[language],detail:localizedCopy('값을 직접 바꾸고 화면에서 결과를 확인해요. 바뀐 코드도 함께 살펴봐요.','Change a value yourself and check the result on screen. Look at the code you changed too.','自分で値を変えて画面の結果を確かめましょう。変わったコードも一緒に見てみましょう。')[language],command:undefined};
 }
 
 function ContextGuide({props,guide,compact=false}:{props:QuestProps;guide:WorkGuide;compact?:boolean}){
@@ -58,7 +63,7 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
  if(props.guide)return <aside id="mission-sidebar" className="mission-sidebar quest-tracker quest-compact" aria-label={tr('현재 작업','Current work','現在の作業')}><div className="mission-sidebar-heading"><span><Flag size={16}/>{tr('현재 작업','Current work','現在の作業')}</span><button className="panel-close" onClick={props.onClose} aria-label={tr('작업 상세 접기','Close work details','作業の詳細を閉じる')}><X size={18}/></button></div><ContextGuide props={props} guide={props.guide}/></aside>;
  let task=currentTask(state,props.edition);
  const guidedActive=!!props.guided&&state.accepted&&!state.completed.includes(state.mission)&&!state.gameplay.openingCelebrated;
- if(guidedActive){const copy=COACH_COPY[coachStage(state)];task={...task,title:tr(...copy),detail:tr('값을 직접 바꾸고 화면에서 결과를 확인해요. 바뀐 코드도 함께 살펴봐요.','Change a value yourself and check the result on screen. Look at the code you changed too.','自分で値を変えて画面の結果を確かめましょう。変わったコードも一緒に見てみましょう。'),command:undefined};}
+ if(guidedActive)task=guidedTask(props,task,lang);
  const {showAction,target}=questGuidance(task,guidedActive,props.visibleApps??[],props.browserUrl),progress=questProgress(state,props.edition),job=props.edition==='demo'?CAREER_JOBS.find(job=>job.id===DEMO_SAMPLE_JOB)??null:careerCurrent(state),next=props.edition==='demo'?null:careerNext(state);
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
  const action=task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):task.app==='career'?tr('의뢰 센터 열기','Open Contracts','依頼センターを開く'):tr('해당 앱 열기','Open app','アプリを開く');
@@ -71,7 +76,7 @@ export function QuestRibbon(props:QuestProps){
  const {state,onFollow,guided,visibleApps=[],browserUrl}=props;
  let task=currentTask(state,props.edition);const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang],guidedActive=!!guided&&state.accepted&&!state.completed.includes(state.mission)&&!state.gameplay.openingCelebrated;
  if(props.guide)return <ContextGuide props={props} guide={props.guide} compact/>;
- if(guidedActive)task={...task,title:localizedCopy(...COACH_COPY[coachStage(state)])[lang],detail:'',command:undefined};
+ if(guidedActive)task=guidedTask(props,task,lang);
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
  const {showAction,target}=questGuidance(task,guidedActive,visibleApps,browserUrl);
  if(!showAction)return <CurrentWork title={title} detail={detail} task={task} target={target}/>;

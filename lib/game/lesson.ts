@@ -1,3 +1,4 @@
+import {CAFE_CALCULATION_CASES} from './cafe-calculation.ts';
 import {isCafeName} from './cafe-name.ts';
 import {calculateTotal,parseBackend,projectFiles,sourceHash,type GameState} from './engine.ts';
 import type {AssistAction} from './assisted.ts';
@@ -19,7 +20,7 @@ export const LESSONS:Record<LessonStep,Lesson>={
 };
 export function lessonFacts(s:GameState){
  const fs=projectFiles(s);let rule=false,route=false,keep=false;
- try{rule=[[4500,3],[5000,2],[4500,0],[5500,1]].every(([p,q])=>calculateTotal(fs['app.js']??'',p,q)===p*q);}catch{}
+ try{rule=CAFE_CALCULATION_CASES.flat().every(([p,q])=>calculateTotal(fs['app.js']??'',p,q)===p*q);}catch{}
  try{const b=parseBackend(fs['server.py']??'');route=b.route==='/api/menu';keep=b.save;}catch{}
  const fresh=s.tests?.mission===s.mission&&s.tests.hash===sourceHash(fs);
  const trial=!!fresh&&s.tests!.checks.length===MISSIONS[s.mission].checkNames.length&&s.tests!.checks.every(c=>c.passed);

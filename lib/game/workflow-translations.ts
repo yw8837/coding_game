@@ -1,4 +1,9 @@
 ﻿export const workflowRows=String.raw`
+손님이 우리 가게를 알아볼 수 있도록 간판을 고쳐 주세요. 지우의 메시지와 index.html의 큰 제목을 비교해 보세요.¦Repair the sign so customers can recognize the shop. Compare Jiwoo’s message with the main heading in index.html.¦お客さんがお店を見分けられる看板に直しましょう。ジウのメッセージとindex.htmlの大見出しを比べてください。
+휴대폰에서도 음료 세 개를 모두 볼 수 있어야 해요. style.css의 .menu-grid 너비를 살펴보고 작은 화면과 큰 화면에서 확인해 보세요.¦Customers must see all three drinks on a phone. Review the .menu-grid width in style.css and check both small and large screens.¦スマホでもドリンク3つがすべて見える必要があります。style.cssの.menu-gridの幅を調べ、小さい画面と大きい画面で確かめましょう。
+가격이나 잔 수가 달라져도 영수증 합계가 맞아야 해요. 컴퓨터 앱의 파일 설명으로 계산 담당 파일을 찾고 price와 quantity가 결과에 어떻게 쓰이는지 살펴보세요.¦The receipt total must stay correct when the price or cup count changes. Use the file descriptions in Computer to find the calculation file and inspect how price and quantity affect the result.¦値段や杯数が変わってもレシートの合計は正しくなる必要があります。コンピューターのファイル説明から計算の担当ファイルを探し、priceとquantityが結果にどう使われるか調べましょう。
+손님이 요청한 주소에서 메뉴를 받을 수 있어야 해요. 메뉴와 주문을 맡은 서버 파일을 찾아 손님의 요청 주소와 MENU_PATH를 비교해 보세요.¦Customers must receive the menu at the address they request. Find the server file handling menus and orders, then compare the requested address with MENU_PATH.¦お客さんが頼んだアドレスでメニューを受け取れる必要があります。メニューと注文を担当するサーバーファイルを探し、リクエスト先とMENU_PATHを比べましょう。
+응답을 보낸 뒤에도 지우가 주문 내용을 볼 수 있어야 해요. 서버 파일의 SAVE_ORDERS와 주문 보관 조건을 살펴보고 새 주문이 주문함에 남는지 확인해 보세요.¦Jiwoo must still see an order after the response is sent. Review SAVE_ORDERS and the storage condition in the server file, then check whether a new order remains in the order box.¦応答を送った後もジウが注文内容を見られる必要があります。サーバーファイルのSAVE_ORDERSと保存条件を調べ、新しい注文が注文箱に残るか確かめましょう。
 의뢰 읽기¦Read the request¦依頼を読む
 작업 준비¦Prepare your tools¦作業の準備
 문제 고치기¦Find and fix¦問題を直す

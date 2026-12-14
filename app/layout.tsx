@@ -12,6 +12,7 @@ import './career-code.css';
 import "./game-art.css";
 import "./release.css";
 import "./coach.css";
+import "./counter-trial.css";
 import "./learning.css";
 import "./code-lab.css";
 import "./challenges-hub.css";

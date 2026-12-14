@@ -1,3 +1,4 @@
+import {CAFE_CALCULATION_CASES} from './cafe-calculation.ts';
 import {PRACTICE_CUSTOMERS} from './customers.ts';
 import {HOME, PROJECT, REPO_URL, INITIAL_FILES, MISSIONS} from './content.ts';
 import {createGameplay,COSMETICS,DESIGN_CHOICES,gameMessages,canClaimColor,type Gameplay,type DesignId} from './gameplay.ts';
@@ -58,7 +59,7 @@ function snapshot(files:Files,message:string,id:string,mission:number):Snapshot{
 export function tokenize(input:string):string[]{const parts:string[]=[];let part='',quote='',active=false,escape=false;for(const c of input.trim()){if(escape){part+=c;escape=false;active=true;continue;}if(c==='\\'&&quote!=="'"){escape=true;continue;}if(quote){if(c===quote)quote='';else part+=c;active=true;continue;}if(c==='"'||c==="'"){quote=c;active=true;continue;}if(/\s/.test(c)){if(active){parts.push(part);part='';active=false;}}else{part+=c;active=true;}}if(quote||escape)throw new Error('따옴표 또는 역슬래시가 닫히지 않았어요.');if(active)parts.push(part);return parts;}
 
 export function calculateTotal(code:string,price:number,quantity:number):number{
- const clean=code.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'').trim();
+ const clean=code.replace(/\/\*[\s\S]*?\*\//g,comment=>' '+comment.replace(/[^\r\n]/g,'')).replace(/\/\/[^\n]*/g,'').trim();
  const match=clean.match(/^function\s+calculateTotal\s*\(\s*price\s*,\s*quantity\s*\)\s*\{([\s\S]*)\}\s*;?$/);
  if(!match)throw new Error('지원 범위: calculateTotal(price, quantity) 함수, 숫자·사칙연산·변수·return.');
  const vars:Record<string,number>={price,quantity};let returned=false,result=0;
@@ -67,9 +68,10 @@ export function calculateTotal(code:string,price:number,quantity:number):number{
   const product=():number=>{let n=atom();while(['*','/','%'].includes(tokens[i])){const op=tokens[i++],b=atom();n=op==='*'?n*b:op==='/'?n/b:n%b;}return n;};
   const sum=():number=>{let n=product();while(['+','-'].includes(tokens[i])){const op=tokens[i++],b=product();n=op==='+'?n+b:n-b;}return n;};
   const n=sum();if(i!==tokens.length||!Number.isFinite(n))throw new Error('유효한 숫자 결과가 필요합니다.');return n;};
- const statements=match[1].trim().split(';').map(x=>x.trim()).filter(Boolean);
+ // Support ASI only at a new declaration or return; arithmetic continues across other lines.
+ const statements=match[1].trim().split(/;|\r?\n(?=\s*(?:const\b|let\b|return\b))/).map(x=>x.trim()).filter(Boolean);
  if(statements.length>20)throw new Error('이 실습에서는 20개 이하의 문장을 지원합니다.');
- for(const st of statements){if(returned)throw new Error('return 다음 문장은 이 실습에서 지원하지 않습니다.');const decl=st.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+)$/);if(decl){if(Object.hasOwn(vars,decl[1]))throw new Error('이미 선언한 변수입니다.');vars[decl[1]]=expr(decl[2]);continue;}const ret=st.match(/^return\s+([\s\S]+)$/);if(ret){result=expr(ret[1]);returned=true;continue;}throw new Error('지원 범위: const/let 변수 선언과 return 산술식.');}
+ for(const st of statements){if(returned)throw new Error('return 다음 문장은 이 실습에서 지원하지 않습니다.');const decl=st.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+)$/);if(decl){if(Object.hasOwn(vars,decl[1]))throw new Error('이미 선언한 변수입니다.');vars[decl[1]]=expr(decl[2]);continue;}const ret=st.match(/^return[ \t]+([^\r\n][\s\S]*)$/);if(ret){result=expr(ret[1]);returned=true;continue;}throw new Error('지원 범위: const/let 변수 선언과 return 산술식.');}
  if(!returned)throw new Error('return으로 합계를 돌려주세요.');return result;
 }
 
@@ -330,4 +332,4 @@ export function missionSteps(s:GameState):{label:string;done:boolean;app:string;
  ];
 }
 
-export function runCodeChecks(s:GameState):Check[]{const fs=projectFiles(s);if(s.mission===1){return [[4500,3,13500],[5000,2,10000],[4500,0,0],[5500,1,5500]].map(([p,q,want],i)=>{try{const value=calculateTotal(fs['app.js']??'',p,q);return {name:MISSIONS[1].checkNames[i],passed:value===want,detail:`실제 결과: ${value.toLocaleString()}원`};}catch(e){return {name:MISSIONS[1].checkNames[i],passed:false,detail:(e as Error).message};}});}if(s.mission===2){const m=s.machines.server;let config;try{config=parseBackend(fs['server.py']??'');}catch{}const current=!!m.processes.backend&&m.backendSource===fs['server.py'];return [{name:MISSIONS[2].checkNames[0],passed:current&&config?.route==='/api/menu'&&s.apiEvidence.menu,detail:current?'API 클라이언트에서 GET 요청을 확인합니다.':'최신 server.py로 서버를 실행해 주세요.'},{name:MISSIONS[2].checkNames[1],passed:current&&s.apiEvidence.order,detail:'API 클라이언트에서 올바른 주문을 보내 주세요.'},{name:MISSIONS[2].checkNames[2],passed:current&&!!config?.save&&s.orders.length>0,detail:`현재 보관된 주문: ${s.orders.length}건`}];}return [];}
+export function runCodeChecks(s:GameState):Check[]{const fs=projectFiles(s);if(s.mission===1){return CAFE_CALCULATION_CASES.map((cases,i)=>{try{const results=cases.map(([price,quantity])=>({price,quantity,value:calculateTotal(fs['app.js']??'',price,quantity)}));const failed=results.find(row=>row.value!==row.price*row.quantity),row=failed??results[0];return {name:MISSIONS[1].checkNames[i],passed:!failed,detail:`${row.price.toLocaleString()} × ${row.quantity} · 실제 결과: ${row.value.toLocaleString()}원`};}catch(e){return {name:MISSIONS[1].checkNames[i],passed:false,detail:(e as Error).message};}});}if(s.mission===2){const m=s.machines.server;let config;try{config=parseBackend(fs['server.py']??'');}catch{}const current=!!m.processes.backend&&m.backendSource===fs['server.py'];return [{name:MISSIONS[2].checkNames[0],passed:current&&config?.route==='/api/menu'&&s.apiEvidence.menu,detail:current?'API 클라이언트에서 GET 요청을 확인합니다.':'최신 server.py로 서버를 실행해 주세요.'},{name:MISSIONS[2].checkNames[1],passed:current&&s.apiEvidence.order,detail:'API 클라이언트에서 올바른 주문을 보내 주세요.'},{name:MISSIONS[2].checkNames[2],passed:current&&!!config?.save&&s.orders.length>0,detail:`현재 보관된 주문: ${s.orders.length}건`}];}return [];}
