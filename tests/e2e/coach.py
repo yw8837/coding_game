@@ -101,6 +101,13 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-hint').count() == 0
             name = {'ko': '모노 카페', 'en': 'Mono Cafe', 'ja': 'モノカフェ', 'zh': '莫诺咖啡馆'}[lang]
             write(p, wrong.replace('달빛 빵집', name), save=False)
+            expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
+            expect(p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')).to_have_text(name)
+            assert '달빛 빵집' in json.dumps(state(p)['machines']['local']['files'], ensure_ascii=False)
+            click(p, 'restore-starter')
+            expect(source(p)).to_have_value(original)
+            source(p).press('Control+z')
+            expect(source(p)).to_have_value(wrong.replace('달빛 빵집', name))
             source(p).focus()
             source(p).press('End')
             source(p).press('Space')
@@ -113,6 +120,10 @@ with sync_playwright() as pw:
             zoom_style.evaluate('(el)=>el.remove()')
             click(p, 'coach-apply')
             css = source(p).input_value()
+            fit = p.get_by_test_id('menu-fit')
+            expect(fit.locator('span').first).to_have_attribute('data-ok', 'false')
+            write(p, css.replace('width: 960px', 'width: 100%'), save=False)
+            expect(fit.locator('span[data-ok=true]')).to_have_count(2)
             assert p.get_by_test_id('coach-hint').count() == 0
             write(p, css.replace('width: 960px', 'width: 130%'))
             click(p, 'coach-source-test')
