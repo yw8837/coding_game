@@ -12,6 +12,15 @@ const done=(s:GameState,id:string)=>questProgress(s).steps.find(x=>x.id===id)?.d
 function careerStart(){const s=createGame();s.completed=[0,1,2];return act(s,{type:'celebrate-opening'});}
 function solve(s:GameState,id:string){s=act(act(s,{type:'career-accept',id}),{type:'career-inspect',id});for(const [file,content] of Object.entries(exampleSolution(id)))s=act(s,{type:'career-edit',id,file,content});return act(s,{type:'career-test',id});}
 
+test('a suggested client with no local files never reports stale work after delivery',()=>{
+ let s=careerStart();
+ assert.equal(questProgress(s).evidence,null);
+ s=act(solve(s,'bakery-price'),{type:'career-deliver',id:'bakery-price',choice:'care'});
+ assert.deepEqual(s.gameplay.career.completed,['bakery-price']);
+ assert.equal(questProgress(s).currentId,'accept');
+ assert.equal(questProgress(s).evidence,null);
+});
+
 test('quest presentation is read-only and navigation cannot earn or duplicate progress',()=>{
  const s=createGame(),before=JSON.stringify(s),p=questProgress(s);
  assert.equal(p.currentId,'accept');assert.equal(p.completed,0);

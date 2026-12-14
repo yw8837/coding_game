@@ -35,13 +35,34 @@
 .cafe-handoff b { margin-left:auto; font: bold 14px var(--mono); }
 .cafe-handoff .cafe-handoff-cups { color:#98632b; margin: 9px 0 6px; }
 .cafe-handoff p { margin:0; color:inherit; font-size:inherit; line-height:inherit; }
-.coach-source-editor .coach-retry { margin:6px 12px; }
-.coach-action .coach-source-editor .coach-retry { line-height:1.45; }
+.reward-dialog:has(.cafe-handoff) {
+  overflow-x:hidden;
+  overflow-y:auto;
+  gap:10px;
+  max-height:calc(100dvh - 32px);
+}
+.reward-dialog:has(.cafe-handoff) .reward-seal { width:62px; height:62px; margin:4px auto; border-radius:16px; }
+.reward-dialog:has(.cafe-handoff) .reward-seal svg { width:30px; height:30px; }
+.reward-dialog:has(.cafe-handoff) .reward-payout { padding:12px 0; margin:0; }
+.reward-dialog:has(.cafe-handoff) .reward-subtext { display:none; }
+.cafe-coach:has(.coach-source-editor) { padding-block:14px 28px; }
+.cafe-coach:has(.coach-source-editor) .coach-heading { margin-bottom:12px; }
+.cafe-coach:has(.coach-source-editor) .coach-heading h1 { font-size:20px; margin-top:3px; }
+.cafe-coach:has(.coach-source-editor) .coach-goal { margin:0 auto 10px; padding:8px 12px; line-height:1.5; }
+.cafe-coach:has(.coach-source-editor) .coach-client-brief { margin-bottom:9px; }
+.cafe-coach .coach-action:has(.coach-source-editor) .coach-check-feedback { margin:0 0 8px; padding:8px 10px; background:#322e2c; border:1px solid #966e48; border-radius:5px; list-style:none; line-height:1.45; }
+.cafe-coach .coach-ship-summary summary { cursor:pointer; color:#b5dafd; margin-top:8px; }
+.cafe-coach .coach-action .coach-retry { color:#ffcc93; }
 .coach-source-editor .coach-file-state[data-dirty="true"] { color:#ffe1a9; }
 .cafe-coach .coach-check-feedback .coach-failure-file { color:#ffd397; font: 12px var(--mono); margin-right:6px; }
 .cafe-coach .coach-check-feedback li { overflow-wrap:anywhere; }
 .cafe-coach .coach-check-feedback li+li { margin-top:8px; }
-.coach-source-editor .coach-preview-state { margin:0 12px 7px; color:#f8d19b; font-size:12px; line-height:1.45; }
+@media(max-height:780px){
+  .reward-dialog:has(.cafe-handoff)::before { height:64px; }
+  .reward-dialog:has(.cafe-handoff) .reward-seal { display:none; }
+  .reward-dialog:has(.cafe-handoff) [data-slot=dialog-description] { display:none; }
+  .reward-dialog:has(.cafe-handoff) .cafe-handoff { padding:10px 14px; }
+}
 @media(prefers-reduced-motion:no-preference){
   .cafe-handoff-cups svg { animation:ticket-cup .27s ease-out backwards; }
   @keyframes ticket-cup { from {opacity:0;transform:translateY(-6px) rotate(-7deg)} to {opacity:1;transform:none} }

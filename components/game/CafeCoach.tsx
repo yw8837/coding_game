@@ -52,6 +52,11 @@ export function CafeCoach(props:GameProps){
  // A new task starts at the top of this window. Never move the caret while typing.
  useLayoutEffect(()=>{if(pane.current)pane.current.scrollTop=0;},[stage]);
  const failures=failedMissionChecks(state);
+ const latestFailedCheck=failures.length?state.tests:null;
+ const report=useRef<HTMLUListElement>(null);
+ useLayoutEffect(()=>{
+  if(latestFailedCheck&&report.current)report.current.scrollIntoView({block:'nearest'});
+ },[latestFailedCheck]);
  const [edit,setEdit]=useState<{stage:CoachStage;source:string;draft:string}|null>(null);
  const pending=useDeferredValue(edit);
  const previewDraft=repair&&pending?.stage===stage&&pending.source===fs[repair.file]&&pending.draft!==pending.source?pending.draft:null;
@@ -97,7 +102,7 @@ export function CafeCoach(props:GameProps){
     ?tr('내 초안이에요. 손님에게 보여 주려면 저장하고 검사하세요.','Only you can see this draft. Save it, then check the result.','自分だけに見える下書きです。保存してから結果を確認しましょう。','草稿仅自己可见。请保存后检查结果。')
     :tr('저장한 파일의 결과예요.','This is the result of your saved code.','保存済みのコードの結果です。','这是已保存代码的运行结果。')}</small>}
   </section>}<section className="coach-action" aria-label={tr('지금 해 볼 일','Try this now','今やってみること')}>
-   {currentReview&&!dirty&&!facts.fresh&&<aside className="coach-discovery" role="status"><Check size={20}/><strong>{tr('내가 저장한 변경','Your saved change','保存した変更')}</strong><pre>{currentReview.code}</pre><p>{currentReview.why}</p></aside>}
+   {currentReview&&!dirty&&!facts.fresh&&(!repair||currentReview.file===repair.file)&&<aside className="coach-discovery" role="status"><Check size={20}/><strong>{tr('내가 저장한 변경','Your saved change','保存した変更')}</strong><pre>{currentReview.code}</pre><p>{currentReview.why}</p></aside>}
    {!repair&&stage!=='deliver'&&<><small>{tr('직접 고치고 손님처럼 확인해요','REPAIR IT, THEN TRY IT AS A CUSTOMER','自分で直し、お客さんとして確かめよう')}</small><h2>{title}</h2></>}
    {firstBrief&&!manualSetup&&<>
     <button className="primary-button" data-testid="coach-prepare" onClick={()=>onAssist?.('prepare')}>{tr('민서와 카페 파일 열기','Open the cafe files with Minseo','ミンソとカフェのファイルを開く','和敏序一起打开咖啡店文件')}</button>
@@ -112,8 +117,11 @@ export function CafeCoach(props:GameProps){
    {stage==='inspect'&&state.mission!==0&&<><p>{tr('계산대의 +로 세 잔을 준비한 뒤 주문을 보내 보세요. 정상 13,500원과 현재 합계를 비교해요.','Prepare three cups with + on the checkout, then send the order. Compare the correct 13,500 with the current total.','レジの+で3杯用意して注文しましょう。正しい13,500と今の合計を比べます。')}</p><button className="primary-button" data-testid="coach-inspect" onClick={inspect}>{tr('계산대에 주문 보내기','Send order to checkout','レジに注文を送る')}</button></>}
 
    {repair&&<>
-    {!dirty&&failures.length>0&&<ul className="coach-check-feedback" data-testid="coach-check-feedback" role="status">
-     {failures.map(c=><li key={c.index}><b className="coach-failure-file">{c.file}</b>{t(c.name)}{c.detail&&<small>{t(c.detail)}</small>}</li>)}
+    {!dirty&&failures.length>0&&<ul ref={report} className="coach-check-feedback" data-testid="coach-check-feedback" role="status">
+     {failures.map((c,i)=><li key={c.index}>
+      {i===0?<><b className="coach-failure-file">{c.file}</b>{t(c.name)}{c.detail&&<small>{t(c.detail)}</small>}</>
+       :<details><summary><b className="coach-failure-file">{c.file}</b>{t(c.name)}</summary>{c.detail&&<small>{t(c.detail)}</small>}</details>}
+     </li>)}
     </ul>}
     <CafeSourceEditor html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
    {stage==='serve'&&customer&&<><p>{tr('주문서의 잔 수만큼 +를 누르고 건네 보세요. 고친 규칙이 다른 주문에도 맞을까요?','Use + to prepare the requested cups, then serve. Does your rule work for a different order?','注文の杯数だけ+を押して渡しましょう。別の注文でもルールは使えるかな？')}</p><button className="primary-button" data-testid="coach-serve" onClick={()=>{if(quantity!==customer.quantity){setError(tr('주문서의 잔 수와 준비한 잔 수를 비교해 봐요.','Compare the requested cups with the cups you prepared.','注文の杯数と用意した杯数を比べましょう。'));return;}onAction({type:'serve-customer',customer:state.gameplay.servedCustomers,quantity});setQuantity(0);setError('');}}>{tr('음료 건네기','Serve the drinks','飲み物を渡す')}</button><p>{state.gameplay.servedCustomers}/3 {tr('손님 응대','customers served','接客済み')}</p></>}

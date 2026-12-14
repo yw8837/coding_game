@@ -52,13 +52,16 @@ export function questProgress(s:GameState,edition:import('./edition.ts').GameEdi
   const active=job&&!c.completed.includes(job.id)?job:careerNext(s),id=active?.id;
   if(!id)return model('career',[]);
   const delivered=c.completed.includes(id),proof=c.proofs[id],fresh=careerFresh(s,id);
+  // A suggested job has no local directory until the player accepts it.
+  const savedHash=c.accepted.includes(id)?careerHash(careerFiles(s,id)):null;
+  const changed=savedHash!==null&&(proof?proof.hash!==savedHash:!fresh&&savedHash!==careerHash(active!.files));
   return model('career',[
    step('accept',L('의뢰 수락','Accept request','依頼を受ける'),c.accepted.includes(id)),
    step('inspect',L('현재 결과 확인','Inspect current result','現在の結果を確認'),c.inspected.includes(id)),
    step('check',L('현재 파일 검사 통과','Pass current file checks','現在のファイルの検査に合格'),fresh),
    step('reply',L('고객 답장 선택','Choose client reply','顧客への返信を選択'),!!c.choices[id]),
    step('deliver',L('고객에게 전달','Deliver to client','顧客に納品'),delivered),
-  ],null,((proof&&proof.hash!==careerHash(careerFiles(s,id)))||!fresh&&careerHash(careerFiles(s,id))!==careerHash(active!.files))?stale:null);
+  ],null,changed?stale:null);
  }
  const f=lessonFacts(s),m=s.mission,message=['welcome','chapter-two','chapter-three'][m];
  const steps=[

@@ -8,7 +8,7 @@ export function BakeryPacking({files,quantity}:{files:Record<string,string>;quan
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const model=bakeryPacking(files,quantity);
- const summary=(packing:BreadPacking)=>tr(`${packing.boxes}상자 · 낱개 ${packing.singles}개`,`${packing.boxes} boxes · ${packing.singles} singles`,`${packing.boxes}箱 · 単品${packing.singles}個`,`${packing.boxes}盒 · 单个${packing.singles}个`);
+ const summary=(packing:BreadPacking)=>tr(`${packing.boxes}상자 · 낱개 ${packing.singles}개`,`${packing.boxes} ${packing.boxes===1?'box':'boxes'} · ${packing.singles} ${packing.singles===1?'single':'singles'}`,`${packing.boxes}箱 · 単品${packing.singles}個`,`${packing.boxes}盒 · 单个${packing.singles}个`);
  const lane=(packing:BreadPacking,target:boolean)=> <div className={'bakery-packing-lane'+(target?' bakery-packing-target':'')} data-testid={target?'bakery-packing-target':'bakery-packing-current'}>
   <div className="bakery-packing-label"><strong>{target?tr('고객의 요청','Customer request','お客さんの依頼','客户要求'):'pricing.json'}</strong><span>{tr(`한 상자 ${packing.size}개`,`${packing.size} per box`,`${packing.size}個で1箱`,`${packing.size}个一盒`)}</span></div>
   <div className="bakery-packing-tray" key={quantity+'-'+packing.size} aria-hidden="true">

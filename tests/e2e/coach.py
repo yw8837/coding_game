@@ -67,6 +67,7 @@ def acknowledge_reward(p):
     expect(ticket).to_have_attribute('data-chapter', str(len(state(p)['completed'])))
     if len(state(p)['completed']) == 2:
         expect(ticket).to_contain_text('13,500')
+    expect(p.locator('.reward-dialog .primary-button')).to_be_in_viewport(ratio=0.99)
     p.locator('[role=dialog] .primary-button').click()
     # Level-up is a real second modal, not an automatic timed notification.
     p.wait_for_timeout(350)
