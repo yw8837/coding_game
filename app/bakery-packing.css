@@ -1,0 +1,33 @@
+.shop-trial.bakery-price{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.bakery-quantity-buttons{display:flex;gap:6px}.bakery-quantity-buttons .outline-button{min-width:42px;min-height:36px;padding:5px 9px;font:700 13px var(--mono)}
+.bakery-packing{min-width:0;padding:14px;background:radial-gradient(ellipse at top left,#d69d5733,transparent 75%),#2b241d;border-right:1px solid #6c5742;color:#fff1d5}
+.bakery-packing>header{display:flex;align-items:center;flex-wrap:wrap;gap:7px 9px;margin-bottom:12px;font-size:13px}
+.bakery-packing>header>span:last-child{margin-left:auto;padding:3px 7px;border:1px solid #b58b53;border-radius:4px;font:700 12px var(--mono);color:#ffe1a9}
+.bakery-bench-mark{font-size:21px;color:#ffc977;line-height:1}
+.bakery-packing-lane{min-width:0;margin-top:9px;padding:10px;border:1px solid #b08a57;border-radius:7px;background:#392c20;box-shadow:0 3px 0 #16120e55}
+.bakery-packing-target{border-style:dashed;border-color:#a8b99c;background:#253026}
+.bakery-packing-label{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 9px;line-height:1.5;font-size:12px}
+.bakery-packing-label strong{overflow-wrap:anywhere;color:#fff1d5}
+.bakery-packing-label>span{color:#e8d1ab}
+.bakery-packing-target .bakery-packing-label>span{color:#cfe0c5}
+.bakery-packing-tray{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;min-height:48px;margin-top:10px;padding-bottom:8px;border-bottom:4px solid #9a7148}
+.bakery-packing-target .bakery-packing-tray{border-bottom-color:#75856b}
+.bakery-bread-box{display:flex;flex-direction:column;gap:4px;align-items:center;min-width:26px;padding:6px 6px 2px;border:1px solid #d4aa6b;border-top:3px solid #e6c08c;border-radius:3px 3px 5px 5px;background:linear-gradient(#ab774c,#70492c);box-shadow:0 3px 5px #0004;transform-origin:center bottom}
+.bakery-bread-grid{display:grid;grid-template-columns:repeat(3,12px);gap:3px}
+.bakery-bread-box b{font:700 10px/1.4 var(--mono);color:#fff2d8}
+.bakery-bread-singles{display:flex;flex-wrap:wrap;gap:5px;max-width:100%;padding:4px 0}
+.bakery-roll{position:relative;display:block;width:12px;height:16px;flex-shrink:0;border:1px solid #efbd73;border-radius:48% 48% 38% 38%;background:linear-gradient(110deg,#fbdc99,#dca255 65%,#b77335);box-shadow:inset 0 -2px 2px #985c2544,0 2px 2px #0005}
+.bakery-roll::after{content:'';position:absolute;inset:4px 3px 5px;border-top:1px solid #9e642a;border-bottom:1px solid #9e642a;transform:rotate(-24deg)}
+.bakery-packing-lane>p{margin:8px 0 0;font:700 12px/1.5 var(--mono);color:#ffdfa9;overflow-wrap:anywhere}
+.bakery-packing-target>p{color:#d6ecc9}
+.bakery-empty-tray{padding:9px 0;color:#e7d0b1;font-size:12px}
+.bakery-packing .bakery-packing-note{margin:11px 0 0;color:#ecdbc1;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+@container (max-width:700px){.shop-trial.bakery-price{grid-template-columns:minmax(0,1fr)}.bakery-packing{border-right:0;border-bottom:1px solid #6c5742}}
+@media (prefers-reduced-motion:no-preference){
+ .bakery-packing-tray .bakery-bread-box{animation:bakery-box-close .3s cubic-bezier(.2,.8,.2,1) both}
+ .bakery-packing-tray .bakery-roll{animation:bakery-roll-place .25s ease-out both}
+ .bakery-packing-tray .bakery-roll:nth-child(2n){animation-delay:35ms}
+ .bakery-packing-tray .bakery-roll:nth-child(3n){animation-delay:70ms}
+ @keyframes bakery-box-close{from{transform:translateY(-6px) rotate(-4deg);opacity:.3}to{transform:translateY(0) rotate(0);opacity:1}}
+ @keyframes bakery-roll-place{from{transform:translateY(-7px);opacity:.2}to{transform:translateY(0);opacity:1}}
+}

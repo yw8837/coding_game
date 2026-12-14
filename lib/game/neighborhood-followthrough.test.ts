@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {act,createGame,type GameState} from './engine.ts';
+import {CAREER_JOBS} from './career-content.ts';
+import {careerRoot} from './career.ts';
+import {exampleSolution} from './career-evaluation.ts';
+import {cafeReturns,deliveredWork,runCafeReturn,deliveredStartFiles} from './neighborhood-followthrough.ts';
+import {authoredStartFiles,validateAuthoredRelease,buildAuthoredHtml} from './release-authored.ts';
+import {releaseFiles,releaseFresh,releasePublishedFresh} from './release.ts';
+import {readSave} from './save.ts';
+
+function opened(){const state=createGame();state.completed=[0,1,2];state.mission=2;return act(state,{type:'celebrate-opening'});}
+function delivered(state:GameState,id:string,source?:string){
+ state=act(state,{type:'career-accept',id});state=act(state,{type:'career-inspect',id});
+ if(source){state=act(state,{type:'career-code-mode',id,mode:'javascript'});state=act(state,{type:'career-edit',id,file:'solution.js',content:source});}
+ else for(const [file,content] of Object.entries(exampleSolution(id)))state=act(state,{type:'career-edit',id,file,content});
+ state=act(state,{type:'career-test',id});return act(state,{type:'career-deliver',id,choice:'care'});
+}
+function ready(){let state=opened();for(const actNumber of [1,2,3])for(const job of CAREER_JOBS.filter(job=>job.act===actNumber).slice(0,4))state=delivered(state,job.id);return state;}
+
+test('café visits reuse delivered repairs, compare the limit, and have no save/reward/progression effects',()=>{
+ let state=opened();assert.deepEqual(cafeReturns(state),[]);
+ state=delivered(state,'bakery-price');state=delivered(state,'library-loans');
+ state=readSave(JSON.stringify(state));const before=JSON.stringify(state),[bakery,library]=cafeReturns(state);
+ assert.equal(runCafeReturn(bakery,6),10000);assert.equal(runCafeReturn(bakery,8),13600);assert.equal(runCafeReturn(bakery,3),5400);
+ assert.equal(runCafeReturn(library,1),true);assert.equal(runCafeReturn(library,2),false);
+ assert.equal(runCafeReturn(bakery,NaN),null);assert.equal(runCafeReturn(bakery,0),null);assert.equal(runCafeReturn(library,9),null);
+ assert.equal(JSON.stringify(state),before);
+ assert.deepEqual(cafeReturns(delivered(delivered(opened(),'library-loans'),'bakery-price')).map(work=>work.job.id),['library-loans','bakery-price']);
+});
+
+test('unsubmitted or damaged work cannot supply a café rule or starter, and JavaScript deliveries use the bounded interpreter',()=>{
+ let state=act(opened(),{type:'career-accept',id:'bakery-price'});
+ for(const [file,content] of Object.entries(exampleSolution('bakery-price')))state=act(state,{type:'career-edit',id:'bakery-price',file,content});
+ assert.deepEqual(deliveredWork(state),[]);
+ state=delivered(opened(),'bakery-price','function solve(input) { return Math.floor(input.quantity / 6) * 10000 + input.quantity % 6 * 1800; }');
+ assert.equal(runCafeReturn(cafeReturns(state)[0],8),13600);
+ state=delivered(state,'library-loans','function solve(input) { return input.borrowed + input.requested <= 3 && input.overdueDays === 0; }');
+ assert.equal(runCafeReturn(cafeReturns(state)[1],1),true);assert.equal(runCafeReturn(cafeReturns(state)[1],2),false);
+ state.machines.local.files[careerRoot('bakery-price')+'/solution.js']='function solve(input) { return globalThis.process.exit(); }';
+ assert.deepEqual(cafeReturns(state).map(work=>work.job.id),['library-loans']);
+});
+
+test('delivered starters visibly reuse computed outputs in four languages, retain format, and still require a player title',()=>{
+ const state=delivered(delivered(opened(),'bakery-price'),'library-loans'),before=JSON.stringify(state);
+ for(const language of ['ko','en','ja','zh'] as const)for(const format of ['website','webapp'] as const){
+  const files=deliveredStartFiles(state,format,language),project=JSON.parse(files['project.json']);
+  assert.equal(project.format,format);assert.equal(project.language,language);assert.equal(project.items.length,2);
+  assert.equal(project.items[0].name,CAREER_JOBS[0].title[language]);assert.match(project.items[0].detail,/10000/);
+  assert.equal(validateAuthoredRelease(files,format).valid,false,'the player must supply a title');
+  const startTitle={ko:'내 프로젝트',en:'My project',ja:'私のプロジェクト',zh:'我的项目'}[language];
+  files['index.html']=files['index.html'].replaceAll(startTitle,'My neighborhood notebook');
+  assert.equal(validateAuthoredRelease(files,format).valid,true);
+  const html=buildAuthoredHtml(files,language);
+  if(format==='website'){assert.ok(html.includes(CAREER_JOBS[0].title[language]));assert.match(html,/10000/);}
+  else{assert.match(html,/data-app="items"/);assert.match(html,/10000/);assert.match(html,/authored-app-data/);}
+ }
+ assert.equal(JSON.stringify(state),before);
+});
+
+test('blank/custom stays unchanged and empty delivered history falls back to the same blank files',()=>{
+ const state=opened();for(const format of ['website','webapp'] as const)assert.deepEqual(deliveredStartFiles(state,format,'en'),authoredStartFiles(format,'en'));
+ const started=act(ready(),{type:'career-release-start',format:'website',language:'en'});
+ assert.deepEqual(releaseFiles(started),authoredStartFiles('website','en'));
+});
+
+test('optional starter creation is atomic and never overwrites started, edited or published work',()=>{
+ let state=act(ready(),{type:'career-release-start',format:'webapp',language:'zh',starter:'delivered'});
+ assert.equal(JSON.parse(releaseFiles(state)['project.json']).items.length,12);
+ const before=JSON.stringify(state.machines.local.files);
+ state=act(state,{type:'career-release-start',format:'website',language:'en',starter:'delivered'});assert.equal(JSON.stringify(state.machines.local.files),before);
+ const html=releaseFiles(state)['index.html'].replaceAll('我的项目','My own notebook');
+ state=act(state,{type:'career-release-edit',file:'index.html',content:html});
+ state=act(state,{type:'career-release-test'});assert.equal(releaseFresh(state),true);
+ state=act(state,{type:'career-release-build'});state=act(state,{type:'career-release-publish'});assert.equal(releasePublishedFresh(state),true);
+ state=readSave(JSON.stringify(state));const released=JSON.stringify(releaseFiles(state));
+ state=act(state,{type:'career-release-start',format:'website',starter:'delivered'});assert.equal(JSON.stringify(releaseFiles(state)),released);
+});

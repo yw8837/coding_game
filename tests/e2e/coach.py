@@ -63,6 +63,10 @@ def assert_counter_order(p, price, cups, charged, status):
 
 
 def acknowledge_reward(p):
+    ticket = p.get_by_test_id('cafe-handoff')
+    expect(ticket).to_have_attribute('data-chapter', str(len(state(p)['completed'])))
+    if len(state(p)['completed']) == 2:
+        expect(ticket).to_contain_text('13,500')
     p.locator('[role=dialog] .primary-button').click()
     # Level-up is a real second modal, not an automatic timed notification.
     p.wait_for_timeout(350)
@@ -73,9 +77,14 @@ def acknowledge_reward(p):
 
 def finish(p):
     click(p, 'coach-test')
-    p.get_by_test_id('coach-deliver').wait_for()
+    assert_delivery_visible(p)
     click(p, 'coach-deliver')
     acknowledge_reward(p)
+
+def assert_delivery_visible(p):
+    button = p.get_by_test_id('coach-deliver')
+    expect(button).to_be_in_viewport(ratio=0.99)
+    expect(p.locator('.coach-discovery')).to_have_count(0)
 
 
 with sync_playwright() as pw:
@@ -108,9 +117,16 @@ with sync_playwright() as pw:
             assert_phone_viewport(p, 'coach-saved-preview')
             click(p, 'coach-inspect-menu')
             assert_repair_target(p, 'style.css')
+            expect(p.get_by_test_id('coach-overflow-edge')).to_be_visible()
+            expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
+            p.screenshot(path=str(out / f'{lang}-menu-clipped.png'))
             menu_original = source(p).input_value()
             write(p, menu_original.replace('width: 960px', 'width: 100%'), save=False)
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
+            expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
+            expect(p.get_by_test_id('coach-overflow-edge')).to_have_count(0)
+            expect(p.locator('.coach-file-state')).to_have_attribute('data-dirty', 'true')
+            p.screenshot(path=str(out / f'{lang}-menu-repaired.png'))
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
             assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
             assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
@@ -198,8 +214,11 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-hint').count() == 0
             write(p, source(p).input_value().replace('width: 130%', 'width: calc(100% - 0px)'))
             click(p, 'coach-source-test')
-            p.get_by_test_id('coach-deliver').wait_for()
+            assert_delivery_visible(p)
             assert all(check['passed'] for check in state(p)['tests']['checks'])
+            zoom = p.add_style_tag(content='html{zoom:1.5}')
+            assert_delivery_visible(p)
+            zoom.evaluate('(el)=>el.remove()')
             p.screenshot(path=str(out / f'{lang}-alternate-css.png'))
             click(p, 'coach-deliver')
             acknowledge_reward(p)
@@ -268,6 +287,8 @@ with sync_playwright() as pw:
             assert '4,500' in menu.inner_text() and '5,000' not in menu.inner_text()
             click(p, 'coach-order')
             assert state(p)['orders']
+            assert state(p)['orders'][-1]['quantity'] == 3
+            assert state(p)['orders'][-1]['item'] == '아메리카노'
             assert state(p)['apiEvidence'] == {'menu': True, 'order': True}
             p.screenshot(path=str(out / f'{lang}-order.png'))
             finish(p)
@@ -330,6 +351,7 @@ with sync_playwright() as pw:
                 'counterDraftBrokenConstantAndCorrect': True, 'constantAnswerRejected': True, 'hintsManualOnly': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
+                'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,
                 'errors': errors, 'functionalTestOnly': True})
             c.close()
         (out / 'coach-report.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')

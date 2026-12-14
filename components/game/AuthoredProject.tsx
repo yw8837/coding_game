@@ -11,6 +11,7 @@ import {buildStudioExport} from '@/lib/game/studio-export';
 import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
 import {ProjectImageLibrary} from './ProjectImageLibrary';
 import {CampaignGoal} from './CampaignGoal';
+import {ProjectStarter} from './ProjectStarter';
 import type {GameProps} from './types';
 import './authored-project.css';
 
@@ -27,6 +28,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const started=studio?!!work:release.started,published=!studio&&!!release.published;
  const checked=(studio?work?.proof:release.proof)?.hash===hash;
  const fresh=useMemo(()=>studio?studioFresh(state):releaseFresh(state),[studio,state]),built=useMemo(()=>releaseBuildFresh(state),[state]);
+ const [starter,setStarter]=useState<'custom'|'delivered'>('custom');
  const [choice,setChoice]=useState<AuthoredFormat>('website'),[file,setFile]=useState('index.html'),[hint,setHint]=useState(false),[images,setImages]=useState(false);
  const [phone,setPhone]=useState(true),[notice,setNotice]=useState(''),[exporting,setExporting]=useState(false),[restore,setRestore]=useState<number|null>(null);
  const smart=useRef<SmartCodeHandle>(null),busy=useRef(false);
@@ -79,7 +81,8 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    {studio?<><p>{tr('배포한 파일과 이미지를 편집 가능한 별도 초안으로 복사합니다.','Copy your released files and images into a separate editable draft.','公開したファイルと画像から、別の編集用下書きを作ります。')}</p><button className="primary-button" data-testid="studio-start" onClick={()=>onAction({type:'career-studio-start'})}>{tr('편집 초안 만들기','Create editable draft','編集用の下書きを作る')}</button></>:<>
     <div className="authored-choices" role="group" aria-label={tr('만들 작품의 종류','Project type','作品の種類')}>{(['website','webapp'] as const).map(value=><button key={value} className="authored-choice" data-testid={'project-choice-'+value} aria-pressed={choice===value} onClick={()=>setChoice(value)}><strong>{value==='website'?tr('웹사이트 (추천)','Website (Recommended)','ウェブサイト（おすすめ）'):tr('웹앱','Web app','ウェブアプリ')}</strong><span>{value==='website'?tr('소개·포트폴리오·여행 기록처럼 보고 읽는 페이지. HTML·CSS와 내 사진으로 자유롭게 꾸며요.','A page to read and explore: a portfolio, journal or guide. Design it with HTML, CSS and your own photos.','紹介・作品集・旅日記のように見て読むページ。HTML・CSSと自分の写真で自由に飾れます。'):tr('검색·분류·문의 보관이 있는 페이지. 내 콘텐츠와 디자인에 동작하는 도구를 붙여요.','A page with search, categories and saved inquiries. Add working tools to your own content and design.','検索・分類・問い合わせ保存のあるページ。自分の内容とデザインに動く道具を組み込みます。')}</span></button>)}</div>
     <p>{tr('웹사이트는 화면 제작에 집중하기 좋고, 웹앱은 데이터와 기능 연결을 더 다룹니다.','A website lets you focus on page design; a web app adds data and working features.','ウェブサイトは画面作りに集中でき、ウェブアプリはデータと機能の接続も扱います。')}</p>
-    <button className="primary-button" data-testid="release-start" onClick={()=>onAction({type:'career-release-start',format:choice,language:lang})}>{tr('내 프로젝트 시작','Start my project','自分の作品を始める')}</button>
+    <ProjectStarter state={state} value={starter} onChange={setStarter}/>
+    <button className="primary-button" data-testid="release-start" onClick={()=>onAction({type:'career-release-start',format:choice,language:lang,...(starter==='delivered'?{starter:'delivered' as const}:{})})}>{tr('내 프로젝트 시작','Start my project','自分の作品を始める')}</button>
    </>}
   </div>:<>
    <div className="authored-flow" role="status">{published?tr('1.0.0 배포 완료 · 내 작품이 동네에 도착했어요.','Version 1.0.0 released · your project has reached the neighborhood.','1.0.0公開完了 · 作品がまちに届きました。'):tr('내용 작성 → 작은 화면에서도 확인 → 검사 → 버전 기록 → 배포','Write → preview on a small screen → check → build → release','内容を書く → 小さい画面でも確認 → 検査 → 版の記録 → 公開')}</div>

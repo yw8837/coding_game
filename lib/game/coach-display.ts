@@ -1,6 +1,9 @@
+/** The same customer's ticket is priced at the counter and sent to the kitchen. */
+export const CAFE_TICKET={item:'아메리카노',quantity:3,price:4500} as const;
+
 export function receiptGoal(stage:string,prepared:number,customer?:{price:number;quantity:number}){
- const price=stage==='serve'&&customer?customer.price:4500,requested=stage==='serve'&&customer?customer.quantity:3;
- return {price,requested,prepared:stage==='serve'||stage==='inspect'?prepared:3,total:price*requested};
+ const order=stage==='serve'&&customer?customer:CAFE_TICKET;
+ return {price:order.price,requested:order.quantity,prepared:stage==='serve'||stage==='inspect'?prepared:order.quantity,total:order.price*order.quantity};
 }
 export function menuFromResponse(data:unknown):{name:string;price:number}[]{
  if(!Array.isArray(data))return [];

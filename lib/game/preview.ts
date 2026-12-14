@@ -1,4 +1,4 @@
-import {isCafeName} from './cafe-name';
+import {isCafeName} from './cafe-name.ts';
 import type {Check,Files} from './engine.ts';
 import {MISSIONS} from './content.ts';
 import type {Language} from './translations.ts';
@@ -17,7 +17,8 @@ export function previewDocument(files:Files,language:Language='ko'):string {
  return '<!doctype html><html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src \'none\'; form-action \'none\'; base-uri \'none\'"><style>'+css+'</style></head><body>'+safeHtml(files['index.html']??'')+'</body></html>';
 }
 
-type Measurement={overflow:boolean;cards:number;visible:boolean;row:boolean;scrollWidth:number;title:boolean;colors:string[]};
+export type MenuBox={left:number;top:number;width:number;height:number;name:string};
+type Measurement={overflow:boolean;cards:number;visible:boolean;row:boolean;scrollWidth:number;title:boolean;colors:string[];width:number;menuTop:number|null;boxes:MenuBox[]};
 function measure(files:Files,width:number):Promise<Measurement>{return new Promise((resolve,reject)=>{
  const frame=document.createElement('iframe');
  frame.setAttribute('sandbox','allow-same-origin');
@@ -30,19 +31,27 @@ function measure(files:Files,width:number):Promise<Measurement>{return new Promi
   const visible=(el:Element)=>{const r=el.getBoundingClientRect(),st=win.getComputedStyle(el);return r.width>=43.5&&r.height>=19.5&&r.left>=-1&&r.right<=width+1&&st.display!=='none'&&st.visibility!=='hidden'&&Number(st.opacity)>0;};
   const boxes=cards.map(el=>el.getBoundingClientRect());const scrollWidth=Math.max(doc.documentElement.scrollWidth,doc.body.scrollWidth);
   const heading=doc.querySelector('h1');
-  finish({colors:buttons.map(el=>win.getComputedStyle(el).backgroundColor),title:!!heading&&visible(heading)&&isCafeName(heading.textContent??''),overflow:scrollWidth>width+1,scrollWidth,cards:cards.length,visible:cards.length===3&&buttons.length===3&&cards.every(visible)&&buttons.every(el=>visible(el)&&el.getBoundingClientRect().height>=43.5)&&cards.every(card=>{const label=card.querySelector('h2');return !!label&&!!label.textContent?.trim()&&visible(label);}),row:boxes.length===3&&boxes.every(b=>Math.abs(b.top-boxes[0].top)<2)&&boxes.every(b=>b.width>=149.5)});
+  finish({width,menuTop:boxes.length?Math.min(...boxes.map(box=>box.top)):null,boxes:boxes.map((box,index)=>({left:box.left,top:box.top,width:box.width,height:box.height,name:cards[index].querySelector('h2')?.textContent?.trim()??''})),colors:buttons.map(el=>win.getComputedStyle(el).backgroundColor),title:!!heading&&visible(heading)&&isCafeName(heading.textContent??''),overflow:scrollWidth>width+1,scrollWidth,cards:cards.length,visible:cards.length===3&&buttons.length===3&&cards.every(visible)&&buttons.every(el=>visible(el)&&el.getBoundingClientRect().height>=43.5)&&cards.every(card=>{const label=card.querySelector('h2');return !!label&&!!label.textContent?.trim()&&visible(label);}),row:boxes.length===3&&boxes.every(b=>Math.abs(b.top-boxes[0].top)<2)&&boxes.every(b=>b.width>=149.5)});
  }catch(e){finish(undefined,e as Error);}};
  frame.srcdoc=previewDocument(files);document.body.appendChild(frame);
 });}
 
-export async function inspectMenu(html:string,css:string){
+// The phone and comparison read the same draft. Keep only the latest source pair,
+// sharing its in-flight measurement without retaining an editing history.
+let menuInspection:{html:string;css:string;result:Promise<MenuInspection>}|undefined;
+export type MenuInspection={overflow:number;visible:boolean;row:boolean;phone:Measurement;desktop:Measurement};
+export function inspectMenu(html:string,css:string):Promise<MenuInspection>{
+ if(menuInspection?.html===html&&menuInspection.css===css)return menuInspection.result;
  const files={'index.html':html,'style.css':css};
- const [phone,desktop]=await Promise.all([measure(files,360),measure(files,1024)]);
- return {
+ const result=Promise.all([measure(files,360),measure(files,1024)]).then(([phone,desktop])=>({
   overflow:phone.overflow?phone.scrollWidth-360:0,
   visible:phone.visible,
   row:desktop.row&&desktop.visible&&!desktop.overflow,
- };
+  phone,desktop,
+ }));
+ menuInspection={html,css,result};
+ void result.catch(()=>{if(menuInspection?.result===result)menuInspection=undefined;});
+ return result;
 }
 
 export async function checkLayout(files:Files,targetColor?:string):Promise<Check[]>{

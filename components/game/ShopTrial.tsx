@@ -5,6 +5,7 @@ import type {CareerJob} from '@/lib/game/career-content';
 import {useLanguage} from '@/lib/game/i18n';
 import {tryShop, type ShopTrial} from '@/lib/game/shop-trials';
 import {localizedCopy} from '@/lib/game/zh';
+import {BakeryPacking} from './BakeryPacking';
 
 function Dial({label,value,max,step=1,change}:{label:string;value:number;max:number;step?:number;change:(value:number)=>void}){
  return <label className="trial-dial">
@@ -29,8 +30,8 @@ export function ShopCounter({job,files}:{job:CareerJob;files:Record<string,strin
  switch(id){
   case 'bakery-price':
    trial={id,input:{quantity}};
-   question=tr('빵을 하나씩 담아 보세요. 첫 상자 할인이 언제 붙나요?','Add rolls one by one. When does the first box discount kick in?','パンを1個ずつ追加。最初の箱割引は何個から？','逐个加面包。买到第几个才有整盒优惠？');
-   controls=<Dial label={tr('빵 개수','Rolls','パンの数','面包数量')} value={quantity} max={24} change={setQuantity}/>;
+   question=tr('빵을 하나씩 담으며 현재 포장과 고객의 요청을 비교해 보세요.','Add rolls one by one. Compare current packing with the customer’s request.','パンを1個ずつ追加し、現在の包装とお客さんの依頼を比べましょう。','逐个加入面包，比较当前包装与客户要求。');
+   controls=<><Dial label={tr('빵 개수','Rolls','パンの数','面包数量')} value={quantity} max={24} change={setQuantity}/><div className="bakery-quantity-buttons"><button type="button" className="outline-button" aria-label={tr('빵 한 개 빼기','Remove one roll','パンを1個減らす','减少一个面包')} disabled={quantity===0} onClick={()=>setQuantity(n=>n-1)}>−1</button><button type="button" className="outline-button" aria-label={tr('빵 한 개 추가','Add one roll','パンを1個増やす','增加一个面包')} disabled={quantity===24} onClick={()=>setQuantity(n=>n+1)}>+1</button></div></>;
    break;
   case 'library-loans':
    trial={id,input:{borrowed,requested,overdueDays:late?1:0}};
@@ -62,7 +63,7 @@ export function ShopCounter({job,files}:{job:CareerJob;files:Record<string,strin
   return JSON.stringify(value).slice(0,45);
  };
  return <section className={'shop-trial '+id} data-testid="shop-trial">
-  <div className="trial-art" aria-hidden="true"/>
+  {id==='bakery-price'?<BakeryPacking files={files} quantity={quantity}/>:<div className="trial-art" aria-hidden="true"/>}
   <div className="trial-body">
    <h4>{question}</h4>
    <div className="trial-inputs">{controls}</div>
