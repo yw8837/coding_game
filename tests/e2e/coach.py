@@ -236,6 +236,15 @@ with sync_playwright() as pw:
             assert_counter_order(p, 4500, 3, 4503, 'mismatch')
             assert_counter_order(p, 5000, 2, 5002, 'mismatch')
             assert_counter_order(p, 5500, 6, 5506, 'mismatch')
+            assert_counter_order(p, 4500, 0, 4500, 'mismatch')
+            write(p, broken.replace('price + quantity', 'price × quantity'), save=False)
+            expect(p.get_by_test_id('counter-trial-error')).to_have_attribute('data-issue', 'multiply-sign')
+            expect(p.get_by_test_id('counter-trial-error')).to_contain_text('*')
+            write(p, broken.replace('price + quantity', 'pric + quantity'), save=False)
+            expect(p.get_by_test_id('counter-trial-error')).to_have_attribute('data-issue', 'unknown-value')
+            expect(p.get_by_test_id('counter-trial-error')).to_contain_text('pric')
+            assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
+            click(p, 'counter-trial-cups-3')
             constant = broken.replace('price + quantity', '13500')
             assert constant != broken
             write(p, constant, save=False)
@@ -254,7 +263,7 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-hint').count() == 0
             alternate = '// alternate authored program\nfunction calculateTotal(price, quantity) {\n  const cups = quantity\n  const amount = cups * price\n  return amount\n}\n'
             write(p, alternate, save=False)
-            for price, cups in [(4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
+            for price, cups in [(4500, 0), (4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
                 assert_counter_order(p, price, cups, price*cups, 'match')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == constant
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
@@ -263,12 +272,31 @@ with sync_playwright() as pw:
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == alternate
             click(p, 'coach-serve')
             assert p.locator('.coach-retry').is_visible()
-            for qty, target in [(2, '9,000'), (3, '15,000'), (1, '5,500')]:
-                assert target in p.get_by_test_id('coach-order-target').inner_text()
-                for _ in range(qty):
-                    click(p, 'coach-add-cup')
-                click(p, 'coach-serve')
+            assert '9,000' in p.get_by_test_id('coach-order-target').inner_text()
+            for _ in range(2):
+                click(p, 'coach-add-cup')
+            click(p, 'coach-serve')
+            assert state(p)['gameplay']['servedCustomers'] == 1
+            expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
+            expect(p.get_by_test_id('coach-serve')).to_have_count(0)
+            expect(p.get_by_test_id('coach-add-cup')).to_have_count(0)
+            assert p.get_by_test_id('coach-total').inner_text() == '9,000'
+            for i, total in [(1, '15,000'), (2, '5,500')]:
+                receipt = p.get_by_test_id(f'coach-customer-receipt-{i}')
+                expect(receipt).to_have_attribute('data-passed', 'true')
+                expect(receipt).to_contain_text(total)
+            p.screenshot(path=str(out / f'{lang}-automatic-receipts.png'))
+            p.reload(wait_until='networkidle')
+            click(p, 'title-continue')
+            click(p, 'quest-task-action')
+            expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
+            assert state(p)['gameplay']['servedCustomers'] == 1
+            expect(p.get_by_test_id('coach-customers-continue')).to_be_in_viewport(ratio=0.99)
+            credits_before = state(p)['credits']
+            click(p, 'coach-customers-continue')
             assert state(p)['gameplay']['servedCustomers'] == 3
+            assert state(p)['credits'] == credits_before
+            assert state(p)['completed'] == [0]
             p.screenshot(path=str(out / f'{lang}-checkout.png'))
             finish(p)
 
@@ -349,7 +377,9 @@ with sync_playwright() as pw:
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
                 'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'alternateCssMeasured': True,
                 'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
-                'counterDraftBrokenConstantAndCorrect': True, 'constantAnswerRejected': True, 'hintsManualOnly': True,
+                'counterDraftBrokenConstantAndCorrect': True, 'counterZeroCups': True, 'actionableCalculationErrors': True,
+                'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
+                'constantAnswerRejected': True, 'hintsManualOnly': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,

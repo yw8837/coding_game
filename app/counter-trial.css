@@ -11,7 +11,7 @@
 .counter-trial-menu button{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:32px;padding:7px 10px;border:1px solid #ddcdb9;border-radius:7px;background:#fffaf1;text-align:start}
 .counter-trial-menu b{white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums}
 .counter-trial-menu button[aria-pressed=true]{border-color:var(--counter-accent);background:#f0d9c5;box-shadow:inset 3px 0 var(--counter-accent)}
-.counter-trial-quantity>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.counter-trial-quantity>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .counter-trial-quantity button{min-height:35px;padding:5px 0;border:1px solid #d9c8b2;border-radius:7px;background:#fffaf1;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .counter-trial-quantity button[aria-pressed=true]{border-color:#77533c;background:#77533c;color:#fffaf1}
 .counter-trial button:hover{border-color:#9a6a4d}
@@ -27,5 +27,6 @@
 .counter-trial-difference>span{font-size:16px}
 .counter-trial-ticket[data-status=match] .counter-trial-difference{background:#e5eee1;color:#45613d}
 .counter-trial-ticket[data-status=invalid] .counter-trial-difference{background:#f2e5df;color:#8b4938}
+.counter-trial-error{margin:9px 0 0;color:#8b4938;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
 .counter-trial-note{margin:0;color:#806550;font-size:10px;line-height:1.65}
 @media(prefers-reduced-motion:reduce){.counter-trial button{transition:none}}

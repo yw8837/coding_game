@@ -1,7 +1,7 @@
 'use client';
 
 import {useDeferredValue,useState} from 'react';
-import {calculateTotal} from '@/lib/game/engine';
+import {cafeOrderResult} from '@/lib/game/guided-checkout';
 import {PRACTICE_CUSTOMERS} from '@/lib/game/customers';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
@@ -13,8 +13,13 @@ export function CounterTrial({source}:{source:string}){
  const [price,setPrice]=useState<number>(PRACTICE_CUSTOMERS[0].price);
  const code=useDeferredValue(source);
  const correct=price*quantity;
- let charged:number|null=null;
- try{const result=calculateTotal(code,price,quantity);if(Number.isFinite(result)&&result>=0)charged=result;}catch{}
+ const result=cafeOrderResult(code,price,quantity),charged=result.value;
+ const problem=result.issue==='multiply-sign'?tr('곱하기는 × 대신 *를 써요. 그 기호를 바꿔 보세요.','Use * for multiplication instead of ×. Replace that symbol.','掛け算は×ではなく*です。記号を変えてみましょう。','乘法请用 *，而不是 ×。请替换该符号。')
+  :result.issue==='missing-return'?tr('계산한 합계를 return 뒤에 써서 돌려주세요.','Return the calculated total with a return statement.','計算した合計をreturnで返しましょう。','请用 return 返回计算出的总额。')
+  :result.issue==='closing-bracket'?tr('열린 괄호 (에 짝이 되는 )를 붙여 보세요.','Add the closing ) for an open (.','開いた ( に対応する ) を付けましょう。','请为左括号 ( 补上配对的右括号 )。')
+  :result.issue==='unknown-value'?tr(`알 수 없는 이름: ${result.token}. 변수 이름의 철자를 확인해 보세요.`,`Unknown name: ${result.token}. Check the spelling of your variables.`,`未定義の名前: ${result.token}。変数名のつづりを確認しましょう。`,`未知名称：${result.token}。请检查变量名的拼写。`)
+  :result.issue==='invalid-number'?tr('금액은 0 이상의 숫자여야 해요. 0으로 나누거나 음수가 되는 부분을 살펴보세요.','The total must be zero or greater. Check for division by zero or a negative result.','合計は0以上の数です。0で割る箇所や負の結果を確認しましょう。','总额必须是大于或等于零的数。请检查除以零或负数结果。')
+  :result.issue?tr('함수 이름과 중괄호를 확인해 보세요. 이 계산대는 const/let 변수와 return 뒤의 사칙연산을 지원해요.','Check the function name and braces. This checkout supports const/let variables and arithmetic after return.','関数名と波括弧を確認しましょう。このレジはconst/let変数とreturnの後の四則演算に対応しています。','请检查函数名和大括号。此收银台支持 const/let 变量和 return 后的四则运算。'):null;
  const difference=charged===null?null:charged-correct;
  const status=difference===null?'invalid':difference===0?'match':'mismatch';
  const money=(value:number)=>value>0&&value<0.01?'< 0.01 ₩':`${value.toLocaleString(lang==='ko'?'ko-KR':lang==='ja'?'ja-JP':lang==='zh'?'zh-CN':'en-US',{maximumFractionDigits:2})} ₩`;
@@ -22,12 +27,13 @@ export function CounterTrial({source}:{source:string}){
  return <section className="counter-trial" data-testid="counter-trial" aria-label={tr('카운터에서 계산해 보기','Try an order at the counter','カウンターで計算する','在柜台试算')}>
   <header className="counter-trial-heading"><span aria-hidden="true">☕</span><div><span className="counter-trial-eyebrow">COUNTER / 01</span><h3>{tr('주문을 바꿔 봐요','Try another order','注文を変えてみよう','换个订单试试')}</h3></div></header>
   <fieldset className="counter-trial-menu"><legend>{tr('메뉴 · 한 잔 가격','Menu · price per cup','メニュー・1杯の価格','菜单 · 每杯价格')}</legend><div>{PRACTICE_CUSTOMERS.map((customer,index)=><button type="button" key={customer.price} aria-pressed={price===customer.price} data-testid={`counter-trial-price-${customer.price}`} onClick={()=>setPrice(customer.price)}><span>{names[index]}</span><b>{money(customer.price)}</b></button>)}</div></fieldset>
-  <fieldset className="counter-trial-quantity"><legend>{tr('몇 잔 주문할까요?','How many cups?','何杯にする？','点几杯？')}</legend><div>{[1,2,3,4,5,6].map(cups=><button type="button" key={cups} aria-pressed={quantity===cups} aria-label={tr(`${cups}잔`,`${cups} ${cups===1?'cup':'cups'}`,`${cups}杯`,`${cups}杯`)} data-testid={`counter-trial-cups-${cups}`} onClick={()=>setQuantity(cups)}>{cups}</button>)}</div></fieldset>
+  <fieldset className="counter-trial-quantity"><legend>{tr('몇 잔 주문할까요?','How many cups?','何杯にする？','点几杯？')}</legend><div>{[0,1,2,3,4,5,6].map(cups=><button type="button" key={cups} aria-pressed={quantity===cups} aria-label={tr(`${cups}잔`,`${cups} ${cups===1?'cup':'cups'}`,`${cups}杯`,`${cups}杯`)} data-testid={`counter-trial-cups-${cups}`} onClick={()=>setQuantity(cups)}>{cups}</button>)}</div></fieldset>
   <div className="counter-trial-ticket" data-status={status} data-testid="counter-trial-receipt" aria-live="polite" aria-atomic="true" aria-busy={code!==source}>
    <div className="counter-trial-ticket-top"><span>{tr('지금 주문의 영수증','This order’s receipt','この注文のレシート','本单小票')}</span><span aria-hidden="true">{Array.from({length:quantity},(_,index)=><span key={index}>▰</span>)}</span></div>
    <dl><div><dt>{tr('내 코드의 계산','Your code charges','コードの計算','代码收取')}</dt><dd data-testid="counter-trial-charged">{charged===null?'—':money(charged)}</dd></div><div><dt>{tr('받아야 할 금액','Expected charge','本来の金額','应收金额')}</dt><dd data-testid="counter-trial-correct">{money(correct)}</dd></div></dl>
    <p className="counter-trial-difference" data-testid="counter-trial-difference"><span aria-hidden="true">{status==='match'?'✓':status==='invalid'?'!':'↔'}</span>{difference===null?tr('계산할 수 없어요. 코드를 살펴봐요.','Cannot calculate. Check your code.','計算できません。コードを確認しよう。','无法计算，请检查代码。'):difference===0?tr('이 주문은 금액이 맞아요','This order matches','この注文の金額は合っています','本单金额正确'):difference>0?tr(`${money(difference)} 더 받고 있어요`,`${money(difference)} too much`,`${money(difference)} 多く請求中`,`多收 ${money(difference)}`):tr(`${money(-difference)} 덜 받고 있어요`,`${money(-difference)} too little`,`${money(-difference)} 足りません`,`少收 ${money(-difference)}`)}
    </p>
+   {problem&&<p className="counter-trial-error" data-testid="counter-trial-error" data-issue={result.issue}>{problem}</p>}
   </div>
   <p className="counter-trial-note">{tr('다른 잔 수와 메뉴도 눌러 보세요. 전체 확인은 손님 테스트에서 해요.','Try other cups and prices. Customer checks test the full rule.','杯数やメニューも変えよう。全体の確認はお客さんテストで。','试试其他杯数和价格。完整规则由顾客测试检查。')}</p>
  </section>;
