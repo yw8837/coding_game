@@ -88,6 +88,22 @@ def assert_delivery_visible(p):
     expect(p.locator('.coach-discovery')).to_have_count(0)
 
 
+def check_demo_links(root, lang):
+    # Validate only. The production store should not receive automated visits.
+    locale = {'ko': 'koreana', 'en': 'english', 'ja': 'japanese', 'zh': 'schinese'}[lang]
+    store = root.get_by_test_id('demo-steam')
+    expect(store).to_be_visible()
+    expect(store).to_have_attribute('href', (
+        f'https://store.steampowered.com/app/5441360/Localhost_Hero/?l={locale}'
+        '&utm_source=web_demo&utm_campaign=demo_complete'
+    ))
+    expect(store).to_have_attribute('target', '_blank')
+    assert {'noopener', 'noreferrer'}.issubset(store.get_attribute('rel').split())
+    about = root.locator('a[href^="/about"]')
+    expect(about).to_have_attribute('href', '/about' if lang == 'ko' else f'/about/{lang}')
+    expect(about).to_have_attribute('target', '_blank')
+
+
 def check_map_cards(p, lang):
     if not p.get_by_test_id('career-map-button').is_visible():
         p.locator('.career-list-toggle').click()
@@ -377,9 +393,11 @@ with sync_playwright() as pw:
                 assert state(p)['credits'] > credits_before
                 expect(p.get_by_test_id('demo-complete')).to_be_visible()
                 expect(p.get_by_test_id('demo-next-case')).to_be_visible()
+                check_demo_links(p.get_by_test_id('demo-complete'), lang)
                 p.screenshot(path=str(out / f'{lang}-demo-complete.png'), animations='disabled')
                 p.get_by_test_id('demo-complete').locator('.primary-button').click()
                 expect(p.get_by_test_id('demo-revisit-sample')).to_be_visible()
+                check_demo_links(p.get_by_test_id('demo-summary'), lang)
                 saved_credits = state(p)['credits']
                 p.reload(wait_until='networkidle')
                 p.locator('.pc-play').click()
@@ -389,6 +407,7 @@ with sync_playwright() as pw:
                 assert state(p)['completed'] == [0, 1, 2] and state(p)['gameplay']['openingCelebrated']
                 (out / f'{lang}-complete-demo-save.json').write_text(json.dumps(state(p), ensure_ascii=False), encoding='utf-8')
             else:
+                expect(p.get_by_test_id('demo-steam')).to_have_count(0)
                 click(p, 'opening-first-client')
                 expect(p.get_by_test_id('career-accept')).to_be_visible()
                 assert p.get_by_test_id('career-job-bakery-price').get_attribute('aria-current') == 'page'
