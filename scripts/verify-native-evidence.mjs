@@ -37,6 +37,11 @@ assert.equal(authored.passed, true);
 assert.deepEqual(authored.errors, []);
 assert.ok(authored.cases.length >= 4 && authored.cases.every(row => row.passed), 'Authored project cases incomplete');
 for (const id of ['en-website', 'en-webapp', 'ko-webapp', 'ja-webapp', 'zh-webapp']) {
-  assert.ok(authored.cases.some(row => row.id === id && row.offlineExport), 'Missing authored export: ' + id);
+  const row = authored.cases.find(candidate => candidate.id === id);
+  assert.ok(row?.offlineExport, 'Missing authored export: ' + id);
+  if (id.endsWith('-webapp')) {
+    assert.equal(row.nativeAppSearchCategoryAndTemporaryInquiry, true, 'Missing preview inquiry check: ' + id);
+    assert.equal(row.portableAppSearchAndInquiryPersistence, true, 'Missing saved inquiry check: ' + id);
+  }
 }
 console.log('Native evidence verified: terminal locales, clipboard IPC, 3 cafe chapters, 18 jobs, final release, save recovery, studio, authored exports.');

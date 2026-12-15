@@ -38,9 +38,47 @@ async function fillFile(file,text){await page.getByTestId('project-file-'+file).
 async function fileText(file){await page.getByTestId('project-file-'+file).click();return page.getByTestId(contract.editor).locator('textarea').inputValue();}
 async function frame(){const element=await page.getByTestId(contract.preview).elementHandle();const result=await element.contentFrame();assert.ok(result);return result;}
 async function snapshot(target){return target.evaluate(()=>{const note=document.querySelector('.authored-note'),patch=document.querySelector('.qa-pixel'),image=document.querySelector('img[alt="QA imported photo"]');return {title:document.querySelector('h1')?.textContent,note:note?.textContent,noteColor:note&&getComputedStyle(note).color,notePadding:note&&getComputedStyle(note).padding,patchColor:patch&&getComputedStyle(patch).backgroundColor,patchWidth:patch&&patch.getBoundingClientRect().width,patchHeight:patch&&patch.getBoundingClientRect().height,images:Array.from(document.querySelectorAll('img')).map(img=>({alt:img.alt,src:img.getAttribute('src'),naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight})),importLoaded:!!image&&image.complete&&image.naturalWidth>0,noOverflow:document.documentElement.scrollWidth<=innerWidth+1};});}
+async function checkInquiry(target,message){
+ const section=target.locator('[data-app="inquiry"]');
+ const input=section.locator('textarea'),button=section.locator('button'),rows=section.locator('ol li');
+ await section.locator('form').waitFor();
+ await target.evaluate(async()=>{await document.fonts.ready;});
+ assert.equal(await rows.count(),0);
+ await input.fill(message);
+ // The editor and its preview scroll independently. Finish both scrolls before the
+ // one real click, and record which events actually arrived if a runner misses it.
+ await button.scrollIntoViewIfNeeded();
+ await button.hover();
+ assert.equal(await input.inputValue(),message);
+ await section.evaluate(node=>{
+  for(const name of ['click','submit'])node.addEventListener(name,event=>{
+   if(event.isTrusted)node.dataset[name]=String(Number(node.dataset[name]||0)+1);
+  },true);
+ });
+ await button.click();
+ try{
+  await rows.first().waitFor();
+  await checkInquiryRow(rows,message);
+  assert.equal(await input.inputValue(),'');
+  assert.deepEqual(await section.evaluate(node=>[node.dataset.click,node.dataset.submit]),['1','1']);
+ }catch(error){
+  current.inquiryFailure=await section.evaluate(node=>({
+   clicks:node.dataset.click,submits:node.dataset.submit,active:document.activeElement?.tagName,
+   inputLength:node.querySelector('textarea').value.length,
+   status:node.querySelector('[role="status"]').innerText,rows:node.querySelectorAll('ol li').length
+  })).catch(()=>({detached:true}));
+  throw error;
+ }
+}
+async function checkInquiryRow(rows,message){
+ assert.equal(await rows.count(),1);
+ assert.equal((await rows.innerText()).split(' · ')[0],message);
+}
 async function nativeAppWidgets(){
+ await page.getByTestId(contract.preview).scrollIntoViewIfNeeded();
  const preview=await frame();await preview.locator('[data-app="items"] input').waitFor();assert.equal(await preview.locator('[data-app="items"] li').count(),2);await preview.locator('[data-app="items"] input').fill('bookshop');assert.equal(await preview.locator('[data-app="items"] li').count(),1);assert.match(await preview.locator('[data-app="items"] li').innerText(),/Small bookshop/);await preview.locator('[data-app="items"] input').fill('');await preview.locator('[data-app="items"] select').selectOption('Walks');assert.equal(await preview.locator('[data-app="items"] li').count(),1);assert.match(await preview.locator('[data-app="items"] li').innerText(),/River bench/);await preview.locator('[data-app="items"] select').selectOption('');assert.equal(await preview.locator('[data-app="items"] li').count(),2);
- await preview.locator('[data-app="inquiry"] textarea').fill('A temporary inquiry in the native preview');await preview.locator('[data-app="inquiry"] button').click();assert.equal(await preview.locator('[data-app="inquiry"] ol li').count(),1);assert.match(await preview.locator('[data-app="inquiry"] [role="status"]').innerText(),({en:/preview/,ko:/미리보기/,ja:/プレビュー/,zh:/预览/})[current.language]);
+ await checkInquiry(preview,'A temporary inquiry in the native preview');
+ assert.match(await preview.locator('[data-app="inquiry"] [role="status"]').innerText(),({en:/preview/,ko:/미리보기/,ja:/プレビュー/,zh:/预览/})[current.language]);
  // Recreating the opaque-origin frame keeps imported assets and authored source, while temporary inquiries disappear.
  await fillFile('index.html',current.html.replace('</main>','<p>Recreate the preview frame.</p></main>'));await fillFile('index.html',current.html);await page.getByTestId(contract.test).click();await until(()=>page.getByTestId('release-build').isEnabled());const reloaded=await frame();await reloaded.locator('[data-app="items"] input').waitFor();assert.equal(await reloaded.locator('[data-app="items"] li').count(),2);assert.equal(await reloaded.locator('[data-app="inquiry"] ol li').count(),0);current.nativeAppSearchCategoryAndTemporaryInquiry=true;
 }
@@ -144,7 +182,11 @@ async function portable(){
   const patch=await portablePage.locator('.qa-pixel').screenshot({scale:'css'});row.representativeCssPatchParity=comparePixels(Buffer.from(row.previewPixels,'base64'),patch);await fs.writeFile(path.join(row.dir,'export-color-patch.png'),patch);
   if(row.kind==='webapp'){
    await portablePage.locator('[data-app="items"] input').fill('bookshop');assert.equal(await portablePage.locator('[data-app="items"] li').count(),1);await portablePage.locator('[data-app="items"] input').fill('');
-   await portablePage.locator('[data-app="inquiry"] textarea').fill('An inquiry from outside the game');await portablePage.locator('[data-app="inquiry"] button').click();assert.equal(await portablePage.locator('[data-app="inquiry"] ol li').count(),1);await portablePage.reload();assert.equal(await portablePage.locator('[data-app="inquiry"] ol li').count(),1);row.portableAppSearchAndInquiryPersistence=true;
+   const message='An inquiry from outside the game';
+   await checkInquiry(portablePage,message);
+   await portablePage.reload();
+   await checkInquiryRow(portablePage.locator('[data-app="inquiry"] ol li'),message);
+   row.portableAppSearchAndInquiryPersistence=true;
   }
   row.responsiveWidths=[];
   for(const width of [320,960,961,1280]){
