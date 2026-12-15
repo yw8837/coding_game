@@ -41,8 +41,7 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
           <h1 id="game-heading">{copy.hero}</h1>
           <p className={styles.lead}>{copy.lead}</p>
           <div className={styles.actions}>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Return to the game with a full document navigation; this page also runs through the Vinext shim. */}
-            <a className={styles.play} href="/">{copy.play}<span aria-hidden="true">→</span></a>
+            <a className={styles.play} href={`/?lang=${language}`} hrefLang={language} data-testid="about-play">{copy.play}<span aria-hidden="true">→</span></a>
             <DemoStoreLink language={language} campaign="about" className={styles.store} />
           </div>
         </section>

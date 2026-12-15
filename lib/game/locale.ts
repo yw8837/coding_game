@@ -65,12 +65,12 @@ export function createLocaleStore(environment:LocaleEnvironment){
   environment.onChange?.(language,preference);
  };
  const cancel=()=>{pending?.abort();pending=null;return ++revision;};
+ const isDesktop=()=>environment.isDesktop?environment.isDesktop():!!environment.platformInfo;
  const detect=async(token:number,browser:readonly string[])=>{
   const controller=new AbortController();pending=controller;
   let next:Language|null=null;
   try{
-   const desktop=environment.isDesktop?environment.isDesktop():!!environment.platformInfo;
-   if(desktop){
+   if(isDesktop()){
     let platform:LanguagePlatformInfo|null|undefined;
     try{platform=await environment.platformInfo?.();}catch{/* Keep browser fallback when the desktop bridge fails. */}
     next=resolveLanguage('auto',{...platform,browserLanguages:browser});
@@ -88,10 +88,16 @@ export function createLocaleStore(environment:LocaleEnvironment){
   try{environment.writePreference(choice);}catch{/* The session choice still works without writable storage. */}
   if(choice==='auto')await detect(token,browser);
  };
- const restore=async()=>{
+ const restore=async(entryLanguage?:string|null)=>{
   const token=cancel();let stored:unknown;
   try{stored=environment.readPreference();}catch{/* Missing or blocked storage means automatic detection. */}
-  const choice=parseLanguagePreference(stored),browser=browserLanguages();
+  const choice=parseLanguagePreference(stored),hint=parseLanguagePreference(entryLanguage);
+  // A localized demo link applies to this visit only. Keep manual choices and Steam detection intact.
+  if(choice==='auto'&&hint!=='auto'&&!isDesktop()){
+   publish('auto',hint);
+   return;
+  }
+  const browser=browserLanguages();
   publish(choice,resolveLanguage(choice,getContext(browser)));
   if(choice==='auto')await detect(token,browser);
  };

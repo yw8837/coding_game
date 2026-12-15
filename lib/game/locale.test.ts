@@ -69,3 +69,55 @@ test('supported device language precedes regional hints, including the official 
  await store.restore();assert.equal(store.getLanguage(),'zh');assert.equal(store.getPreference(),'auto');
 });
 
+test('a web demo entry language applies only for that visit in automatic mode',async()=>{
+ const writes:LanguagePreference[]=[];
+ const store=createLocaleStore({
+  readPreference:()=>null,writePreference:value=>writes.push(value),
+  browserLanguages:()=>['en-US'],isDesktop:()=>false,platformInfo:async()=>null,
+ });
+ for(const hint of ['ko','ja','zh','en'] as const){
+  await store.restore(hint);
+  assert.equal(store.getLanguage(),hint);
+  assert.equal(store.getPreference(),'auto');
+ }
+ for(const hint of [undefined,null,'','auto','zh-CN','ja<script>','constructor']){
+  await store.restore(hint);
+  assert.equal(store.getLanguage(),'en');
+ }
+ assert.deepEqual(writes,[]);
+});
+
+test('stored game language and Steam each take precedence over a web entry language',async()=>{
+ let stored:LanguagePreference='ko';
+ const env={readPreference:()=>stored,writePreference:(value:LanguagePreference)=>{stored=value;},browserLanguages:()=>['ja-JP']};
+ const web=createLocaleStore(env);
+ await web.restore('zh');
+ assert.equal(web.getLanguage(),'ko');
+ await web.setPreference('auto');
+ assert.equal(web.getLanguage(),'ja');
+ await web.restore('zh');
+ assert.equal(web.getLanguage(),'zh');
+ await web.setPreference('en');
+ assert.equal(web.getLanguage(),'en');
+ assert.equal(stored,'en');
+ const desktop=createLocaleStore({...env,readPreference:()=>null,platformInfo:async()=>({steamLanguage:'koreana'})});
+ await desktop.restore('zh');
+ assert.equal(desktop.getLanguage(),'ko');
+});
+
+test('entering a localized demo cancels older region detection without a second lookup',async()=>{
+ let finish!:(language:'ko')=>void;
+ const pending=new Promise<'ko'>(resolve=>{finish=resolve;});
+ const signals:AbortSignal[]=[];
+ const store=createLocaleStore({
+  readPreference:()=>null,writePreference:()=>{},browserLanguages:()=>['fr-FR'],
+  regionLanguage:signal=>{signals.push(signal);return pending;},
+ });
+ const first=store.restore();
+ const localized=store.restore('ja');
+ finish('ko');
+ await Promise.all([first,localized]);
+ assert.equal(signals.length,1);
+ assert.equal(signals[0].aborted,true);
+ assert.equal(store.getLanguage(),'ja');
+});

@@ -10,6 +10,7 @@ base = os.environ.get('CODESHIFT_QA_URL', 'http://127.0.0.1:5173').rstrip('/')
 out = Path(os.environ.get('CODESHIFT_QA_DIR', 'output/about-store'))
 out.mkdir(parents=True, exist_ok=True)
 locales = {'ko': 'koreana', 'en': 'english', 'ja': 'japanese', 'zh': 'schinese'}
+new_game = {'ko': '새로 시작', 'en': 'New game', 'ja': 'はじめから', 'zh': '新游戏'}
 image_path = '/media/localhost-hero-receipt.png'
 share_image = 'https://code.yeolmaeapps.kr' + image_path
 reports = []
@@ -37,7 +38,9 @@ with sync_playwright() as pw:
     try:
         for lang, locale in locales.items():
             path = '/about' if lang == 'ko' else '/about/' + lang
-            page = browser.new_page(viewport={'width': 1366, 'height': 768})
+            # The demo should follow the chosen About language even on a different device locale.
+            device = 'ja-JP' if lang == 'en' else 'en-US'
+            page = browser.new_page(viewport={'width': 1366, 'height': 768}, locale=device)
             errors, store_requests = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('request', lambda request: store_requests.append(request.url)
@@ -54,7 +57,9 @@ with sync_playwright() as pw:
                 'l': [locale], 'utm_source': ['web_demo'], 'utm_campaign': ['about']}
             assert link.get_attribute('target') == '_blank'
             assert 'noopener' in link.get_attribute('rel').split()
-            demo = page.locator('main a[href="/"]')
+            demo = page.get_by_test_id('about-play')
+            expect(demo).to_have_attribute('href', '/?lang=' + lang)
+            expect(demo).to_have_attribute('hreflang', lang)
             expect(demo).to_be_visible()
             text = page.locator('main').inner_text()
             assert 'Windows' in text and 'Steam' in page.locator('#questions').inner_text()
@@ -77,8 +82,16 @@ with sync_playwright() as pw:
             demo.focus()
             page.keyboard.press('Tab')
             expect(link).to_be_focused()
+            label = link.inner_text()
+            page.set_viewport_size({'width': 1366, 'height': 768})
+            demo.click()
+            expect(page.get_by_test_id('title-new')).to_be_enabled(timeout=30000)
+            expect(page.locator('html')).to_have_attribute('lang', lang)
+            expect(page.get_by_test_id('title-new')).to_have_text(new_game[lang])
+            assert page.evaluate("localStorage.getItem('codeshift-language')") is None
             assert not errors and not store_requests, (errors, store_requests)
-            reports.append({'path': path, 'label': link.inner_text(), 'storeLocale': locale,
+            reports.append({'path': path, 'label': label, 'storeLocale': locale,
+                            'device': device, 'demoLocale': lang,
                             'widths': [1366, 390, 320], 'autoVisits': len(store_requests),
                             'poster': image_path, 'shareImage': share_image, 'image': image})
             page.close()
