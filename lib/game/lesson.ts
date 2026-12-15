@@ -2,7 +2,7 @@ import {CAFE_CALCULATION_CASES} from './cafe-calculation.ts';
 import {isCafeName} from './cafe-name.ts';
 import {calculateTotal,parseBackend,projectFiles,sourceHash,type GameState} from './engine.ts';
 import type {AssistAction} from './assisted.ts';
-import {MISSIONS} from './content.ts';
+import {INITIAL_FILES,MISSIONS} from './content.ts';
 
 export type LessonStep='sign'|'size'|'rule'|'serve'|'route'|'keep'|'trial'|'deliver';
 export const LESSON_STEPS:LessonStep[][]=[['sign','size','trial','deliver'],['rule','serve','trial','deliver'],['route','keep','trial','deliver']];
@@ -18,6 +18,14 @@ export const LESSONS:Record<LessonStep,Lesson>={
  trial:{label:'손님 초대',title:'손님을 불러 직접 써 보게 해요.',request:'민서: 우리가 고친 카페를 손님들이 써 볼 차례야. 아래 버튼을 눌러 봐.',hint:'‘손님 불러 보기’를 눌러요. 불편한 점이 남았다면 ‘고치러 돌아가기’로 다시 고칠 수 있어요.',success:'손님들이 모두 잘 사용했어요. 이제 지우에게 알려 줘요!',retry:'아직 불편한 점이 남았어요. 빨간 항목을 보고 다시 고쳐 봐요.',choices:[]},
  deliver:{label:'지우에게 전달',title:'다 고쳤어요! 지우에게 알려 줄까요?',request:'지우: 어떻게 됐나요? 고친 결과가 정말 궁금해요.',hint:'‘다 고쳤어요!’를 누르면 보상과 다음 이야기가 열려요.',success:'',retry:'바뀐 내용으로 손님 확인을 한 번 더 해 주세요.',choices:[]},
 };
+// Only fast-forward the known starter edit. A custom stylesheet or cascade
+// needs the actual phone and desktop checks, which can accept any working CSS.
+function normalizeStarterCss(css:string){
+ return css.replace(/\/\*[\s\S]*?\*\//g,' ').replace(/\r\n/g,'\n')
+  .replace(/\bwidth\s*:\s*100%\s*;/gi,'width: 100%;').trim();
+}
+const fittedStarter=normalizeStarterCss(INITIAL_FILES['style.css'].replace('width: 960px;','width: 100%;'));
+
 export function lessonFacts(s:GameState){
  const fs=projectFiles(s);let rule=false,route=false,keep=false;
  try{rule=CAFE_CALCULATION_CASES.flat().every(([p,q])=>calculateTotal(fs['app.js']??'',p,q)===p*q);}catch{}
@@ -29,7 +37,7 @@ export function lessonFacts(s:GameState){
  const measured=(index:number)=>cafeChecks.find(check=>check.name===MISSIONS[0].checkNames[index])?.passed;
  const phone=measured(1),desktop=measured(2);
  const sign=measured(0)??isCafeName(/<h1\b[^>]*>([^<]*)<\/h1>/i.exec(fs['index.html']??'')?.[1]??'');
- const size=phone!==undefined&&desktop!==undefined?phone&&desktop:/\.menu-grid\s*\{[^}]*width:\s*100%/.test(fs['style.css']??'');
+ const size=phone!==undefined&&desktop!==undefined?phone&&desktop:normalizeStarterCss(fs['style.css']??'')===fittedStarter;
  return {sign:sign||(s.mission===0&&trial),size:size||(s.mission===0&&trial),rule,serve:rule&&s.gameplay.servedCustomers===3,route,keep,trial,deliver:s.completed.includes(s.mission),fresh:!!fresh};
 }
 export function resumeLesson(s:GameState):LessonStep{

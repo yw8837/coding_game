@@ -43,6 +43,29 @@ test('all guided lesson instructions and guest requests have English and Japanes
  for(const language of ['en','ja'] as const)for(const value of strings)assert.notEqual(translate(value,language),value,language+': '+value);
 });
 
+test('the coach only infers a plain menu width from an active, unambiguous declaration',()=>{
+ const s=assist(createGame(),'prepare');
+ const starter=projectFiles(s)['style.css'];
+ const edited=(value:string)=>act(s,{type:'edit',path:'style.css',content:starter.replace('width: 960px',value)});
+ for(const value of [
+  'width: 960px; /* width: 100%; */',
+  'width: 960px; min-width: 100%',
+  'width: 960px; --width: 100%',
+  'width: 960px; max-width: 100%',
+  'width: 100%; width: 960px',
+  'width: 100%bogus',
+ ])assert.equal(lessonFacts(edited(value)).size,false,value);
+ const overridden=edited('width: 100%; } .menu-grid { width: 960px');
+ assert.equal(lessonFacts(overridden).size,false);
+ const fit=edited('width: 100%');
+ assert.equal(lessonFacts(fit).size,true);
+ assert.equal(lessonFacts(edited('WIDTH : /* fit */ 100%')).size,true);
+ const checks=MISSIONS[0].checkNames.map((name,index)=>({name,passed:index!==1}));
+ const failed=act(fit,{type:'test-result',hash:sourceHash(projectFiles(fit)),checks});
+ assert.equal(lessonFacts(failed).size,false);
+ assert.equal(resumeLesson(failed),'size');
+});
+
 test('fresh layout proof advances alternate HTML and CSS implementations and remains compatible with saved progress',()=>{
  let s=assist(createGame(),'prepare');s.gameplay.inspected.push(0);
  const files=projectFiles(s);
