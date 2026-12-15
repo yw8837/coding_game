@@ -17,12 +17,14 @@ with sync_playwright() as pw:
                 const img = new Image(); img.src = v.poster; await img.decode();
                 return {width:img.naturalWidth,height:img.naturalHeight};
             }""")
-            assert poster == {'width':1280,'height':720},poster
-            expected_poster='first-release-poster'+('-en' if lang=='en' else '')+'.jpg'
-            assert expected_poster in video.get_attribute('poster')
+            assert poster == {'width':1920,'height':1080},poster
+            expected_poster='/media/localhost-hero-receipt.png'
+            expected_image='https://code.yeolmaeapps.kr'+expected_poster
+            assert video.get_attribute('poster')==expected_poster
             canonical='https://code.yeolmaeapps.kr'+route
             assert page.locator('link[rel="canonical"]').get_attribute('href')==canonical
-            assert page.locator('meta[property="og:image"]').get_attribute('content')=='https://code.yeolmaeapps.kr/media/'+expected_poster
+            assert page.locator('meta[property="og:image"]').get_attribute('content')==expected_image
+            assert page.locator('meta[name="twitter:image"]').get_attribute('content')==expected_image
             assert page.locator('meta[name="twitter:card"]').get_attribute('content')=='summary_large_image'
             assert '/media/codeshift-'+lang+'.mp4' in video.locator('source').get_attribute('src')
             expect(page.locator('a[href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025"]')).to_be_visible()
@@ -37,6 +39,8 @@ with sync_playwright() as pw:
             page.screenshot(path=str(out/f'about-video-{lang}.png'),animations='disabled')
             results.append({'language':lang,'poster':poster,'credit':'Voxel Revolution / CC BY 4.0','video':media,'metadata':page.locator('link[rel="canonical"]').get_attribute('href')})
             page.goto('http://127.0.0.1:5173/',wait_until='networkidle')
+            assert page.locator('meta[property="og:image"]').get_attribute('content')==expected_image
+            assert page.locator('meta[name="twitter:image"]').get_attribute('content')==expected_image
             page.evaluate('(lang)=>localStorage.setItem("codeshift-language",lang)',lang)
             page.reload(wait_until='networkidle');page.locator('.pc-play').click()
             assert page.locator('.pc-window:visible').count()==0

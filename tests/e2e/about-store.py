@@ -10,7 +10,28 @@ base = os.environ.get('CODESHIFT_QA_URL', 'http://127.0.0.1:5173').rstrip('/')
 out = Path(os.environ.get('CODESHIFT_QA_DIR', 'output/about-store'))
 out.mkdir(parents=True, exist_ok=True)
 locales = {'ko': 'koreana', 'en': 'english', 'ja': 'japanese', 'zh': 'schinese'}
+image_path = '/media/localhost-hero-receipt.png'
+share_image = 'https://code.yeolmaeapps.kr' + image_path
 reports = []
+
+
+def check_share_image(page, poster=False):
+    assert page.locator('meta[property="og:image"]').get_attribute('content') == share_image
+    assert page.locator('meta[name="twitter:image"]').get_attribute('content') == share_image
+    assert page.locator('meta[property="og:image:width"]').get_attribute('content') == '1920'
+    assert page.locator('meta[property="og:image:height"]').get_attribute('content') == '1080'
+    if poster:
+        assert page.locator('video').get_attribute('poster') == image_path
+    image = page.evaluate('''async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return {width: image.naturalWidth, height: image.naturalHeight};
+    }''', base + image_path)
+    assert image == {'width': 1920, 'height': 1080}, image
+    return image
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome', headless=True)
     try:
@@ -23,6 +44,7 @@ with sync_playwright() as pw:
                     if urlsplit(request.url).hostname == 'store.steampowered.com' else None)
             response = page.goto(base + path, wait_until='domcontentloaded', timeout=90000)
             assert response and response.ok, path
+            image = check_share_image(page, poster=True)
             link = page.get_by_test_id('about-steam')
             expect(link).to_be_visible()
             target = urlsplit(link.get_attribute('href'))
@@ -50,8 +72,15 @@ with sync_playwright() as pw:
             expect(link).to_be_focused()
             assert not errors and not store_requests, (errors, store_requests)
             reports.append({'path': path, 'label': link.inner_text(), 'storeLocale': locale,
-                            'widths': [1366, 390, 320], 'autoVisits': len(store_requests)})
+                            'widths': [1366, 390, 320], 'autoVisits': len(store_requests),
+                            'poster': image_path, 'shareImage': share_image, 'image': image})
             page.close()
+        page = browser.new_page(viewport={'width': 1366, 'height': 768})
+        response = page.goto(base + '/', wait_until='domcontentloaded', timeout=90000)
+        assert response and response.ok
+        image = check_share_image(page)
+        reports.append({'path': '/', 'shareImage': share_image, 'image': image})
+        page.close()
     finally:
         browser.close()
 (out / 'report.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')

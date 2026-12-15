@@ -1,6 +1,7 @@
 import { type AboutLanguage } from './content';
 import { demoCopy as aboutCopy, trailerScope } from './demo-content';
-import { aboutPaths, SITE_ORIGIN } from './metadata';
+import { aboutPaths } from './metadata';
+import { POSTER_PATH, SITE_ORIGIN } from '../site-preview';
 import styles from './about.module.css';
 
 const languageNames: Record<AboutLanguage, string> = { ko: '한국어', en: 'English', ja: '日本語', zh: '简体中文' };
@@ -58,7 +59,7 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
 
         <section className={styles.trailer} aria-label={language==='ko'?'실제 플레이 영상':language==='en'?'Gameplay trailer':language==='zh'?'实际游戏视频':'ゲームプレイ映像'}>
           <p>{trailerScope[language]}</p>
-          <video controls playsInline preload="none" poster={'/media/first-release-poster'+(language==='en'||language==='zh'?'-en':'')+'.jpg?v=desktop-20261010'} aria-label={language==='ko'?'30초 내 첫 출시 게임 영상':language==='en'?'30-second My First Release gameplay trailer':language==='zh'?'30秒英语实机介绍视频':'30秒のはじめてのリリース紹介映像'}>
+          <video controls playsInline preload="none" poster={POSTER_PATH} aria-label={language==='ko'?'30초 내 첫 출시 게임 영상':language==='en'?'30-second My First Release gameplay trailer':language==='zh'?'30秒英语实机介绍视频':'30秒のはじめてのリリース紹介映像'}>
             <source src={'/media/codeshift-'+(language==='zh'?'en':language)+'.mp4?v=polish-20261010'} type="video/mp4"/>
           </video>
           <p>{language==='ko'?'빵집 계산을 고치고, 보상으로 도구를 사고, 내 포트폴리오 1.0을 배포하기까지.':language==='en'?'Fix a bakery till, buy tools with your rewards, and release version 1.0 of your own portfolio.':language==='zh'?'修好面包店的收银计算，用奖励购买工具，再发布自己的作品集1.0。':'パン屋の計算を直し、報酬で道具を買い、自分のポートフォリオ1.0を公開するまで。'}</p>
