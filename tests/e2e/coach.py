@@ -88,6 +88,25 @@ def assert_delivery_visible(p):
     expect(p.locator('.coach-discovery')).to_have_count(0)
 
 
+def check_map_cards(p, lang):
+    if not p.get_by_test_id('career-map-button').is_visible():
+        p.locator('.career-list-toggle').click()
+    click(p, 'career-map-button')
+    cards = p.locator('.map-job-card')
+    expect(cards).to_have_count(6)
+    cards.first.scroll_into_view_if_needed()
+    # Missing card styles used to run the title, concept and language tags together.
+    assert cards.evaluate_all("""cards => cards.every(card => {
+        const fields = Array.from(card.children, node => node.getBoundingClientRect());
+        return card.scrollWidth <= card.clientWidth + 1 &&
+            fields.every((rect, i) => i === 0 || rect.top >= fields[i - 1].bottom);
+    })"""), lang
+    p.screenshot(path=str(out / f'{lang}-map-cards.png'), animations='disabled')
+    cards.nth(1).click()
+    expect(cards.nth(1)).to_have_attribute('aria-pressed', 'true')
+    expect(p.locator('.map-pin').nth(1)).to_have_attribute('aria-pressed', 'true')
+
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True)
     reports = []
@@ -278,6 +297,7 @@ with sync_playwright() as pw:
             click(p, 'coach-serve')
             assert state(p)['gameplay']['servedCustomers'] == 1
             expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
+            expect(p.get_by_test_id('coach-customers-continue')).to_be_in_viewport(ratio=0.99)
             expect(p.get_by_test_id('coach-serve')).to_have_count(0)
             expect(p.get_by_test_id('coach-add-cup')).to_have_count(0)
             assert p.get_by_test_id('coach-total').inner_text() == '9,000'
@@ -292,6 +312,9 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
             assert state(p)['gameplay']['servedCustomers'] == 1
             expect(p.get_by_test_id('coach-customers-continue')).to_be_in_viewport(ratio=0.99)
+            expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=0.99)
+            expect(p.get_by_test_id('coach-total')).to_be_in_viewport(ratio=0.99)
+            p.screenshot(path=str(out / f'{lang}-resumed-receipts.png'), animations='disabled')
             credits_before = state(p)['credits']
             click(p, 'coach-customers-continue')
             assert state(p)['gameplay']['servedCustomers'] == 3
@@ -369,6 +392,7 @@ with sync_playwright() as pw:
                 click(p, 'opening-first-client')
                 expect(p.get_by_test_id('career-accept')).to_be_visible()
                 assert p.get_by_test_id('career-job-bakery-price').get_attribute('aria-current') == 'page'
+                check_map_cards(p, lang)
             assert state(p)['gameplay']['career']['accepted'] == (['bakery-price'] if demo else [])
             assert state(p)['gameplay']['career']['completed'] == (['bakery-price'] if demo else [])
             assert not errors, errors
@@ -383,7 +407,7 @@ with sync_playwright() as pw:
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,
-                'errors': errors, 'functionalTestOnly': True})
+                'mapCardsAndSelection': not demo, 'errors': errors, 'functionalTestOnly': True})
             c.close()
         (out / 'coach-report.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps(reports, ensure_ascii=False))

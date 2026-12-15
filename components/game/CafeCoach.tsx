@@ -47,7 +47,7 @@ export function CafeCoach(props:GameProps){
  const receipt=receiptGoal(stage,reviewingCustomers?customer?.quantity??0:quantity,customer);
  const customerChecks=reviewingCustomers?cafeCustomerChecks(fs['app.js']??''):[];
  const customerReview=useRef<HTMLHeadingElement>(null);
- useLayoutEffect(()=>{if(reviewingCustomers&&hadFocus.current){customerReview.current?.focus({preventScroll:true});customerReview.current?.scrollIntoView({block:'nearest'});}},[reviewingCustomers]);
+ const continueReview=useRef<HTMLButtonElement>(null);
  let total:number|null=null;try{total=calculateTotal(fs['app.js']??'',receipt.price,receipt.prepared);}catch{}
  let backend={route:'?',save:false};try{backend=parseBackend(fs['server.py']??'');}catch{}
  const serverSource=fs['server.py'];
@@ -57,6 +57,13 @@ export function CafeCoach(props:GameProps){
  const pane=useRef<HTMLElement>(null);
  // A new task starts at the top of this window. Never move the caret while typing.
  useLayoutEffect(()=>{if(pane.current)pane.current.scrollTop=0;},[stage]);
+ // On resume there is no previous focus in this window. Reveal the action after
+ // resetting the task scroll, but only transfer focus after an in-window serve.
+ useLayoutEffect(()=>{
+  if(!reviewingCustomers)return;
+  if(hadFocus.current)customerReview.current?.focus({preventScroll:true});
+  continueReview.current?.scrollIntoView({block:'nearest'});
+ },[reviewingCustomers]);
  const failures=failedMissionChecks(state);
  const latestFailedCheck=failures.length?state.tests:null;
  const report=useRef<HTMLUListElement>(null);
@@ -109,7 +116,7 @@ export function CafeCoach(props:GameProps){
     :tr('저장한 파일의 결과예요.','This is the result of your saved code.','保存済みのコードの結果です。','这是已保存代码的运行结果。')}</small>}
   </section>}<section className="coach-action" aria-label={tr('지금 해 볼 일','Try this now','今やってみること')}>
    {!reviewingCustomers&&currentReview&&!dirty&&!facts.fresh&&(!repair||currentReview.file===repair.file)&&<aside className="coach-discovery" role="status"><Check size={20}/><strong>{tr('내가 저장한 변경','Your saved change','保存した変更')}</strong><pre>{currentReview.code}</pre><p>{currentReview.why}</p></aside>}
-   {!repair&&stage!=='deliver'&&<><small>{tr('직접 고치고 손님처럼 확인해요','REPAIR IT, THEN TRY IT AS A CUSTOMER','自分で直し、お客さんとして確かめよう')}</small><h2>{title}</h2></>}
+   {!repair&&!reviewingCustomers&&stage!=='deliver'&&<><small>{tr('직접 고치고 손님처럼 확인해요','REPAIR IT, THEN TRY IT AS A CUSTOMER','自分で直し、お客さんとして確かめよう')}</small><h2>{title}</h2></>}
    {firstBrief&&!manualSetup&&<>
     <button className="primary-button" data-testid="coach-prepare" onClick={()=>onAssist?.('prepare')}>{tr('민서와 카페 파일 열기','Open the cafe files with Minseo','ミンソとカフェのファイルを開く','和敏序一起打开咖啡店文件')}</button>
     <button className="coach-text-button" data-testid="coach-manual-setup" onClick={()=>setManualSetup(true)}>{tr('터미널로 직접 준비하기','Set up in the terminal myself','ターミナルで自分で準備する','自己在终端中准备')}</button>
@@ -139,7 +146,7 @@ export function CafeCoach(props:GameProps){
      <code>{check.price.toLocaleString()} × {check.quantity} = {check.value===null?'—':check.value.toLocaleString()}</code>
      <span>{tr('받아야 할 금액','Expected total','本来の金額','应收金额')}: {check.expected.toLocaleString()}</span>
     </li>)}</ol>
-    <button className="primary-button" data-testid="coach-customers-continue" disabled={!customerChecks.every(check=>check.passed)} onClick={()=>{const actions=guidedRemainingOrders(state);if(!actions.length){setError(tr('저장한 규칙을 다시 확인해 주세요.','Check your saved rule again.','保存したルールをもう一度確認しましょう。','请重新检查已保存的规则。'));return;}for(const action of actions)onAction(action);setQuantity(0);setError('');}}>{tr('영수증 확인 · 전체 검사로','Receipts checked · run full checks','レシート確認・全体の検査へ','小票已核对 · 前往完整检查')}</button>
+    <button ref={continueReview} className="primary-button" data-testid="coach-customers-continue" disabled={!customerChecks.every(check=>check.passed)} onClick={()=>{const actions=guidedRemainingOrders(state);if(!actions.length){setError(tr('저장한 규칙을 다시 확인해 주세요.','Check your saved rule again.','保存したルールをもう一度確認しましょう。','请重新检查已保存的规则。'));return;}for(const action of actions)onAction(action);setQuantity(0);setError('');}}>{tr('영수증 확인 · 전체 검사로','Receipts checked · run full checks','レシート確認・全体の検査へ','小票已核对 · 前往完整检查')}</button>
    </section>:<><p>{tr('주문서의 잔 수만큼 +를 누르고 건네 보세요. 고친 규칙이 다른 주문에도 맞을까요?','Use + to prepare the requested cups, then serve. Does your rule work for a different order?','注文の杯数だけ+を押して渡しましょう。別の注文でもルールは使えるかな？','按 + 备好订单所需杯数，再把饮品递给顾客。修好的规则也适用于其他订单吗？')}</p><button className="primary-button" data-testid="coach-serve" onClick={()=>{if(quantity!==customer.quantity){setError(tr('주문서의 잔 수와 준비한 잔 수를 비교해 봐요.','Compare the requested cups with the cups you prepared.','注文の杯数と用意した杯数を比べましょう。','请对照订单杯数和已准备的杯数。'));return;}onAction({type:'serve-customer',customer:state.gameplay.servedCustomers,quantity});setQuantity(0);setError('');}}>{tr('음료 건네기','Serve the drinks','飲み物を渡す','递出饮品')}</button><p>{state.gameplay.servedCustomers}/3 {tr('손님 응대','customers served','接客済み','位顾客已接待')}</p></>)}
    {stage==='connect'&&<><p>{tr('내 PC를 꺼도 주문을 받을 컴퓨터가 필요해요. 민서와 카페 서버를 켜 볼까요?','The cafe needs a computer that takes orders even when yours is off. Start it with Minseo.','自分のPCを消しても注文を受けるコンピューターが必要です。ミンソと起動しましょう。')}</p><button className="primary-button" data-testid="coach-connect" onClick={()=>onAssist?.('trial')}>{tr('카페 서버 켜기','Start the cafe server','カフェのサーバーを起動')}</button></>}
    {stage==='menu'&&<><p>{tr('손님이 메뉴를 찾습니다. 실제 응답이 오는지 눌러 보세요.','The customer asks for the menu. Send the request and check the response.','お客さんがメニューを探しています。送って応答を確かめましょう。')}</p><button className="primary-button" data-testid="coach-menu" onClick={()=>{const r=props.onRequest('GET','http://mono-server:8000/api/menu','');if(r.status===200){setMenuResponse(menuFromResponse(r.data));setReview({file:'server.py',content:serverSource,code:'GET /api/menu → 200 OK',why:tr('손님이 부탁하고 카페가 메뉴를 돌려줬어요. 이 주고받기를 요청과 응답이라고 해요.','The customer asked; the cafe returned a menu. This exchange is a request and response.','お客さんが頼み、お店がメニューを返しました。これがリクエストとレスポンスです。')});}else {setMenuResponse([]);setError(networkError(r.status));}}}>{tr('손님에게 메뉴 보내기','Send the menu','メニューを届ける')}</button></>}

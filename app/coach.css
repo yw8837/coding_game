@@ -66,6 +66,12 @@
 .coach-source-editor>.coach-hint{margin:0 12px 12px}
 .coach-source-editor .coach-hint p{font-size:12px;margin:0}
 .coach-customer-review h2{outline:none;margin:0 0 10px;font-size:17px;line-height:1.4}.coach-customer-review>p{margin:0 0 12px;font-size:12px;line-height:1.7}.coach-customer-receipts{display:grid;gap:10px;padding:0;list-style:none}.coach-customer-receipts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:10px;border:1px solid #8b9e7b;background:#172e28;border-radius:4px;overflow-wrap:anywhere}.coach-customer-receipts strong{color:#c4ddb0;font-size:13px}.coach-customer-receipts small{color:#a8c0b0;font-size:10px}.coach-customer-receipts code,.coach-customer-receipts span{grid-column:1/-1}.coach-customer-receipts small{text-align:end}.coach-customer-receipts code{color:#ece3c8;font:13px/1.6 var(--mono)}.coach-customer-receipts span{color:#c5d3cc;font-size:11px}.coach-customer-receipts li[data-passed=false]{border-color:#d2a871;background:#332d25}
+.coach-customer-review>.primary-button{scroll-margin-block:16px}
+.cafe-coach:has(.coach-customer-review) .coach-receipt{padding-block:16px}
+.cafe-coach:has(.coach-customer-review) .coach-receipt h2{margin:12px 0}
+.cafe-coach:has(.coach-customer-review) .coach-receipt>strong{margin-top:12px;padding-top:12px}
+.cafe-coach:has(.coach-customer-review) .coach-goal{margin-bottom:12px;padding-block:8px}
+.coach-action:has(.coach-customer-review){padding-block:16px}
 .coach-check-feedback{padding-left:20px;font-size:12px;line-height:1.8}
 .coach-check-feedback small{display:block;color:#b1c7d7}
 @container(max-width:820px){.coach-layout:has(.coach-source-editor){grid-template-columns:1fr}.coach-code-surface{height:300px}}
