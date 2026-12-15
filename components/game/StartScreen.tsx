@@ -1,11 +1,12 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
-import {ArrowRight,Play,RotateCcw,Settings2} from 'lucide-react';
+import {ArrowRight,Film,Play,RotateCcw,Settings2} from 'lucide-react';
+import {DemoStoreLink} from './DemoStoreLink';
 import {type Language} from '@/lib/game/i18n';
 import {TitleWorkspace} from './TitleWorkspace';
 import '@/app/title-screen.css';
-export function TitleScreen({hasSave,language,onStart,onSettings,onNew,loading=false,unavailable=false,paused=false}:{hasSave:boolean;language:Language;onStart:()=>void;onSettings:()=>void;onNew:()=>void;loading?:boolean;unavailable?:boolean;paused?:boolean}){
+export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNew,loading=false,unavailable=false,paused=false}:{demo?:boolean;hasSave:boolean;language:Language;onStart:()=>void;onSettings:()=>void;onNew:()=>void;loading?:boolean;unavailable?:boolean;paused?:boolean}){
  const [ready,setReady]=useState(false);
  // The title is a continuous ambient scene; gameplay motion preferences stay separate.
  const animate=ready;
@@ -49,6 +50,12 @@ export function TitleScreen({hasSave,language,onStart,onSettings,onNew,loading=f
     <button type="button" ref={resume} data-testid="title-continue" className={hasSave?'pc-play':undefined} disabled={blocked||!hasSave} onClick={onStart}><RotateCcw aria-hidden="true"/><span>{tr('이어하기','Continue','つづきから')}</span>{hasSave?<ArrowRight aria-hidden="true"/>:<small>{tr('저장 없음','No save','セーブなし')}</small>}</button>
     <button type="button" data-testid="title-settings" onClick={onSettings}><Settings2 aria-hidden="true"/><span>{tr('설정','Settings','設定')}</span></button>
    </nav>
+   {demo&&<div className="title-demo-links">
+    <a data-testid="title-trailer" href={`${language==='ko'?'/about':'/about/'+language}#trailer-title`}>
+     <Film size={16} aria-hidden="true"/>{tr('플레이 영상','Trailer','プレイ映像','实机视频')}
+    </a>
+    <DemoStoreLink language={language} campaign="demo_title" className="title-steam-link"/>
+   </div>}
    <p className="title-home-status" role="status">{loading?tr('저장 기록 불러오는 중…','Loading your save…','セーブを読み込み中…'):hasSave&&!unavailable?tr('진행 상황은 자동으로 저장됩니다.','Your progress saves automatically.','進行状況は自動で保存されます。'):''}</p>
   </div>
  </section>;

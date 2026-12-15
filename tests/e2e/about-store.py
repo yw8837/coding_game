@@ -89,6 +89,25 @@ with sync_playwright() as pw:
             expect(page.locator('html')).to_have_attribute('lang', lang)
             expect(page.get_by_test_id('title-new')).to_have_text(new_game[lang])
             assert page.evaluate("localStorage.getItem('codeshift-language')") is None
+            trailer = page.get_by_test_id('title-trailer')
+            title_store = page.get_by_test_id('title-steam')
+            expect(trailer).to_have_attribute('href', path + '#trailer-title')
+            expect(title_store).to_have_attribute('href', target.geturl().replace('utm_campaign=about', 'utm_campaign=demo_title'))
+            assert title_store.get_attribute('target') == '_blank'
+            assert {'noopener', 'noreferrer'}.issubset(title_store.get_attribute('rel').split())
+            for width, height in [(1366, 768), (1024, 600), (390, 844), (320, 568), (844, 390), (568, 320)]:
+                page.set_viewport_size({'width': width, 'height': height})
+                room = page.locator('.title-scene-art').bounding_box()
+                assert room['x'] <= 0 and room['x'] + room['width'] >= width - 1
+                for item in [page.get_by_test_id('title-new'), trailer, title_store]:
+                    expect(item).to_be_in_viewport(ratio=0.98)
+                    assert item.evaluate('el => el.clientHeight >= 44 && el.scrollWidth <= el.clientWidth + 1')
+            page.get_by_test_id('title-settings').focus()
+            page.keyboard.press('Tab')
+            expect(trailer).to_be_focused()
+            page.keyboard.press('Tab')
+            expect(title_store).to_be_focused()
+            assert page.evaluate("localStorage.getItem('codeshift-intro-demo-v1')") is None
             assert not errors and not store_requests, (errors, store_requests)
             reports.append({'path': path, 'label': label, 'storeLocale': locale,
                             'device': device, 'demoLocale': lang,
