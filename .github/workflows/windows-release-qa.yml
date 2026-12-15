@@ -26,6 +26,8 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Check localized demo trailers, poster, credits and old links
+        run: node --test tests/e2e/demo-media.mjs
       - name: Package the demo Worker and browser assets
         run: |
           test -s dist/server/index.js
