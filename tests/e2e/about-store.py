@@ -61,6 +61,11 @@ with sync_playwright() as pw:
             expect(demo).to_have_attribute('href', '/?lang=' + lang)
             expect(demo).to_have_attribute('hreflang', lang)
             expect(demo).to_be_visible()
+            brand = page.locator('header a[aria-label="Localhost Hero"]')
+            expect(brand).to_have_attribute('href', '/?lang=' + lang)
+            expect(brand).to_have_attribute('hreflang', lang)
+            intro = page.locator('section[aria-labelledby="game-heading"]').inner_text()
+            assert all(word in intro for word in ['Steam', 'Windows', 'HTML'])
             text = page.locator('main').inner_text()
             assert 'Windows' in text and 'Steam' in page.locator('#questions').inner_text()
             cases = page.locator('#requests ol > li')
@@ -71,10 +76,12 @@ with sync_playwright() as pw:
                 assert answer not in page.locator('#requests').inner_text(), (lang, answer)
             for obsolete in ['미등록', 'not registered', '未登録', '8,800', '11,000', '20%']:
                 assert obsolete not in text, (lang, obsolete)
-            for width, height in [(1366, 768), (390, 844), (320, 640)]:
+            for width, height in [(1366, 768), (1280, 720), (1024, 600), (667, 375), (390, 844), (320, 640)]:
                 page.set_viewport_size({'width': width, 'height': height})
                 expect(demo).to_be_in_viewport(ratio=0.99)
                 expect(link).to_be_in_viewport(ratio=0.99)
+                if width >= 960 or height >= 844:
+                    expect(page.locator('video')).to_be_in_viewport(ratio=0.99)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (lang, width)
                 assert link.evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 44')
                 assert cases.evaluate_all('(items) => items.every(e => e.scrollWidth <= e.clientWidth + 1)')
@@ -111,7 +118,7 @@ with sync_playwright() as pw:
             assert not errors and not store_requests, (errors, store_requests)
             reports.append({'path': path, 'label': label, 'storeLocale': locale,
                             'device': device, 'demoLocale': lang,
-                            'widths': [1366, 390, 320], 'autoVisits': len(store_requests),
+                            'widths': [1366, 1280, 1024, 667, 390, 320], 'autoVisits': len(store_requests),
                             'poster': image_path, 'shareImage': share_image, 'image': image})
             page.close()
         page = browser.new_page(viewport={'width': 1366, 'height': 768})

@@ -27,11 +27,13 @@
 .languages { display: flex; gap: 16px; margin-left: auto; align-items: center; font-size: 12px; white-space: nowrap; }
 .languages a[aria-current='page'] { color: var(--about-accent); text-decoration: underline; text-underline-offset: 7px; }
 .main { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
-.hero { padding: 72px 0 64px; max-width: 870px; }
-.workingTitle { color: var(--about-accent); font-size: 13px; margin-bottom: 26px; }
-.hero h1 { font-size: clamp(36px, 4.6vw, 60px); font-weight: 600; line-height: 1.2; letter-spacing: -.055em; max-width: 780px; }
-.lead { color: var(--about-muted); margin-top: 25px; font-size: 18px; max-width: 630px; line-height: 1.8; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.intro { padding: 44px 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 4%; }
+.hero { padding-top: 20px; }
+.workingTitle { color: var(--about-accent); font-size: 13px; margin-bottom: 16px; }
+.hero h1 { font-size: clamp(36px, 4vw, 50px); font-weight: 600; line-height: 1.2; letter-spacing: -.055em; max-width: 780px; }
+.lead { color: var(--about-muted); margin-top: 18px; font-size: 17px; max-width: 630px; line-height: 1.75; text-wrap: pretty; }
+.page:is(:lang(ja), :lang(zh)) .lead { word-break: normal; line-break: strict; }
+.actions { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; max-width: 320px; }
 .play, .store { display: inline-flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 21px; border-radius: 6px; font-weight: 700; min-height: 50px; line-height: 1.35; word-break: keep-all; transition: background .15s ease; }
 .page .play { background: var(--about-accent); color: #10362c; }
 .page .store { border: 1px solid #61829a; color: var(--about-text); }
@@ -79,17 +81,22 @@
   .chapterList li { grid-template-columns: 42px minmax(0, 1fr); gap: 20px; }
   .excerpt { grid-column: 2; padding: 0; border: none; }
 }
+@media (max-width: 959px) {
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 32px 0; }
+  .hero { padding-top: 0; }
+  .actions { flex-direction: row; flex-wrap: wrap; max-width: none; }
+}
 @media (max-width: 767px) {
-  .header { padding: 18px 20px; flex-wrap: wrap; gap: 18px 12px; }
+  .header { padding: 12px 20px; flex-wrap: wrap; gap: 4px 12px; }
   .brand { font-size: 20px; }
   .languages { gap: 14px; }
   .navigation { order: 3; flex-basis: 100%; gap: 22px; font-size: 12px; }
   .main { padding: 0 20px; }
-  .hero { padding: 40px 0; }
+  .intro { padding: 24px 0; gap: 22px; }
   .hero h1 { font-size: clamp(32px, 8.2vw, 46px); letter-spacing: -.05em; }
-  .workingTitle { font-size: 11px; margin-bottom: 20px; }
-  .lead { font-size: 16px; margin-top: 20px; }
-  .actions { margin-top: 26px; }
+  .workingTitle { font-size: 12px; margin-bottom: 8px; }
+  .lead { font-size: 16px; margin-top: 12px; line-height: 1.6; }
+  .actions { margin-top: 18px; }
   .facts { grid-template-columns: 1fr; gap: 17px; margin-bottom: 48px; }
   .facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .facts dt { margin: 0; }
@@ -108,9 +115,25 @@
   .actions { flex-direction: column; gap: 10px; }
   .play, .store { padding-inline: 16px; gap: 12px; }
 }
-.trailer { margin: 20px 0 45px; }
+
 .trailer video { display: block; width: 100%; height: auto; border: 1px solid #365574; border-radius: 8px; background: #07162c; }
-.trailer h2 { font-size: clamp(18px, 3vw, 24px); line-height: 1.4; margin-bottom: 0; }
+.trailer h2 { font-size: clamp(18px, 2vw, 22px); line-height: 1.4; margin-bottom: 0; scroll-margin-top: 24px; }
+/* From the title's trailer link, keep both actions within reach above the player. */
+@media (max-width: 959px) and (orientation: portrait) and (min-height: 540px) {
+  .trailer h2 { scroll-margin-top: 150px; }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .intro { padding-top: 16px; }
+  .hero { padding-top: 0; }
+  .hero h1 { font-size: clamp(25px, 4vw, 36px); }
+  .lead { margin-top: 10px; font-size: 15px; line-height: 1.55; }
+  .actions { margin-top: 14px; }
+  .trailer h2 { scroll-margin-top: 10px; }
+  .trailer video:not(:fullscreen) { max-width: calc((100svh - 104px) * 16 / 9); margin-inline: auto; }
+}
+@media (max-width: 959px) and (orientation: landscape) and (max-height: 480px) {
+  .workingTitle { display: none; }
+}
 .trailer p { font-size: 13px; color: var(--about-muted); margin-top: 10px; text-wrap: pretty; }
 .page:is(:lang(ja), :lang(zh)) .trailer p { word-break: normal; line-break: strict; }
 .trailer h2 + p { margin: 6px 0 14px; }

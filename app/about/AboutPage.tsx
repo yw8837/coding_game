@@ -9,6 +9,7 @@ const languageNames: Record<AboutLanguage, string> = { ko: '한국어', en: 'Eng
 
 export default function AboutPage({ language }: { language: AboutLanguage }) {
   const copy = aboutCopy[language];
+  const demoHref = `/?lang=${language}`;
   const trailer = trailerCopy[language];
   const structuredData = {
     '@context': 'https://schema.org', '@type': 'VideoGame',
@@ -22,8 +23,7 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
     <div className={styles.page} lang={language}>
       <a className={styles.skip} href="#about-main">{copy.skip}</a>
       <header className={styles.header}>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Return to the game with a full document navigation; this page also runs through the Vinext shim. */}
-        <a className={styles.brand} href="/" aria-label="Localhost Hero">Localhost <span>Hero</span></a>
+        <a className={styles.brand} href={demoHref} hrefLang={language} aria-label="Localhost Hero">Localhost <span>Hero</span></a>
         <nav className={styles.navigation} aria-label={copy.navLabel}>
           <a href="#requests">{copy.nav[0]}</a>
           <a href="#how-to-play">{copy.nav[1]}</a>
@@ -37,27 +37,29 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
       </header>
 
       <main id="about-main" className={styles.main}>
-        <section className={styles.hero} aria-labelledby="game-heading">
-          <p className={styles.workingTitle}>{copy.workingTitle}</p>
-          <h1 id="game-heading">{copy.hero}</h1>
-          <p className={styles.lead}>{copy.lead}</p>
-          <div className={styles.actions}>
-            <a className={styles.play} href={`/?lang=${language}`} hrefLang={language} data-testid="about-play">{copy.play}<span aria-hidden="true">→</span></a>
-            <DemoStoreLink language={language} campaign="about" className={styles.store} />
-          </div>
-        </section>
+        <div className={styles.intro}>
+          <section className={styles.hero} aria-labelledby="game-heading">
+            <p className={styles.workingTitle}>{copy.workingTitle}</p>
+            <h1 id="game-heading">{copy.hero}</h1>
+            <p className={styles.lead}>{copy.lead}</p>
+            <div className={styles.actions}>
+              <a className={styles.play} href={demoHref} hrefLang={language} data-testid="about-play">{copy.play}<span aria-hidden="true">→</span></a>
+              <DemoStoreLink language={language} campaign="about" className={styles.store} />
+            </div>
+          </section>
 
-        <section className={styles.trailer} aria-labelledby="trailer-title">
-          <h2 id="trailer-title">{trailer.title}</h2>
-          <p id="trailer-scope">{trailer.scope}</p>
-          <video controls playsInline preload="none" width={1920} height={1080} poster={POSTER_PATH}
-            aria-labelledby="trailer-title" aria-describedby="trailer-scope trailer-summary">
-            <source src={`/media/localhost-hero-${language}.mp4`} type="video/mp4"/>
-          </video>
-          <p id="trailer-summary">{trailer.summary}</p>
-          <p>{trailer.capture}</p>
-          <p lang="en">Music: “Voxel Revolution” — Kevin MacLeod (<a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Edited excerpt with fades and volume adjustments.</p>
-        </section>
+          <section className={styles.trailer} aria-labelledby="trailer-title">
+            <h2 id="trailer-title">{trailer.title}</h2>
+            <p id="trailer-scope">{trailer.scope}</p>
+            <video controls playsInline preload="none" width={1920} height={1080} poster={POSTER_PATH}
+              aria-labelledby="trailer-title" aria-describedby="trailer-scope trailer-summary">
+              <source src={`/media/localhost-hero-${language}.mp4`} type="video/mp4"/>
+            </video>
+            <p id="trailer-summary">{trailer.summary}</p>
+            <p>{trailer.capture}</p>
+            <p lang="en">Music: “Voxel Revolution” — Kevin MacLeod (<a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Edited excerpt with fades and volume adjustments.</p>
+          </section>
+        </div>
 
         <dl className={styles.facts}>
           {copy.facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}

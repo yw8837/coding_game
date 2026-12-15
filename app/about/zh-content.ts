@@ -6,7 +6,7 @@ export const chineseDemoCopy: AboutCopy = {
   nav: ['游戏内容', '游玩方式', '常见问题'], navLabel: '游戏介绍导航',
   languageLabel: '介绍页面语言', skip: '跳转到游戏介绍', workingTitle: 'Localhost Hero · 浏览器试玩版',
   hero: '这家咖啡馆，需要你的代码。',
-  lead: '超出手机屏幕的菜单、算错的咖啡价格、迟迟未到的订单。修改文件，查看变化，帮助街角的小店开门迎客。',
+  lead: '修好菜单和收银台，接下第一笔订单。在 Steam 的 Windows 正式版中，你可以挑选街坊的委托，还能把自己做的网站或网页应用导出为 HTML 文件。',
   play: '免费试玩',
   facts: [{ label: '试玩内容', value: '咖啡馆三章 + 开业活动 + 面包店委托' }, { label: '运行环境', value: '电脑浏览器 · 免费 · 无需注册' }, { label: '界面语言', value: '한국어 / English / 日本語 / 简体中文' }],
   overviewTitle: '在虚拟桌面上解决真实的问题',
