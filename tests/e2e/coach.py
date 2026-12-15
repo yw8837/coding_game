@@ -52,6 +52,15 @@ def assert_repair_target(p, filename):
     expect(p.locator('.pc-compact-quest .quest-target code')).to_have_text(filename)
 
 
+def locate_repair(p):
+    before = source(p).input_value()
+    click(p, 'coach-locate')
+    expect(source(p)).to_be_focused()
+    expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
+    assert source(p).evaluate('(el)=>el.selectionEnd > el.selectionStart')
+    assert source(p).input_value() == before
+
+
 def assert_counter_order(p, price, cups, charged, status):
     click(p, f'counter-trial-price-{price}')
     click(p, f'counter-trial-cups-{cups}')
@@ -157,12 +166,32 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
             p.screenshot(path=str(out / f'{lang}-menu-clipped.png'))
             menu_original = source(p).input_value()
+            p.set_viewport_size({'width': 1280, 'height': 720})
+            expect(p.get_by_test_id('menu-fit')).to_have_attribute('aria-busy', 'false')
+            expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
+            locate_repair(p)
+            click(p, 'coach-source-test')
+            report = p.get_by_test_id('coach-check-feedback')
+            expect(report.locator('.coach-failure-file').first).to_have_text('style.css')
+            expect(report.locator('details .coach-failure-file').filter(has_text='index.html')).to_have_count(1)
+            assert state(p)['completed'] == [] and state(p)['credits'] == 120
+            locate_repair(p)
+            p.set_viewport_size({'width': 1366, 'height': 768})
             write(p, menu_original.replace('width: 960px', 'width: 100%'), save=False)
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.get_by_test_id('coach-overflow-edge')).to_have_count(0)
             expect(p.locator('.coach-file-state')).to_have_attribute('data-dirty', 'true')
             p.screenshot(path=str(out / f'{lang}-menu-repaired.png'))
+            # Full code opens the saved version of the same file and leaves the repair draft intact.
+            draft = source(p).input_value()
+            p.locator('.coach-code-link').click()
+            editor = p.locator('.editor-app:visible')
+            expect(editor.locator('.editor-file-tab')).to_contain_text('style.css')
+            expect(editor.locator('textarea')).to_have_value(menu_original)
+            p.keyboard.press('Escape')
+            expect(editor).to_have_count(0)
+            expect(source(p)).to_have_value(draft)
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
             assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
             assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
@@ -178,10 +207,7 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-goal').is_visible()
             assert p.get_by_test_id('coach-apply').is_disabled()
             original = source(p).input_value()
-            click(p, 'coach-locate')
-            selection = source(p).evaluate('(el)=>[el.selectionStart,el.selectionEnd]')
-            assert selection[1] > selection[0]
-            assert source(p).input_value() == original
+            locate_repair(p)
             click(p, 'coach-source-test')
             p.get_by_test_id('coach-check-feedback').wait_for()
             assert any(not check['passed'] for check in state(p)['tests']['checks'])

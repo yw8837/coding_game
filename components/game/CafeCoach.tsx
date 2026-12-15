@@ -64,7 +64,7 @@ export function CafeCoach(props:GameProps){
   if(hadFocus.current)customerReview.current?.focus({preventScroll:true});
   continueReview.current?.scrollIntoView({block:'nearest'});
  },[reviewingCustomers]);
- const failures=failedMissionChecks(state);
+ const failures=failedMissionChecks(state,repair?.file);
  const latestFailedCheck=failures.length?state.tests:null;
  const report=useRef<HTMLUListElement>(null);
  useLayoutEffect(()=>{
@@ -98,7 +98,7 @@ export function CafeCoach(props:GameProps){
  const goal=repair?tr(...repair.goal):stage==='serve'?(reviewingCustomers?tr('첫 주문을 받았어요. 고친 코드로 다른 주문도 계산했어요. 영수증을 비교해 보세요.','You served an order. Your repaired code calculated the other orders too. Compare the receipts.','最初の注文を渡しました。直したコードで別の注文も計算しました。レシートを比べましょう。','已完成第一单。修好的代码也计算了其他订单。请对照小票。'):tr('주문서의 잔 수와 목표 금액은 고정이에요. +와 −로 준비한 잔 수를 맞추고 음료를 건네 주세요.','The order count and target total stay fixed. Prepare the requested cups with + and −, then serve.','注文の杯数と目標金額は固定です。+と−で杯数をそろえて渡しましょう。','订单杯数和目标金额固定。用 + 和 − 备好所需杯数，再把饮品递给顾客。')):stage==='prepare'&&state.mission===0?tr('지우예요. 손님 폰에 가게 이름이 잘못 나오고 메뉴가 옆으로 잘려요. 카페가 열기 전에 봐 줄래요?','It’s Jiwoo. Our name is wrong on a customer’s phone, and the menu runs off the edge. Can you take a look before we open?','ジウです。お客さんのスマホで店名が違って、メニューも端で切れています。開店前に見てもらえますか？','我是智友。顾客手机上的店名错了，菜单也超出了屏幕。能在开店前帮我看看吗？'):stage==='prepare'?tr('먼저 카페 파일을 열어요. 준비가 끝나면 실제 코드를 고쳐 손님의 문제를 해결합니다.','Open the café files first. Then repair the source to solve the customer’s problem.','まずカフェのファイルを開き、実際のコードを直してお客さんの問題を解決します。'):tr('내 파일로 나온 화면과 손님의 부탁을 비교하며 확인해요.','Compare the output from your files with the customer request.','自分のファイルの結果とお客さんの依頼を比べて確かめましょう。');
  const networkError=(status:number)=>status===0?tr('카페 서버에 연결할 수 없어요. 서버를 켠 뒤 다시 요청해 주세요.','The cafe server is unreachable. Start it and send the request again.','カフェのサーバーにつながりません。起動してから再送してください。'):status===404?tr('메뉴 주소를 찾지 못했어요. 손님 주소와 저장한 카페 주소를 비교해 주세요.','The menu address was not found. Compare the customer address with your saved cafe address.','メニューのアドレスが見つかりません。お客さんと保存したカフェのアドレスを比べてください。'):tr('요청을 처리하지 못했어요. 현재 서버 설정과 검사 결과를 확인해 주세요.','The request could not be processed. Check the current server settings and test results.','リクエストを処理できませんでした。現在のサーバー設定と検査結果を確認してください。')+' ('+status+')';
  return <article ref={pane} onFocusCapture={()=>{hadFocus.current=true;}} onBlurCapture={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))hadFocus.current=false;}} data-stage={stage} className="cafe-coach" data-testid="cafe-coach" data-no-translate>
-  <header className="coach-heading"><div><small>{tr('모노 카페','MONO CAFE','モノカフェ')} · {state.mission+1}/3</small><h1 ref={heading} tabIndex={-1}>{title}</h1></div><button className="coach-code-link" onClick={()=>props.onOpen('editor')}><Code2 size={15}/>{tr('전체 코드 보기','View full code','コード全体を見る')}</button></header>
+  <header className="coach-heading"><div><small>{tr('모노 카페','MONO CAFE','モノカフェ')} · {state.mission+1}/3</small><h1 ref={heading} tabIndex={-1}>{title}</h1></div><button className="coach-code-link" onClick={()=>repair?props.openFile(repair.file):props.onOpen('editor')}><Code2 size={15}/>{tr('전체 코드 보기','View full code','コード全体を見る')}</button></header>
   {stage==='deliver'?<CafeDelivery onDeliver={()=>onAssist?.('publish')}/>:<p className="coach-goal" data-testid="coach-goal">{goal}</p>}
   {state.mission===0&&<ul className="coach-client-brief" data-testid="client-brief" aria-label={tr('지우의 요청','Jiwoo’s request','ジウの依頼','智友的委托')}>
    <li data-done={facts.sign}><span>{facts.sign?'✓':'○'}</span>{tr('가게 이름 표시','Show the shop name','店名を表示','显示店名')}</li>
@@ -168,18 +168,33 @@ export function CafeCoach(props:GameProps){
 function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
- const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null);
+ const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
  const dirty=draft!==source,externalChange=source!==draftBase&&draft!==source,selection=coachRepairSelection(stage,draft);
  const starter=starterFiles(lang)[file];
  const [saveReminder,setSaveReminder]=useState(false);
  const save=()=>{if(dirty&&!testing){setSaveReminder(false);onSave(draft);}};
  const check=()=>{if(dirty)setSaveReminder(true);else if(!testing)onTest();};
  const line=selection?draft.slice(0,selection[0]).split('\n').length:null;
+ // This editor is keyed by repair stage. Frame the line once, without taking focus or selecting an answer.
+ useLayoutEffect(()=>{
+  const input=surface.current?.querySelector('textarea');
+  const gutter=lines.current;
+  const target=gutter?.querySelector<HTMLElement>('[data-target="true"]');
+  if(!input||!gutter||!target)return;
+  input.scrollTop=Math.max(0,target.offsetTop-2*target.offsetHeight);
+  gutter.scrollTop=input.scrollTop;
+ },[]);
+ const locate=()=>{
+  if(!selection)return;
+  smart.current?.select(...selection);
+  // The text field and the task window scroll independently.
+  surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
+ };
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Accept a saved or externally changed source only when no local draft would be lost.
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
   <header><Code2 size={16}/><strong>{file}</strong><span className="coach-file-state" data-dirty={dirty}>{dirty?tr('초안 · 파일 저장 전','Draft · file not saved','下書き・ファイル未保存','草稿 · 文件未保存'):tr('저장한 파일','Saved file','保存したファイル','已保存的文件')}</span></header>
-  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={()=>{if(selection)smart.current?.select(...selection);}}>{tr('고칠 부분 찾기','Locate the faulty part','直す場所を探す')}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><button className="coach-text-button" onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button className="coach-text-button" onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button>
+  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={locate}>{tr('고칠 부분 찾기','Locate the faulty part','直す場所を探す')}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><button className="coach-text-button" onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button className="coach-text-button" onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button>
    {starter!==undefined&&<button type="button" className="coach-text-button" data-testid="restore-starter" disabled={draft===starter} onClick={()=>smart.current?.replace(starter)}>{tr('원본을 초안에 불러오기','Load original into draft','下書きを元の内容に戻す','将原始内容载入草稿')}</button>}
   </div>
   <div className="coach-source-actions">
@@ -190,7 +205,7 @@ function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,
   {saveReminder&&dirty&&<p role="status" data-testid="coach-save-reminder">{tr('아직 초안이에요. Ctrl+S로 저장한 뒤 다시 검사하세요.','This is a draft. Save with Ctrl+S before checking.','まだ下書きです。Ctrl+Sで保存してから検査しましょう。','当前为草稿。请按 Ctrl+S 保存后再检查。')}</p>}
   {hintLevel>0&&<div className="coach-hint" data-testid="coach-hint"><p>{tr(...hints[0])}</p>{hintLevel===1?<button className="coach-text-button" data-testid="coach-hint-code" onClick={()=>setHintLevel(2)}>{tr('풀이 예시 보기','Show a worked example','解答例を見る','查看解题示例')}</button>:<p>{tr(...hints[1])}</p>}</div>}
   {stage==='size'&&<MenuFit html={html} css={draft}/>}
-  <div className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);if(stage==='sign'||stage==='size'||stage==='rule')onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
+  <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);if(stage==='sign'||stage==='size'||stage==='rule')onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
   {externalChange&&<p role="status">{tr('다른 에디터에서 파일이 바뀌었어요. 내 초안을 저장하면 그 파일을 덮어씁니다.','Another editor changed this file. Saving your draft will replace that file.','別のエディターでファイルが変わりました。下書きを保存すると上書きします。')}</p>}
 
  </section>;

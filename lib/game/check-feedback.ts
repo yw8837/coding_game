@@ -9,8 +9,11 @@ export function currentMissionChecks(state:GameState){
  return tests&&tests.mission===state.mission&&tests.hash===sourceHash(projectFiles(state))?tests:null;
 }
 
-export function failedMissionChecks(state:GameState):FailedMissionCheck[]{
+export function failedMissionChecks(state:GameState,activeFile?:string):FailedMissionCheck[]{
  const tests=currentMissionChecks(state);
  if(!tests)return [];
- return tests.checks.flatMap((check,index)=>check.passed?[]:[{...check,index,file:state.mission===0?(index===0?'index.html':'style.css'):MISSIONS[state.mission].file}]);
+ const failures=tests.checks.flatMap((check,index)=>check.passed?[]:[{...check,index,file:state.mission===0?(index===0?'index.html':'style.css'):MISSIONS[state.mission].file}]);
+ // The coach expands the first failure. Keep every check and its original index.
+ if(activeFile)failures.sort((a,b)=>Number(b.file===activeFile)-Number(a.file===activeFile));
+ return failures;
 }

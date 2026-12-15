@@ -97,6 +97,16 @@
 .coach-client-brief { display:flex; flex-wrap:wrap; gap:6px 20px; max-width:1000px; margin:0 auto 14px; padding:0; list-style:none; font-size:13px; color:#dbe4ec; }
 .coach-client-brief span { margin-inline-end:6px; }
 .coach-client-brief li[data-done="true"] { color:#9ddcb3; }
+
+/* Keep the first editable lines within reach on short laptop screens. */
+.cafe-coach:is([data-stage="sign"], [data-stage="size"]) {
+ padding-top: 14px;
+ & .coach-heading { gap: 8px; margin-bottom: 8px; }
+ & .coach-heading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+ & .coach-heading h1 { margin: 0; font-size: 20px; line-height: 1.35; }
+ & .coach-goal { margin: 0 auto 8px; padding-block: 7px; line-height: 1.55; }
+ & .coach-client-brief { margin-bottom: 8px; }
+}
 .menu-fit {
  display: flex;
  flex-wrap: wrap;

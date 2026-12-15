@@ -24,6 +24,17 @@ test('failed checks retain the explanation and point to the actual HTML or CSS f
  assert.equal(failedMissionChecks(state)[2].file,'style.css');
 });
 
+test('a menu-first repair leads with its own failing checks without changing test evidence',()=>{
+ const state=prepared();
+ state.tests!.checks[2].passed=false;
+ const evidence=JSON.stringify(state.tests);
+ assert.deepEqual(failedMissionChecks(state,'style.css').map(c=>c.index),[1,2,0]);
+ assert.deepEqual(failedMissionChecks(state,'index.html').map(c=>c.index),[0,1,2]);
+ assert.deepEqual(failedMissionChecks(state,'other').map(c=>c.index),[0,1,2]);
+ assert.deepEqual(failedMissionChecks(state).map(c=>c.index),[0,1,2]);
+ assert.equal(JSON.stringify(state.tests),evidence);
+});
+
 test('editing a file invalidates old failure instructions until another check',()=>{
  const state=prepared();
  state.machines.local.files[state.repo!.root+'/style.css']+='\n/* edited */';
