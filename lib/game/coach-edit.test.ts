@@ -13,6 +13,39 @@ test('locating the menu width skips max-width even when it comes first',()=>{
  assert.equal(coachRepairSelection('size','.menu-grid { max-width: 100%; }'),null);
 });
 
+test('locating an erased value returns a caret inside its original heading, declaration or line',()=>{
+ const examples=[
+  ['sign','<h1 id="cafe">','</h1>'],
+  ['size','.menu-grid { width: ','; margin-top: 32px; }'],
+  ['size','.menu-grid { width:', ';\n  color: red; }'],
+  ['size','.menu-grid { width:','\n  margin-top: 32px;\n}'],
+  ['rule','function calculateTotal(price, quantity) {\n  return ',';\n}'],
+  ['rule','return ','\n  next();'],
+  ['route','MENU_PATH = ','\r\nSAVE_ORDERS = False'],
+  ['keep','SAVE_ORDERS = ','\n@app.post("/orders")'],
+ ] as const;
+ for(const [stage,before,after] of examples){
+  assert.deepEqual(coachRepairSelection(stage,before+after),[before.length,before.length],stage);
+ }
+});
+
+test('replacing a value never selects the closing tag or a neighboring server setting',()=>{
+ for(const name of ['1','h1','H1','🍵 모노']){
+  const prefix='<main>\n  <h1 class="title">';
+  const html=prefix+name+'</h1>\n</main>';
+  assert.deepEqual(coachRepairSelection('sign',html),[prefix.length,prefix.length+name.length]);
+ }
+ const server='MENU_PATH = "/menu"  # public menu\nSAVE_ORDERS = False  # local setting';
+ const route=coachRepairSelection('route',server), keep=coachRepairSelection('keep',server);
+ assert.ok(route&&keep);
+ assert.equal(server.slice(...route),'"/menu"');
+ assert.equal(server.slice(...keep),'False');
+ const js='function calculateTotal(price, quantity) { return price + quantity; }';
+ const formula=coachRepairSelection('rule',js);
+ assert.ok(formula);
+ assert.equal(js.slice(...formula),'price + quantity');
+});
+
 test('novice edits write typed values to actual files without granting completion or replacing other work',()=>{
  let s=assist(createGame(),'prepare');s=act(s,{type:'inspect-preview',mobile:true,quantity:0});
  const edit=(key:CoachEdit,value:string)=>{const a=coachEdit(s,key,value);assert.ok(a);s=act(s,a);};

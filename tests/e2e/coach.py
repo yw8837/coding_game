@@ -61,6 +61,25 @@ def locate_repair(p):
     assert source(p).input_value() == before
 
 
+def replace_after_deletion(p, old, new):
+    """A second Locate must return to the same blank without selecting nearby code."""
+    field = source(p)
+    locate_repair(p)
+    start, selected, before, after = field.evaluate('''el => [
+        el.selectionStart, el.value.slice(el.selectionStart, el.selectionEnd),
+        el.value.slice(0, el.selectionStart), el.value.slice(el.selectionEnd)
+    ]''')
+    assert selected == old
+    p.keyboard.press('Backspace')
+    field.press('Control+End')
+    click(p, 'coach-locate')
+    expect(field).to_be_focused()
+    assert field.evaluate('el => [el.selectionStart, el.selectionEnd]') == [start, start]
+    expect(field).to_have_value(before + after)
+    p.keyboard.insert_text(new)
+    expect(field).to_have_value(before + new + after)
+
+
 def assert_counter_order(p, price, cups, charged, status):
     click(p, f'counter-trial-price-{price}')
     click(p, f'counter-trial-cups-{cups}')
@@ -177,7 +196,7 @@ with sync_playwright() as pw:
             assert state(p)['completed'] == [] and state(p)['credits'] == 120
             locate_repair(p)
             p.set_viewport_size({'width': 1366, 'height': 768})
-            write(p, menu_original.replace('width: 960px', 'width: 100%'), save=False)
+            replace_after_deletion(p, '960px', '100%')
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.get_by_test_id('coach-overflow-edge')).to_have_count(0)
@@ -230,7 +249,8 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-source-editor').locator('header strong').inner_text() == 'index.html'
             assert p.get_by_test_id('coach-hint').count() == 0
             name = {'ko': '모노 카페', 'en': 'Mono Cafe', 'ja': 'モノカフェ', 'zh': '莫诺咖啡馆'}[lang]
-            write(p, wrong.replace('달빛 빵집', name), save=False)
+            expect(p.locator('.coach-retry')).to_be_in_viewport(ratio=0.98)
+            replace_after_deletion(p, '달빛 빵집', name)
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')).to_have_text(name)
             assert '달빛 빵집' in json.dumps(state(p)['machines']['local']['files'], ensure_ascii=False)
@@ -308,7 +328,7 @@ with sync_playwright() as pw:
             click(p, 'counter-trial-cups-3')
             constant = broken.replace('price + quantity', '13500')
             assert constant != broken
-            write(p, constant, save=False)
+            replace_after_deletion(p, 'price + quantity', '13500')
             assert_counter_order(p, 4500, 3, 13500, 'match')
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
@@ -369,10 +389,13 @@ with sync_playwright() as pw:
             server = source(p).input_value()
             assert p.get_by_test_id('coach-apply').is_disabled()
             assert p.get_by_test_id('coach-storage').count() == 0
-            write(p, server.replace('MENU_PATH = "/menu"', 'MENU_PATH = "/api/menu"'))
+            assert 'MENU_PATH = "/menu"' in server
+            replace_after_deletion(p, '"/menu"', '"/api/menu"')
+            click(p, 'coach-apply')
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-apply').is_disabled()
-            write(p, source(p).input_value().replace('SAVE_ORDERS = False', 'SAVE_ORDERS = True'))
+            replace_after_deletion(p, 'False', 'True')
+            click(p, 'coach-apply')
             click(p, 'coach-connect')
             click(p, 'coach-menu')
             menu = p.get_by_test_id('coach-returned-menu')

@@ -75,6 +75,11 @@ export function CafeCoach(props:GameProps){
  const previewDraft=repair&&pending?.stage===stage&&pending.source===fs[repair.file]&&pending.draft!==pending.source?pending.draft:null;
  const dirty=!!repair&&edit?.stage===stage&&edit.source===fs[repair.file]&&edit.draft!==edit.source;
  const livePhone=previewDraft!==null&&repair&&(stage==='sign'||stage==='size');
+ const retry=useRef<HTMLParagraphElement>(null);
+ const retryMessage=error&&!dirty?<p ref={retry} className="coach-retry" role="status">{error}</p>:null;
+ useLayoutEffect(()=>{
+  if(error&&repair&&!dirty)retry.current?.scrollIntoView({block:'nearest'});
+ },[error,dirty,repair]);
  const phoneFiles=livePhone?{...fs,[repair.file]:previewDraft}:fs;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Background progress must not interrupt source or terminal typing.
  useEffect(()=>{setError('');if(stage==='serve')setQuantity(0);const active=document.activeElement;if(hadFocus.current&&(active===document.body||active instanceof HTMLButtonElement&&heading.current?.closest('.cafe-coach')?.contains(active)))heading.current?.focus({preventScroll:true});},[stage]);
@@ -88,7 +93,9 @@ export function CafeCoach(props:GameProps){
   if(stage==='sign')props.onCoachFirstRepair?.('sign');
   if(stage==='sign'&&!lessonFacts(next).sign){
    setReview(null);
-   setError(tr('파일은 저장됐어요. 휴대폰에 뜬 큰 제목과 지우가 부탁한 가게 이름을 비교해 보세요.','File saved. Compare the heading on the phone with the shop name Jiwoo asked for.','保存しました。スマホの大見出しとジウが頼んだ店名を見比べましょう。','文件已保存。对比手机上的大标题和智友要的店名。'));
+   setError(selection&&selection[0]===selection[1]
+    ?tr('제목이 비어 있어요. ‘빈칸 찾기’를 누르고 <h1> 안에 가게 이름을 써 보세요.','The heading is empty. Use “Find the blank” to type the shop name inside <h1>.','見出しが空です。「空欄を探す」を押して <h1> の中に店名を書きましょう。','标题为空。点击“定位空白处”，在 <h1> 内填入店名。')
+    :tr('파일은 저장됐어요. 휴대폰에 뜬 큰 제목과 지우가 부탁한 가게 이름을 비교해 보세요.','File saved. Compare the heading on the phone with the shop name Jiwoo asked for.','保存しました。スマホの大見出しとジウが頼んだ店名を見比べましょう。','文件已保存。对比手机上的大标题和智友要的店名。'));
    return;
   }
   setReview({code:selection?action.content.slice(...selection):action.path,why:stage==='size'&&!facts.sign&&lessonFacts(next).size?tr('지우: 세 음료가 다 보여요! 이제 맨 위에 우리 가게 이름을 달아 줄래요?','Jiwoo: All three drinks fit! Could you put our shop name at the top now?','ジウ：ドリンクが3つとも見える！今度は上にうちの店名を出せる？','智友：三款饮品都能看到了！现在能把店名放到顶部吗？'):stage==='sign'&&nextStage==='size'?tr('지우: 이제 우리 가게인 줄 알겠어요! 손님 휴대폰에서도 음료 세 개가 다 보이는지 봐 줄래요?','Jiwoo: That’s our name! Can you check whether all three drinks fit on the phone?','ジウ：うちの店名だ！スマホでドリンクが3つとも見えるか確かめてくれる？','智友：这下店名对了！能再看看手机上是不是三款饮品都能看到吗？'):tr('직접 작성한 코드가 저장됐어요. 결과를 보고 검사해 보세요.','Your source change is saved. Inspect the output and run the checks.','自分で書いたコードを保存しました。結果を見て検査しましょう。'),file:action.path,content:action.content});
@@ -130,6 +137,7 @@ export function CafeCoach(props:GameProps){
    {stage==='inspect'&&state.mission!==0&&<><p>{tr('계산대의 +로 세 잔을 준비한 뒤 주문을 보내 보세요. 정상 13,500원과 현재 합계를 비교해요.','Prepare three cups with + on the checkout, then send the order. Compare the correct 13,500 with the current total.','レジの+で3杯用意して注文しましょう。正しい13,500と今の合計を比べます。')}</p><button className="primary-button" data-testid="coach-inspect" onClick={inspect}>{tr('계산대에 주문 보내기','Send order to checkout','レジに注文を送る')}</button></>}
 
    {repair&&<>
+    {retryMessage}
     {!dirty&&failures.length>0&&<ul ref={report} className="coach-check-feedback" data-testid="coach-check-feedback" role="status">
      {failures.map((c,i)=><li key={c.index}>
       {i===0?<><b className="coach-failure-file">{c.file}</b>{t(c.name)}{c.detail&&<small>{t(c.detail)}</small>}</>
@@ -159,7 +167,7 @@ export function CafeCoach(props:GameProps){
     </details>
    </div>}
    {stage==='complete'&&<button className="primary-button" onClick={props.onFollow}>{tr('다음 이야기로','Next chapter','次のお話へ')}</button>}
-   {error&&!dirty&&<p className="coach-retry" role="status">{error}</p>}
+   {!repair&&retryMessage}
   </section></div>
   {stage!=='prepare'&&<section className="coach-terminal" data-testid="coach-terminal" aria-label={tr('터미널','Terminal','ターミナル')}><header><TerminalSquare size={16}/><strong>{tr('터미널에서 직접 확인하기','Check it yourself in the terminal','ターミナルで確かめる')}</strong><button type="button" aria-expanded={shellOpen} onClick={()=>setShellOpen(x=>!x)}>{shellOpen?<ChevronUp size={15}/>:<ChevronDown size={15}/>}{shellOpen?tr('접기','Hide','閉じる'):tr('펼치기','Show','開く')}</button></header>{shellOpen&&<>{explore.length>0&&<div className="coach-explore"><span>{tr('눌러서 입력창에 채우기','Click to fill the prompt','クリックで入力欄へ')}</span>{explore.map(c=><button type="button" key={c} onClick={()=>setQueued(c)}><code data-no-translate>{c}</code></button>)}</div>}<p className="coach-terminal-note">{tr('code 파일명으로 에디터를 열고 저장하면 위 화면이 바로 바뀌어요. 작업 표시줄의 나란히 정렬 버튼으로 터미널 창을 옆에 둘 수도 있어요.','Open a file with code <file>; saving it updates the screen above right away. The taskbar tile button puts a full terminal beside this window.','code ファイル名でエディターを開き、保存すると上の画面がすぐ変わります。タスクバーの並べるボタンでターミナルを横に置けます。')}</p>{shell}</>}</section>}
  </article>;
@@ -175,6 +183,9 @@ function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,
  const save=()=>{if(dirty&&!testing){setSaveReminder(false);onSave(draft);}};
  const check=()=>{if(dirty)setSaveReminder(true);else if(!testing)onTest();};
  const line=selection?draft.slice(0,selection[0]).split('\n').length:null;
+ const locateLabel=selection&&selection[0]===selection[1]
+  ?tr('빈칸 찾기','Find the blank','空欄を探す','定位空白处')
+  :tr('고칠 부분 찾기','Locate the faulty part','直す場所を探す');
  // This editor is keyed by repair stage. Frame the line once, without taking focus or selecting an answer.
  useLayoutEffect(()=>{
   const input=surface.current?.querySelector('textarea');
@@ -194,7 +205,7 @@ function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
   <header><Code2 size={16}/><strong>{file}</strong><span className="coach-file-state" data-dirty={dirty}>{dirty?tr('초안 · 파일 저장 전','Draft · file not saved','下書き・ファイル未保存','草稿 · 文件未保存'):tr('저장한 파일','Saved file','保存したファイル','已保存的文件')}</span></header>
-  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={locate}>{tr('고칠 부분 찾기','Locate the faulty part','直す場所を探す')}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><button className="coach-text-button" onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button className="coach-text-button" onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button>
+  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={locate}>{locateLabel}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><button className="coach-text-button" onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button className="coach-text-button" onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button>
    {starter!==undefined&&<button type="button" className="coach-text-button" data-testid="restore-starter" disabled={draft===starter} onClick={()=>smart.current?.replace(starter)}>{tr('원본을 초안에 불러오기','Load original into draft','下書きを元の内容に戻す','将原始内容载入草稿')}</button>}
   </div>
   <div className="coach-source-actions">

@@ -45,9 +45,20 @@ export function coachDraftEdit(state:GameState,stage:CoachStage,draft:string):Ex
  if(source===undefined||source===draft)return null;
  return {type:'edit',path:repair.file,content:draft};
 }
-/** Locating selects existing source only, so it works without writing a solution. */
+// Capture the prefix separately so an empty value has a precise insertion point.
+// The starter declarations are single-line. Never select a neighboring statement.
+const repairTargets:Partial<Record<CoachStage,RegExp>>={
+ sign:/(<h1\b[^>]*>)([^<]*)<\/h1>/i,
+ size:/(\.menu-grid\s*\{(?:[^{}]*?;)?\s*width\s*:[ \t]*)([^;{}\r\n]*)/,
+ rule:/(\breturn\b[ \t]*)([^;}\r\n]*)/,
+ route:/^(MENU_PATH[ \t]*=[ \t]*)([^#\r\n]*)/m,
+ keep:/^(SAVE_ORDERS[ \t]*=[ \t]*)([^#\r\n]*)/m,
+};
+
+/** Select existing source or put the caret in the blank. Never write a solution. */
 export function coachRepairSelection(stage:CoachStage,source:string):[number,number]|null {
- const pattern=stage==='sign'?/<h1\b[^>]*>([^<]*)<\/h1>/i:stage==='size'?/\.menu-grid\s*\{(?:[^}]*?;)?\s*width\s*:\s*([^;]+)/:stage==='rule'?/return\s+([^;\n}]+)/:stage==='route'?/^MENU_PATH\s*=\s*(.*)$/m:stage==='keep'?/^SAVE_ORDERS\s*=\s*(.*)$/m:null;
- const match=pattern?.exec(source);if(!match)return null;
- const start=match.index+match[0].lastIndexOf(match[1]);return [start,start+match[1].length];
+ const match=repairTargets[stage]?.exec(source);
+ if(!match)return null;
+ const start=match.index+match[1].length;
+ return [start,start+match[2].trimEnd().length];
 }
