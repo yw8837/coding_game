@@ -67,11 +67,16 @@
 .requirements { margin-bottom: 84px; padding: 32px 0; border-block: 1px solid var(--about-line); }
 .requirements ul { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; list-style: none; padding: 0; margin: 0; }
 .requirements li { color: var(--about-muted); font-size: 14px; line-height: 1.95; }
-.questions { margin-bottom: 72px; max-width: 850px; scroll-margin-top: 28px; }
-.questions dl { margin: 0; }
-.questions dl > div { margin-top: 28px; }
-.questions dt { font-size: 17px; font-weight: 600; margin-bottom: 9px; }
-.questions dd { margin: 0; color: var(--about-muted); font-size: 14px; line-height: 1.95; }
+.questions { margin-bottom: 40px; max-width: 850px; scroll-margin-top: 28px; }
+.questions details { border-bottom: 1px solid var(--about-line); }
+.questions summary { display: list-item; cursor: pointer; min-height: 48px; padding: 12px 0; font-weight: 600; line-height: 1.5; }
+.questions summary::marker { color: var(--about-accent); }
+.questions summary:focus-visible { outline: 2px solid var(--about-accent); outline-offset: 2px; }
+.questions p { margin: 0 0 16px; color: var(--about-muted); font-size: 15px; line-height: 1.75; max-width: 70ch; }
+.page:is(:lang(ja), :lang(zh)) :is(.questions p, .footer p) { word-break: normal; line-break: strict; }
+@media (min-width: 561px) {
+  .questions .actions { flex-direction: row; flex-wrap: wrap; max-width: none; }
+}
 .footer { max-width: 1184px; margin: 0 auto; padding: 25px 32px 32px; border-top: 1px solid var(--about-line); color: var(--about-muted); font-size: 12px; }
 @media (max-width: 1000px) {
   .header { gap: 24px; }

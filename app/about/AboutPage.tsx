@@ -11,6 +11,12 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
   const copy = aboutCopy[language];
   const demoHref = `/?lang=${language}`;
   const trailer = trailerCopy[language];
+  const playLinks = (campaign: 'about' | 'about_faq') => (
+    <div className={styles.actions}>
+      <a className={styles.play} href={demoHref} hrefLang={language} data-testid={campaign === 'about' ? 'about-play' : 'about-faq-play'}>{copy.play}<span aria-hidden="true">→</span></a>
+      <DemoStoreLink language={language} campaign={campaign} className={styles.store} />
+    </div>
+  );
   const structuredData = {
     '@context': 'https://schema.org', '@type': 'VideoGame',
     '@id': SITE_ORIGIN + '/#game', name: 'Localhost Hero',
@@ -42,10 +48,7 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
             <p className={styles.workingTitle}>{copy.workingTitle}</p>
             <h1 id="game-heading">{copy.hero}</h1>
             <p className={styles.lead}>{copy.lead}</p>
-            <div className={styles.actions}>
-              <a className={styles.play} href={demoHref} hrefLang={language} data-testid="about-play">{copy.play}<span aria-hidden="true">→</span></a>
-              <DemoStoreLink language={language} campaign="about" className={styles.store} />
-            </div>
+            {playLinks('about')}
           </section>
 
           <section className={styles.trailer} aria-labelledby="trailer-title">
@@ -107,7 +110,13 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
 
         <section id="questions" className={styles.questions} aria-labelledby="questions-heading">
           <h2 id="questions-heading">{copy.faqTitle}</h2>
-          <dl>{copy.faq.map((item) => <div key={item.question}><dt>{item.question}</dt><dd>{item.answer}</dd></div>)}</dl>
+          {copy.faq.map((item, index) => (
+            <details key={item.question} open={index === 0}>
+              <summary>{item.question}</summary>
+              <p>{item.answer}</p>
+            </details>
+          ))}
+          {playLinks('about_faq')}
         </section>
       </main>
 

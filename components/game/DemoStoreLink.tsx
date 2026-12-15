@@ -7,7 +7,7 @@ const translations = {
   zh: { label: '在 Steam 查看完整版', titleLabel: 'Steam 完整版', locale: 'schinese' },
 };
 
-const testIds = { about: 'about-steam', demo_complete: 'demo-steam', demo_title: 'title-steam' };
+const testIds = { about: 'about-steam', about_faq: 'about-faq-steam', demo_complete: 'demo-steam', demo_title: 'title-steam' };
 
 type Props = {
   language: Language;

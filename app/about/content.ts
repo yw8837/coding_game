@@ -53,7 +53,7 @@ export const aboutCopy: Record<Exclude<AboutLanguage, 'zh'>, AboutCopy> = {
       'Windows용 정식판은 Steam에서 구매할 수 있습니다. 브라우저 데모와 Steam의 저장 파일은 자동으로 동기화되지 않습니다.',
     ],
     faqTitle: '자주 묻는 질문', faq: [
-      { question: '코딩을 몰라도 시작할 수 있나요?', answer: '코딩을 처음 접하는 플레이어를 목표로 현재 행동과 수정 위치를 안내합니다. 실제 초보자의 이해도, 교육 효과나 완주율을 측정한 결과는 아직 없습니다.' },
+      { question: '코딩을 몰라도 시작할 수 있나요?', answer: '네. 첫 의뢰에서 지우의 메시지를 열고 가게 이름을 조사해 보세요. ‘고칠 부분 찾기’를 누르면 index.html에서 바꿀 글자가 선택돼요. 직접 새 이름을 입력하면 손님 휴대폰에 간판이 바뀌는 걸 볼 수 있어요.' },
       { question: '무료인가요? 가입해야 하나요?', answer: '카페 입문 3장, 오픈 행사와 동네 첫 의뢰인 새벽빵집을 무료로 플레이할 수 있으며 가입은 필요 없습니다. 나머지 동네 의뢰, 선택 연습 6개, 고급 코드 실험실과 최종 개인 프로젝트·엔딩은 본편용 콘텐츠로 데모에서 잠겨 있습니다. 게임 크레딧은 가상 자금입니다.' },
       { question: 'Steam에서도 플레이할 수 있나요?', answer: '네. Steam에서 Windows용 정식판을 구매할 수 있어요. 동네 의뢰를 골라 해결하고, 마지막에는 내 웹사이트나 웹앱을 만듭니다. 현재 가격과 시스템 요구 사항은 Steam 상점에서 확인하세요.' },
       { question: '어떤 언어를 지원하나요?', answer: '타이틀 화면이나 설정에서 한국어, 영어, 일본어, 중국어 간체 중 하나를 선택할 수 있어요. 코드와 명령어, 파일 이름은 그대로 표시됩니다.' },
@@ -102,7 +102,7 @@ export const aboutCopy: Record<Exclude<AboutLanguage, 'zh'>, AboutCopy> = {
       'The full game is available on Steam for Windows. Browser saves do not sync automatically with Steam.',
     ],
     faqTitle: 'Questions before you play', faq: [
-      { question: 'Can I start without knowing code?', answer: 'The game is designed for newcomers and provides guidance for the next action and edit location. We have not yet measured novice understanding, educational outcomes, or completion rates.' },
+      { question: 'Can I start without knowing code?', answer: 'Yes. Open Jiwoo’s message and investigate the shop name. In index.html, “Locate the faulty part” selects the text to change. Type a new name and watch the sign change on the customer’s phone.' },
       { question: 'Is it free? Do I need an account?', answer: 'Three café chapters, OPEN and Dawn Bakery’s first neighborhood case are free, with no signup. The other neighborhood jobs, six optional practice jobs, advanced Code Lab and final personal project and ending are reserved for the full game and locked in this demo. Credits are simulated game currency.' },
       { question: 'Can I play on Steam?', answer: 'Yes. The full game is available on Steam for Windows. Choose neighborhood jobs and finish by building your own website or web app. Check the Steam store for current pricing and system requirements.' },
       { question: 'Which languages are supported?', answer: 'Choose Korean, English, Japanese or Simplified Chinese on the title screen or in Settings. Code, commands and filenames stay as written.' },
@@ -151,7 +151,7 @@ export const aboutCopy: Record<Exclude<AboutLanguage, 'zh'>, AboutCopy> = {
       'Windows向けの製品版はSteamで購入できます。ブラウザのセーブデータはSteamと自動では同期されません。',
     ],
     faqTitle: 'プレイ前によくある質問', faq: [
-      { question: 'コードを知らなくても始められますか？', answer: '初めてコードに触れる人を想定し、次の操作と編集位置を案内します。初心者の理解度、教育効果、クリア率はまだ測定していません。' },
+      { question: 'コードを知らなくても始められますか？', answer: 'はい。最初はジウのメッセージを開き、店名を調べてみましょう。「直す場所を探す」を押すと、index.html の該当箇所が選ばれます。店名を打ち替えると、お客さんのスマホの看板も変わります。' },
       { question: '無料ですか？登録は必要ですか？', answer: 'カフェ入門3章、OPEN、まちの最初の依頼である夜明けベーカリーを無料・登録不要で遊べます。ほかのまちの依頼、任意の練習6問、高度なコード実験室、最後の自作プロジェクトとエンディングは本編用コンテンツとしてデモではロックされています。クレジットはゲーム内の仮想通貨です。' },
       { question: 'Steamでも遊べますか？', answer: 'はい。SteamでWindows向けの製品版を購入できます。まちの依頼を選んで解決し、最後に自分のウェブサイトやウェブアプリを作ります。現在の価格とシステム要件はSteamストアでご確認ください。' },
       { question: 'どの言語を選べますか？', answer: 'タイトル画面または設定で、韓国語、英語、日本語、簡体字中国語を選べます。コード、コマンド、ファイル名はそのまま表示されます。' },
