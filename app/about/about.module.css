@@ -31,10 +31,14 @@
 .workingTitle { color: var(--about-accent); font-size: 13px; margin-bottom: 26px; }
 .hero h1 { font-size: clamp(36px, 4.6vw, 60px); font-weight: 600; line-height: 1.2; letter-spacing: -.055em; max-width: 780px; }
 .lead { color: var(--about-muted); margin-top: 25px; font-size: 18px; max-width: 630px; line-height: 1.8; }
-.play { display: inline-flex; align-items: center; justify-content: space-between; gap: 46px; margin-top: 32px; padding: 13px 21px; border-radius: 6px; background: var(--about-accent); color: #10362c !important; font-weight: 700; min-height: 50px; white-space: nowrap; transition: background .15s ease; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.play, .store { display: inline-flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 21px; border-radius: 6px; font-weight: 700; min-height: 50px; line-height: 1.35; word-break: keep-all; transition: background .15s ease; }
+.page .play { background: var(--about-accent); color: #10362c; }
+.page .store { border: 1px solid #61829a; color: var(--about-text); }
+.store:hover { background: #22364a; }
 .play:hover { background: #91eed0; }
 .play:active { transform: translateY(1px); }
-.play span { font-size: 21px; line-height: 1; }
+.play span, .store span { font-size: 21px; line-height: 1; }
 .facts { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 24px; padding: 25px 0; margin: 0 0 72px; border-block: 1px solid var(--about-line); }
 .facts dt { font-size: 12px; color: var(--about-muted); margin-bottom: 7px; }
 .facts dd { margin: 0; font-size: 15px; }
@@ -84,7 +88,7 @@
   .hero h1 { font-size: clamp(32px, 8.2vw, 46px); letter-spacing: -.05em; }
   .workingTitle { font-size: 11px; margin-bottom: 20px; }
   .lead { font-size: 16px; margin-top: 20px; }
-  .play { margin-top: 26px; }
+  .actions { margin-top: 26px; }
   .facts { grid-template-columns: 1fr; gap: 17px; margin-bottom: 48px; }
   .facts > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
   .facts dt { margin: 0; }
@@ -98,6 +102,10 @@
   .controls { padding: 24px; }
   .requirements ul { grid-template-columns: 1fr; gap: 20px; }
   .footer { padding: 23px 20px 28px; }
+}
+@media (max-width: 560px) {
+  .actions { flex-direction: column; gap: 10px; }
+  .play, .store { padding-inline: 16px; gap: 12px; }
 }
 .trailer { margin: 20px 0 45px; }
 .trailer video { display: block; width: 100%; height: auto; border: 1px solid #365574; border-radius: 8px; background: #07162c; }

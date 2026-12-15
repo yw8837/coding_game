@@ -4,9 +4,16 @@ import { aboutPaths, SITE_ORIGIN } from './metadata';
 import styles from './about.module.css';
 
 const languageNames: Record<AboutLanguage, string> = { ko: '한국어', en: 'English', ja: '日本語', zh: '简体中文' };
+const storeLinks: Record<AboutLanguage, { label: string; locale: string }> = {
+  ko: { label: 'Steam에서 정식판 보기', locale: 'koreana' },
+  en: { label: 'View full game on Steam', locale: 'english' },
+  ja: { label: 'Steamで製品版を見る', locale: 'japanese' },
+  zh: { label: '在 Steam 查看完整版', locale: 'schinese' },
+};
 
 export default function AboutPage({ language }: { language: AboutLanguage }) {
   const copy = aboutCopy[language];
+  const store = storeLinks[language];
   const structuredData = {
     '@context': 'https://schema.org', '@type': 'VideoGame',
     '@id': SITE_ORIGIN + '/#game', name: 'Localhost Hero',
@@ -38,8 +45,15 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
           <p className={styles.workingTitle}>{copy.workingTitle}</p>
           <h1 id="game-heading">{copy.hero}</h1>
           <p className={styles.lead}>{copy.lead}</p>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Return to the game with a full document navigation; this page also runs through the Vinext shim. */}
-          <a className={styles.play} href="/">{copy.play}<span aria-hidden="true">↗</span></a>
+          <div className={styles.actions}>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Return to the game with a full document navigation; this page also runs through the Vinext shim. */}
+            <a className={styles.play} href="/">{copy.play}<span aria-hidden="true">→</span></a>
+            <a className={styles.store} data-testid="about-steam"
+              href={`https://store.steampowered.com/app/5441360/Localhost_Hero/?l=${store.locale}&utm_source=web_demo&utm_campaign=about`}
+              target="_blank" rel="noopener noreferrer">
+              {store.label}<span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </section>
 
         <section className={styles.trailer} aria-label={language==='ko'?'실제 플레이 영상':language==='en'?'Gameplay trailer':language==='zh'?'实际游戏视频':'ゲームプレイ映像'}>
