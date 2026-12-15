@@ -6,7 +6,7 @@ out=Path(os.environ.get('CODESHIFT_QA_DIR','output/pc-qa'));out.mkdir(parents=Tr
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',headless=True)
     try:
-        for lang,route in [('ko','/about'),('en','/about/en'),('ja','/about/ja')]:
+        for lang,route in [('ko','/about'),('en','/about/en'),('ja','/about/ja'),('zh','/about/zh')]:
             context=browser.new_context(viewport={'width':1440,'height':900})
             page=context.new_page();page.set_default_timeout(10000)
             page.on('pageerror',lambda e:errors.append(str(e)))
@@ -26,14 +26,18 @@ with sync_playwright() as pw:
             assert page.locator('meta[property="og:image"]').get_attribute('content')==expected_image
             assert page.locator('meta[name="twitter:image"]').get_attribute('content')==expected_image
             assert page.locator('meta[name="twitter:card"]').get_attribute('content')=='summary_large_image'
-            assert '/media/codeshift-'+lang+'.mp4' in video.locator('source').get_attribute('src')
+            assert video.locator('source').get_attribute('src') == f'/media/localhost-hero-{lang}.mp4'
+            assert video.get_attribute('preload') == 'none' and video.get_attribute('autoplay') is None
+            expect(video).to_have_accessible_name(page.locator('#trailer-title').inner_text())
+            expect(page.locator('#trailer-title')).to_contain_text('Localhost Hero')
+            expect(page.locator('#trailer-summary')).to_contain_text('4,503')
             expect(page.locator('a[href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025"]')).to_be_visible()
             credit=page.request.get('http://127.0.0.1:5173/media/ATTRIBUTION.txt')
-            assert credit.ok and 'Voxel Revolution' in credit.text() and '122 to 128 BPM' in credit.text()
+            assert credit.ok and 'Voxel Revolution' in credit.text() and 'Original tempo retained' in credit.text()
             video.evaluate('(v)=>{v.muted=true;v.load();return v.play()}')
             page.wait_for_function("document.querySelector('video').currentTime>0.3")
             media=video.evaluate('(v)=>({width:v.videoWidth,height:v.videoHeight,duration:v.duration,error:v.error,currentTime:v.currentTime})')
-            assert media['width']==1920 and media['height']==1080 and abs(media['duration']-30)<.1 and media['error'] is None
+            assert media['width']==1920 and media['height']==1080 and abs(media['duration']-28)<.1 and media['error'] is None
             video.evaluate('(v)=>{v.pause();v.currentTime=16}')
             page.wait_for_function("!document.querySelector('video').seeking")
             page.screenshot(path=str(out/f'about-video-{lang}.png'),animations='disabled')
@@ -44,13 +48,13 @@ with sync_playwright() as pw:
             page.evaluate('(lang)=>localStorage.setItem("codeshift-language",lang)',lang)
             page.reload(wait_until='networkidle');page.locator('.pc-play').click()
             assert page.locator('.pc-window:visible').count()==0
-            page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'터미널','en':'Terminal','ja':'ターミナル'}[lang],exact=True).click()
+            page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'터미널','en':'Terminal','ja':'ターミナル','zh':'终端'}[lang],exact=True).click()
             field=page.locator('.pc-window[data-active="true"] .terminal-form input')
             field.fill('help');field.press('Enter')
             expect(page.locator('.pc-window[data-active="true"]')).to_contain_text('echo/cat >> file')
             context.close()
         assert not errors,errors
         (out/'final-smoke.json').write_text(json.dumps({'checks':results,'pageErrors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
-        print('PASS: KO/EN/JA video playback, metadata, empty desktop start and localized terminal help; no page errors')
+        print('PASS: KO/EN/JA/ZH video playback, metadata, empty desktop start and localized terminal help; no page errors')
     finally:
         browser.close()

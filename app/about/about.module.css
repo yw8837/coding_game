@@ -110,4 +110,9 @@
 }
 .trailer { margin: 20px 0 45px; }
 .trailer video { display: block; width: 100%; height: auto; border: 1px solid #365574; border-radius: 8px; background: #07162c; }
-.trailer p { font-size: 12px; color: #93acc6; margin-top: 12px; }
+.trailer h2 { font-size: clamp(18px, 3vw, 24px); line-height: 1.4; margin-bottom: 0; }
+.trailer p { font-size: 13px; color: var(--about-muted); margin-top: 10px; text-wrap: pretty; }
+.page:is(:lang(ja), :lang(zh)) .trailer p { word-break: normal; line-break: strict; }
+.trailer h2 + p { margin: 6px 0 14px; }
+.trailer video + p { max-width: 68ch; font-size: 16px; color: var(--about-text); }
+.trailer p a { text-decoration: underline; text-underline-offset: 3px; }

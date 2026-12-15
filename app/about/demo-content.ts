@@ -66,9 +66,31 @@ export const demoCopy: Record<AboutLanguage, AboutCopy> = {
   },
 };
 
-export const trailerScope: Record<AboutLanguage, string> = {
-  zh: '完整版开发版本的英语实机剪辑，包含试玩版未开放的内容。',
-  ko: '본편 개발 빌드 영상 · 데모에서 잠긴 콘텐츠 포함',
-  en: 'Full development build trailer · Includes content locked in the demo',
-  ja: '本編開発ビルドの映像 · デモでロックされた内容を含みます',
+type TrailerCopy = { title: string; scope: string; summary: string; capture: string };
+
+export const trailerCopy: Record<AboutLanguage, TrailerCopy> = {
+  ko: {
+    title: 'Localhost Hero 플레이 영상 · 28초',
+    scope: '퍼즐 풀이 일부와 데모 이후의 본편 장면이 나옵니다.',
+    summary: '커피 세 잔이 4,503원? 계산대를 고치고 여섯 잔으로 다시 시험해 보세요. 빵집에서 고친 코드가 카페에서도 쓰이고, 이웃들이 내 웹앱을 찾기 시작합니다.',
+    capture: '영어판 실제 플레이 · 한국어 자막 · 자동 조작 및 속도 편집',
+  },
+  en: {
+    title: 'Localhost Hero gameplay · 28 seconds',
+    scope: 'Includes puzzle spoilers and scenes beyond the demo.',
+    summary: 'Three coffees ring up at ₩4,503. Fix the till and try six cups. Later, the café uses your bakery fix and your neighbors try the web app you built.',
+    capture: 'Actual English gameplay · automated input and speed edits',
+  },
+  ja: {
+    title: 'Localhost Hero プレイ映像 · 28秒',
+    scope: 'パズルの解き方の一部と、体験版の先の場面が含まれます。',
+    summary: 'コーヒー3杯で4,503ウォン？ レジを直して6杯でも試そう。パン屋で直した計算式がカフェでも役立ち、自分で作ったウェブアプリを街の人たちが使ってくれます。',
+    capture: '英語版の実際のプレイ映像 · 日本語字幕 · 自動操作と速度編集あり',
+  },
+  zh: {
+    title: 'Localhost Hero 实机演示 · 28秒',
+    scope: '视频含部分解谜过程和试玩版之后的正式版内容。',
+    summary: '三杯咖啡只收了4,503韩元？修好收银台，再用六杯咖啡试一试。后来，咖啡店也用上了你为面包店修好的计价规则，街坊们还用上了你做的网页应用。',
+    capture: '英语版实机画面 · 简体中文字幕 · 含自动操作和变速剪辑',
+  },
 };

@@ -121,7 +121,7 @@ with sync_playwright() as pw:
   report['checks'].append({'trayLocales':['ko','en','ja'],'volumeMutePersistence':True,'trayViewports':[1280,390]})
   context.close()
 
-  for route,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja')]:
+  for route,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja'),('/about/zh','zh')]:
    page=browser.new_page(viewport={'width':390,'height':844})
    page.on('pageerror',lambda error:report['pageErrors'].append(str(error)))
    response=page.goto(BASE+route,wait_until='networkidle');assert response.status==200
@@ -131,6 +131,9 @@ with sync_playwright() as pw:
    data=json.loads(page.locator('script[type="application/ld+json"]').inner_text())
    assert data['name']=='Localhost Hero' and data['isAccessibleForFree'] is True
    if lang=='en':expect(page.locator('body')).to_contain_text('Actual English gameplay')
+   expect(page.locator('video source')).to_have_attribute('src',f'/media/localhost-hero-{lang}.mp4')
+   expect(page.locator('#trailer-title')).to_contain_text('28')
+   assert 'My First Release' not in page.locator('video').evaluate('(v)=>v.outerHTML')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),route
    page.screenshot(path=str(OUT/f'about-{lang}-mobile.png'),full_page=True)
    report['checks'].append({'about':route,'currentBrand':True,'mobileOverflow':False})
