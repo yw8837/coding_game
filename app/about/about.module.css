@@ -50,7 +50,8 @@
 .chapterList li { display: grid; grid-template-columns: 54px minmax(0, 1fr) minmax(210px, .7fr); gap: 24px; align-items: start; padding: 30px 0; border-top: 1px solid var(--about-line); }
 .chapterNumber { font: 300 28px/1.35 var(--mono); color: var(--about-accent); }
 .chapterText h3 { font-size: 20px; font-weight: 600; line-height: 1.5; margin-bottom: 12px; }
-.chapterText p { color: var(--about-muted); font-size: 14px; margin-top: 7px; line-height: 1.9; }
+.chapterText p { color: var(--about-muted); font-size: 14px; margin-top: 7px; line-height: 1.9; text-wrap: pretty; }
+.page:is(:lang(ja), :lang(zh)) .chapterText p { word-break: normal; line-break: strict; }
 .excerpt { align-self: center; font: 13px/1.8 var(--mono); color: var(--about-accent); padding: 14px 0 14px 24px; border-left: 1px solid var(--about-line); overflow-wrap: anywhere; word-break: normal; }
 .how { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 72px; margin-bottom: 84px; scroll-margin-top: 28px; }
 .instructions h3 { font-size: 18px; margin: 28px 0 13px; }

@@ -58,6 +58,12 @@ with sync_playwright() as pw:
             expect(demo).to_be_visible()
             text = page.locator('main').inner_text()
             assert 'Windows' in text and 'Steam' in page.locator('#questions').inner_text()
+            cases = page.locator('#requests ol > li')
+            expect(cases).to_have_count(4)
+            for i, clue in enumerate(['style.css', 'calculateTotal', 'server.py', 'pricing.json']):
+                expect(cases.nth(i).locator('code')).to_contain_text(clue)
+            for answer in ['width: 100%', 'price * quantity', '/api/menu', 'packPrice', 'packSize']:
+                assert answer not in page.locator('#requests').inner_text(), (lang, answer)
             for obsolete in ['미등록', 'not registered', '未登録', '8,800', '11,000', '20%']:
                 assert obsolete not in text, (lang, obsolete)
             for width, height in [(1366, 768), (390, 844), (320, 640)]:
@@ -66,6 +72,7 @@ with sync_playwright() as pw:
                 expect(link).to_be_in_viewport(ratio=0.99)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (lang, width)
                 assert link.evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight >= 44')
+                assert cases.evaluate_all('(items) => items.every(e => e.scrollWidth <= e.clientWidth + 1)')
                 page.screenshot(path=str(out / f'{lang}-{width}.png'), animations='disabled')
             demo.focus()
             page.keyboard.press('Tab')

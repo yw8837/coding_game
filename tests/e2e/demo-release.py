@@ -61,17 +61,19 @@ with sync_playwright() as pw:
   assert not errors,errors
   reports.append({'fullSaveImportedThroughUI':True,'careerBlocked':True,'fullSaveBackupPreserved':True,'pageErrors':errors})
   context.close()
-  for path,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja')]:
+  for path,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja'),('/about/zh','zh')]:
    page=browser.new_page(viewport={'width':1280,'height':720})
    page.goto(base+path,wait_until='networkidle')
-   assert page.locator('#requests ol > li').count()==3
+   cases=page.locator('#requests ol > li')
+   assert cases.count()==4
+   assert 'pricing.json' in cases.nth(3).inner_text()
    assert page.locator('link[rel=canonical]').get_attribute('href')=='https://code.yeolmaeapps.kr'+path
    assert page.locator('meta[name=description]').get_attribute('content')
    assert page.locator('meta[name="twitter:card"]').get_attribute('content')=='summary_large_image'
    data=json.loads(page.locator('script[type="application/ld+json"]').inner_text())
    assert data['@type']=='VideoGame' and data['isAccessibleForFree'] is True
    page.screenshot(path=str(out/f'demo-about-{lang}.png'),animations='disabled')
-   reports.append({'aboutLanguage':lang,'threeChapters':True,'canonicalAndStructuredData':True})
+   reports.append({'aboutLanguage':lang,'threeChapters':True,'bakeryCase':True,'canonicalAndStructuredData':True})
    page.close()
  finally:browser.close()
 (out/'demo-release-report.json').write_text(json.dumps(reports,ensure_ascii=False,indent=2),encoding='utf-8')
