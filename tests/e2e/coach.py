@@ -361,7 +361,9 @@ with sync_playwright() as pw:
             click(p, 'counter-trial-cups-3')
             constant = broken.replace('price + quantity', '13500')
             assert constant != broken
-            replace_after_deletion(p, 'price + quantity', '13500')
+            # Locate operates on the unsaved typo, while the file still contains "price".
+            replace_after_deletion(p, 'pric + quantity', '13500')
+            expect(source(p)).to_have_value(constant)
             assert_counter_order(p, 4500, 3, 13500, 'match')
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
