@@ -33,9 +33,36 @@ def check_share_image(page, poster=False):
     return image
 
 
+def check_demo_previews(browser):
+    # Link previews must work before hydration, even on a device set to another language.
+    page = browser.new_page(java_script_enabled=False, locale='en-US')
+    expected = {'ko': ('ko_KR', '커피'), 'en': ('en_US', 'coffee'),
+                'ja': ('ja_JP', 'コーヒー'), 'zh': ('zh_CN', '咖啡')}
+    cases = [('?lang=' + lang, lang) for lang in locales]
+    cases += [('?lang=zh&lang=ja', 'zh'), ('?utm_source=test&lang=en', 'en'),
+              ('?lang=zh-CN', None), ('', None)]
+    for query, hint in cases:
+        response = page.goto(base + '/' + query, wait_until='domcontentloaded', timeout=90000)
+        assert response and response.ok, query
+        locale, word = expected[hint or 'ko']
+        canonical = 'https://code.yeolmaeapps.kr' + ('/?lang=' + hint if hint else '/')
+        description = page.locator('head meta[name="description"]').get_attribute('content')
+        assert all(term in description for term in [word, '4,500', '4,503']), query
+        assert page.locator('head meta[property="og:locale"]').get_attribute('content') == locale
+        assert page.locator('head meta[property="og:description"]').get_attribute('content') == description
+        assert page.locator('head meta[name="twitter:description"]').get_attribute('content') == description
+        assert page.locator('head meta[property="og:image"]').get_attribute('content') == share_image
+        assert page.locator('head meta[name="twitter:image"]').get_attribute('content') == share_image
+        for selector, attr in [('meta[property="og:url"]', 'content'), ('link[rel="canonical"]', 'href')]:
+            url = page.locator('head ' + selector).get_attribute(attr)
+            assert url.rstrip('/') == canonical.rstrip('/'), (query, url)
+    page.close()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome', headless=True)
     try:
+        check_demo_previews(browser)
         for lang, locale in locales.items():
             path = '/about' if lang == 'ko' else '/about/' + lang
             # The demo should follow the chosen About language even on a different device locale.

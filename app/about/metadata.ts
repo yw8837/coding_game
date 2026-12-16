@@ -2,14 +2,13 @@ import type { Metadata } from 'next';
 import { type AboutLanguage } from './content';
 import { demoCopy as aboutCopy } from './demo-content';
 import { GAME_BRAND, GAME_VERSION_LABEL } from '@/lib/game/brand';
-import { previewImage, SITE_ORIGIN } from '../site-preview';
+import { previewImage, SITE_ORIGIN, siteLocales as locales } from '../site-preview';
 
 export const aboutPaths: Record<AboutLanguage, string> = { ko: '/about', en: '/about/en', ja: '/about/ja', zh: '/about/zh' };
 
 export function aboutMetadata(language: AboutLanguage): Metadata {
   const copy = aboutCopy[language];
   const url = SITE_ORIGIN + aboutPaths[language];
-  const locales = { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' };
   return {
     title: GAME_BRAND,
     description: copy.description,
