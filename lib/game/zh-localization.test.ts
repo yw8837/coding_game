@@ -18,6 +18,17 @@ test('Simplified Chinese resolves authored interface and chapter copy without re
  for(const guide of getGuides('zh')){assert.ok(guide.title);assert.doesNotMatch(guide.body,/[가-힣]/);}
 });
 
+test('the bakery keeps its name and owner through delivery, return visits and operations',()=>{
+ const shop='黎明面包店',client='哈娜 · '+shop;
+ assert.equal(CAREER_JOBS.find(job=>job.id==='bakery-price')?.client.zh,client);
+ assert.equal(OPS_JOBS.find(job=>job.client.ko==='해나 · 새벽빵집')?.client.zh,client);
+ assert.equal(translateZh('새벽빵집'),shop);
+ for(const key of ['새벽빵집 첫 의뢰','새벽빵집에 전달','새벽빵집 영수증 프린터'])assert.ok(translateZh(key).includes(shop),key);
+ assert.match(translateZh('해나에게 결과와 답장 전달하기'),/哈娜/);
+ assert.equal(translateZh('모노 카페'),'莫诺咖啡馆');
+ assert.equal(translateZh('보유'),'余额');
+});
+
 test('supported Chinese device preference survives remote region detection without a lookup',async()=>{
  let lookups=0;
  const store=createLocaleStore({readPreference:()=>null,writePreference:()=>{},browserLanguages:()=>['zh-CN'],clientContext:()=>({hostname:'code.yeolmaeapps.kr',timeZone:'Asia/Seoul'}),regionLanguage:async()=>{lookups++;return 'ko';}});
