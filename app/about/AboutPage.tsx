@@ -48,8 +48,8 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
             <p className={styles.workingTitle}>{copy.workingTitle}</p>
             <h1 id="game-heading">{copy.hero}</h1>
             <p className={styles.lead}>{copy.lead}</p>
-            {playLinks('about')}
           </section>
+          {playLinks('about')}
 
           <section className={styles.trailer} aria-labelledby="trailer-title">
             <h2 id="trailer-title">{trailer.title}</h2>

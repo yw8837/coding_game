@@ -176,6 +176,15 @@ with sync_playwright() as pw:
             expect(trailer).to_be_focused()
             page.keyboard.press('Tab')
             expect(title_store).to_be_focused()
+            # Follow the actual title link on the smallest landscape screen, before any manual scrolling.
+            trailer.click()
+            expect(page).to_have_url(base + path + '#trailer-title')
+            for item in [demo, link, page.locator('video'), page.locator('#trailer-scope')]:
+                expect(item).to_be_in_viewport(ratio=0.99)
+            for item in [demo, link]:
+                assert item.evaluate('el => el.clientHeight >= 44 && el.scrollWidth <= el.clientWidth + 1')
+            expect(link).to_have_attribute('href', target.geturl())
+            expect(demo).to_have_attribute('href', '/?lang=' + lang)
             assert page.evaluate("localStorage.getItem('codeshift-intro-demo-v1')") is None
             assert not errors and not store_requests, (errors, store_requests)
             reports.append({'path': path, 'label': label, 'storeLocale': locale,
