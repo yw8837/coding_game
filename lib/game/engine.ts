@@ -58,6 +58,11 @@ function log(s:GameState,line:string){s.logs.push(line);s.logs=s.logs.slice(-60)
 function snapshot(files:Files,message:string,id:string,mission:number):Snapshot{return {id,message,files:clone(files),mission,hash:sourceHash(files)};}
 export function tokenize(input:string):string[]{const parts:string[]=[];let part='',quote='',active=false,escape=false;for(const c of input.trim()){if(escape){part+=c;escape=false;active=true;continue;}if(c==='\\'&&quote!=="'"){escape=true;continue;}if(quote){if(c===quote)quote='';else part+=c;active=true;continue;}if(c==='"'||c==="'"){quote=c;active=true;continue;}if(/\s/.test(c)){if(active){parts.push(part);part='';active=false;}}else{part+=c;active=true;}}if(quote||escape)throw new Error('따옴표 또는 역슬래시가 닫히지 않았어요.');if(active)parts.push(part);return parts;}
 
+/** The first report previews the same regression that starts chapter two. */
+export function checkoutStartSource(repo:NonNullable<GameState['repo']>){
+ return (repo.commits[0]?.files['app.js']??INITIAL_FILES['app.js']).replace('price * quantity','price + quantity');
+}
+
 export function calculateTotal(code:string,price:number,quantity:number):number{
  const clean=code.replace(/\/\*[\s\S]*?\*\//g,comment=>' '+comment.replace(/[^\r\n]/g,'')).replace(/\/\/[^\n]*/g,'').trim();
  const match=clean.match(/^function\s+calculateTotal\s*\(\s*price\s*,\s*quantity\s*\)\s*\{([\s\S]*)\}\s*;?$/);
@@ -144,7 +149,7 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
  if(action.type==='request-tests'){s.testRequest++;return s;}
  if(action.type==='test-result'){if(action.hash!==sourceHash(projectFiles(s)))return s;s.tests={hash:action.hash,mission:s.mission,checks:action.checks};if(action.designChoice&&action.designChoice===s.gameplay.designChoice)s.gameplay.designEvidence={hash:action.hash,choice:action.designChoice,passed:action.designPassed===true};s.notice=action.checks.every(c=>c.passed)?(action.designChoice===s.gameplay.designChoice&&action.designChoice?(action.designPassed?'화면과 색상 모두 통과! 보너스 창에서 보상을 받아 보세요.':'의뢰 검사는 통과했어요. 선택한 버튼 색은 아직 달라요.'):'손님 확인을 마쳤어요. 지우에게 알려 주세요.'):'아직 해결할 항목이 있어요. 검사 결과를 확인해 보세요.';return s;}
  if(action.type==='install-server'){if(s.mission<2){s.notice='세 번째 의뢰에서 서버가 지급됩니다.';return s;}s.serverReady=true;log(s,'[mono-server] Ubuntu 24.04 설치 완료 · 가상 서버');return s;}
- if(action.type==='next-mission'){if(!s.completed.includes(s.mission)||s.mission>=MISSIONS.length-1)return s;s.mission++;s.accepted=true;if(s.mission===1&&s.repo)s.machines.local.files[s.repo.root+'/app.js']=(s.repo.commits[0]?.files['app.js']??INITIAL_FILES['app.js']).replace('price * quantity','price + quantity');s.tests=null;s.apiEvidence={menu:false,order:false};if(s.repo)s.repo.pr=null;return s;}
+ if(action.type==='next-mission'){if(!s.completed.includes(s.mission)||s.mission>=MISSIONS.length-1)return s;s.mission++;s.accepted=true;if(s.mission===1&&s.repo)s.machines.local.files[s.repo.root+'/app.js']=checkoutStartSource(s.repo);s.tests=null;s.apiEvidence={menu:false,order:false};if(s.repo)s.repo.pr=null;return s;}
  const r=s.repo;if(!r)return s;
  if(action.type==='open-pr'){
   if(r.remote.id==='c0000'){s.notice='새 커밋을 먼저 CatHub에 push해 주세요.';return s;}

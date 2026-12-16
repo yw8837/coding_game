@@ -32,9 +32,40 @@
   text-align: left;
 }
 .cafe-handoff>div { flex-wrap:wrap; }
-.cafe-handoff b { margin-left:auto; font: bold 14px var(--mono); }
-.cafe-handoff .cafe-handoff-cups { color:#98632b; margin: 9px 0 6px; }
-.cafe-handoff p { margin:0; color:inherit; font-size:inherit; line-height:inherit; }
+.cafe-handoff-heading b { margin-left:auto; font: bold 14px var(--mono); }
+.cafe-handoff .cafe-handoff-line {
+  margin: 7px 0;
+  padding: 7px 0;
+  border-block: 1px dashed #c8b893;
+  font: 600 15px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.cafe-handoff-cups { display:flex; gap:3px; color:#875124; margin-right:4px; }
+.cafe-handoff-line del { color:#805038; }
+.cafe-handoff-result {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin-left:auto;
+  color:#9a371a;
+  font-size:20px;
+  letter-spacing:-0.5px;
+}
+.cafe-handoff-result[data-correct="true"] { color:#086248; }
+.cafe-handoff-item {
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-family:var(--font-sans, sans-serif);
+}
+@media(max-width:440px){
+  .cafe-handoff .cafe-handoff-line { gap:5px; font-size:14px; }
+  .cafe-handoff-cups { display:none; }
+  .cafe-handoff-result { font-size:18px; }
+}
+.cafe-handoff p { margin:0; color:inherit; font-size:inherit; line-height:inherit; text-wrap:pretty; }
 .reward-dialog:has(.cafe-handoff) {
   overflow-x:hidden;
   overflow-y:auto;
@@ -63,7 +94,13 @@
   .reward-dialog:has(.cafe-handoff) [data-slot=dialog-description] { display:none; }
   .reward-dialog:has(.cafe-handoff) .cafe-handoff { padding:10px 14px; }
 }
+@media(max-height:560px){
+  .reward-dialog:has(.cafe-handoff)::before { display:none; }
+  .reward-dialog:has(.cafe-handoff) .reward-payout { padding:6px 0; }
+}
 @media(prefers-reduced-motion:no-preference){
+  .cafe-handoff-result { animation:ticket-total .23s .22s ease-out backwards; }
+  @keyframes ticket-total { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:none } }
   .cafe-handoff-cups svg { animation:ticket-cup .27s ease-out backwards; }
   @keyframes ticket-cup { from {opacity:0;transform:translateY(-6px) rotate(-7deg)} to {opacity:1;transform:none} }
 }

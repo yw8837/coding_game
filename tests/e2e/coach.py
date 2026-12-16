@@ -92,9 +92,28 @@ def assert_counter_order(p, price, cups, charged, status):
 
 def acknowledge_reward(p):
     ticket = p.get_by_test_id('cafe-handoff')
-    expect(ticket).to_have_attribute('data-chapter', str(len(state(p)['completed'])))
-    if len(state(p)['completed']) == 2:
-        expect(ticket).to_contain_text('13,500')
+    saved = state(p)
+    chapter = len(saved['completed'])
+    expect(ticket).to_have_attribute('data-chapter', str(chapter))
+    assert p.get_by_test_id('progress-moment').count() == 0, 'stale check banner over the reward'
+    stale_prompts = ('손님 확인을 마쳤어요.', 'The guests finished checking.', 'お客さんの確認が終わりました。', '顾客试用完毕')
+    notices = p.locator('[data-sonner-toast]').all_text_contents()
+    assert not any(prompt in note for note in notices for prompt in stale_prompts), notices
+    if chapter == 1:
+        expect(ticket.get_by_test_id('handoff-cups')).to_have_text('₩4,500 × 3')
+        expect(ticket.get_by_test_id('handoff-total')).to_have_text('₩4,503')
+        expect(ticket).not_to_contain_text('13,500')
+        assert not saved['orders']
+    elif chapter == 2:
+        expect(ticket.get_by_test_id('handoff-previous')).to_have_text('₩4,503')
+        expect(ticket.get_by_test_id('handoff-total')).to_have_text('₩13,500')
+    elif chapter == 3:
+        last = saved['orders'][-1]
+        expect(ticket.get_by_test_id('handoff-order-id')).to_have_text('#' + str(last['id']))
+        expect(ticket.get_by_test_id('handoff-order-count')).to_have_text('× ' + str(last['quantity']))
+        expect(ticket.get_by_test_id('handoff-total')).to_have_count(0)
+    expect(ticket).to_be_in_viewport(ratio=0.99)
+    assert ticket.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     expect(p.locator('.reward-dialog .primary-button')).to_be_in_viewport(ratio=0.99)
     p.locator('[role=dialog] .primary-button').click()
     # Level-up is a real second modal, not an automatic timed notification.

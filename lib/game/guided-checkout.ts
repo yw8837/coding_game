@@ -1,4 +1,5 @@
-import {calculateTotal,projectFiles,type Action,type GameState} from './engine.ts';
+import {calculateTotal,checkoutStartSource,projectFiles,type Action,type GameState} from './engine.ts';
+import {CAFE_TICKET} from './coach-display.ts';
 import {PRACTICE_CUSTOMERS} from './customers.ts';
 import {lessonFacts} from './lesson.ts';
 
@@ -20,6 +21,15 @@ export function cafeOrderResult(source:string,price:number,quantity:number):{val
   if(token&&token!=='빈 표현식')return {value:null,issue:'unknown-value',token};
   return {value:null,issue:'syntax'};
  }
+}
+
+/** Preview the report, then the player's published fix. Only the server issues an order ID. */
+export function cafeHandoffTicket(mission:number,{repo,orders}:Pick<GameState,'repo'|'orders'>){
+ if(mission===2)return {kind:'kitchen',order:orders.at(-1)} as const;
+ const charge=(source:string)=>cafeOrderResult(source,CAFE_TICKET.price,CAFE_TICKET.quantity).value;
+ const reported=repo?charge(checkoutStartSource(repo)):null;
+ if(mission===0)return {kind:'report',total:reported} as const;
+ return {kind:'checkout',previous:reported,total:charge(repo?.deployed.files['app.js']??'')} as const;
 }
 
 export function cafeCustomerChecks(source:string){

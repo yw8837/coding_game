@@ -4,7 +4,43 @@ import {act,createGame,projectFiles} from './engine.ts';
 import {assist} from './assisted.ts';
 import {coachStage} from './coach.ts';
 import {readSave} from './save.ts';
-import {cafeCustomerChecks,cafeOrderResult,guidedRemainingOrders} from './guided-checkout.ts';
+import {cafeCustomerChecks,cafeHandoffTicket,cafeOrderResult,guidedRemainingOrders} from './guided-checkout.ts';
+
+test('the first receipt previews the next checkout without touching the published menu, payout or save',()=>{
+ const state=assist(createGame(),'prepare');
+ state.completed=[0];
+ const snapshot=JSON.stringify(state);
+ assert.deepEqual(cafeHandoffTicket(0,state),{kind:'report',total:4503});
+ assert.equal(JSON.stringify(state),snapshot);
+ const next=act(state,{type:'next-mission'});
+ assert.equal(cafeOrderResult(projectFiles(next)['app.js'],4500,3).value,4503);
+ assert.equal(cafeOrderResult(state.repo!.deployed.files['app.js'],4500,3).value,13500);
+ state.repo!.commits[0].files['app.js']='function calculateTotal(price, quantity) { return price - quantity; }';
+ assert.deepEqual(cafeHandoffTicket(0,state),{kind:'report',total:4497});
+ assert.equal(cafeOrderResult(projectFiles(act(state,{type:'next-mission'}))['app.js'],4500,3).value,4497);
+});
+
+test('the repaired receipt reads the deployed calculation, not a new draft or a constant',()=>{
+ const state=checkout();
+ const deployed=state.repo!.deployed.files;
+ deployed['app.js']=projectFiles(state)['app.js'];
+ const draft=act(state,{type:'edit',path:'app.js',content:'function calculateTotal(price, quantity) { return 1; }'});
+ assert.deepEqual(cafeHandoffTicket(1,draft),{kind:'checkout',previous:4503,total:13500});
+ deployed['app.js']='function calculateTotal(price, quantity) { return 12200; }';
+ assert.deepEqual(cafeHandoffTicket(1,state),{kind:'checkout',previous:4503,total:12200});
+ delete deployed['app.js'];
+ assert.deepEqual(cafeHandoffTicket(1,state),{kind:'checkout',previous:4503,total:null});
+});
+
+test('the kitchen slip uses only the latest recorded server order, including custom items',()=>{
+ const state=createGame();
+ state.localOrders.push({id:1,item:'Local only',quantity:3});
+ assert.deepEqual(cafeHandoffTicket(2,state),{kind:'kitchen',order:undefined});
+ const order={id:2,item:'Mango tea',quantity:99};
+ state.orders.push({id:1,item:'Latte',quantity:1},order);
+ assert.deepEqual(cafeHandoffTicket(2,state),{kind:'kitchen',order});
+ assert.equal(state.orders.length,2);
+});
 
 function checkout(){
  let state=assist(createGame(),'prepare');state.mission=1;state.completed=[0];state.gameplay.inspected.push(1);
