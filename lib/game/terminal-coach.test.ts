@@ -13,9 +13,22 @@ test('a player can type the whole cafe setup, one coached command at a time',()=
   for(const lang of ['ko','en','ja','zh'] as const)assert.ok(next.lesson[lang].length>10);
   typed.push(next.command);const result=runCommand(s,next.command);assert.equal(result.error,false,next.command+' → '+result.output);s=result.state;
  }
- assert.deepEqual(typed,['git clone https://cathub.dev/mono/menu-site.git','sudo apt update','sudo apt install nodejs npm','cd menu-site','npm install','npm run dev']);
+ assert.deepEqual(typed,['git clone https://cathub.dev/mono/menu-site.git','cd menu-site','sudo apt update','sudo apt install nodejs npm','npm install','npm run dev']);
  assert.equal(setupReadiness(s).ready,true);assert.equal(nextCoachCommand(s),null);assert.equal(coachStage(s),'inspect');
  assert.ok(setupMilestones(s).every(m=>m.done));
+});
+
+test('the next command agrees with the clone receipt even before installing Node',()=>{
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const accepted=act(createGame(),{type:'accept'});
+  const cloned=runCommand(accepted,'git clone https://cathub.dev/mono/menu-site.git','full',lang);
+  assert.equal(cloned.error,false);
+  const enter=nextCoachCommand(cloned.state)!;
+  assert.equal(enter.command,'cd menu-site');
+  assert.ok(cloned.output.includes(enter.command),lang+' clone output: '+cloned.output);
+  const inside=runCommand(cloned.state,enter.command,'full',lang).state;
+  assert.equal(nextCoachCommand(inside)?.command,'sudo apt update');
+ }
 });
 
 test('the coach resumes from wherever the player wandered off to',()=>{

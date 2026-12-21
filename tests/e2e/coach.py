@@ -215,6 +215,29 @@ with sync_playwright() as pw:
             report = p.get_by_test_id('coach-check-feedback')
             expect(report.locator('.coach-failure-file').first).to_have_text('style.css')
             expect(report.locator('details .coach-failure-file').filter(has_text='index.html')).to_have_count(1)
+            # Jump directly from an unmet condition without changing any code or earning rewards.
+            click(p, 'coach-revisit-1')
+            expect(source(p)).to_be_focused()
+            assert source(p).evaluate('(el)=>el.value.slice(el.selectionStart,el.selectionEnd)') == '960px'
+            report.locator('details').filter(has_text='index.html').locator('summary').click()
+            click(p, 'coach-revisit-0')
+            assert_repair_target(p, 'index.html')
+            expect(source(p)).to_be_focused()
+            report.locator('details').filter(has=p.get_by_test_id('coach-revisit-1')).locator('summary').click()
+            click(p, 'coach-revisit-1')
+            assert_repair_target(p, 'style.css')
+            expect(source(p)).to_be_focused()
+            assert source(p).input_value() == menu_original
+            write(p, menu_original.replace('960px;', '360px;'))
+            expect(p.get_by_test_id('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
+            click(p, 'coach-source-test')
+            assert len(state(p)['tests']['checks']) == 3
+            assert all(not row['passed'] for row in state(p)['tests']['checks'])
+            if lang != 'ko':
+                assert not re.search('[가-힣]', report.text_content())
+            p.screenshot(path=str(out / f'{lang}-parent-width.png'))
+            write(p, menu_original)
+
             assert state(p)['completed'] == [] and state(p)['credits'] == 120
             locate_repair(p)
             p.set_viewport_size({'width': 1366, 'height': 768})

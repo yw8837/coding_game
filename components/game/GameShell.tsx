@@ -181,7 +181,7 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
   setTesting(true);
   try{
    const hash=sourceHash(projectFiles(s)),design=DESIGN_CHOICES.find(c=>c.id===s.gameplay.designChoice);
-   const layout=s.mission===0||design?await checkLayout(projectFiles(s),design?.rgb):null;
+   const layout=s.mission===0||design?await checkLayout(projectFiles(s),design?.rgb,language):null;
    const result=s.mission===0?layout!:runCodeChecks(s);
    if(current.current.mission!==s.mission||sourceHash(projectFiles(current.current))!==hash){toast('검사 중 파일이 바뀌었어요. 다시 검사해 주세요.');return;}
    const before=current.current,next=act(before,{type:'test-result',hash,checks:s.mission===0?result.slice(0,3):result,designChoice:design?.id,designPassed:!!design&&!!layout?.every(c=>c.passed)},edition);

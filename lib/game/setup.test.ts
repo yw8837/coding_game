@@ -10,7 +10,7 @@ test('three player steps run validated commands without changing puzzle files',(
  let state=accepted();const before=JSON.stringify(state);
  const copied=runSetupStep(state,'copy');assert.equal(JSON.stringify(state),before);assert.equal(copied.error,false);assert.ok(copied.commands.some(c=>c.startsWith('git clone ')));
  state=copied.state;const files=clone(projectFiles(state));assert.equal(setupReadiness(state).copied,true);assert.equal(setupReadiness(state).prepared,false);
- const prepared=runSetupStep(state,'prepare');assert.equal(prepared.error,false);assert.deepEqual(prepared.commands,['sudo apt update','sudo apt install nodejs npm','cd "/home/dev/menu-site"','npm install']);state=prepared.state;
+ const prepared=runSetupStep(state,'prepare');assert.equal(prepared.error,false);assert.deepEqual(prepared.commands,['cd "/home/dev/menu-site"','sudo apt update','sudo apt install nodejs npm','npm install']);state=prepared.state;
  assert.equal(setupReadiness(state).prepared,true);assert.equal(setupReadiness(state).preview,false);
  const preview=runSetupStep(state,'preview');assert.deepEqual(preview.commands,['npm run dev']);state=preview.state;
  assert.equal(setupReadiness(state).ready,true);assert.deepEqual(projectFiles(state),files);assert.equal(currentTask(state).id,'inspect');

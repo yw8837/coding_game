@@ -88,6 +88,13 @@
 .cafe-coach .coach-check-feedback .coach-failure-file { color:#ffd397; font: 12px var(--mono); margin-right:6px; }
 .cafe-coach .coach-check-feedback li { overflow-wrap:anywhere; }
 .cafe-coach .coach-check-feedback li+li { margin-top:8px; }
+.cafe-coach .coach-check-feedback summary { cursor:pointer; }
+.cafe-coach .coach-revisit {
+  display:inline-flex; align-items:center; gap:4px; vertical-align:middle; min-height:26px; padding:2px 7px;
+  background:#503d2a; color:#ffe2ad; border:1px solid #ab8152; border-radius:4px; font:inherit; cursor:pointer;
+}
+.cafe-coach .coach-revisit:hover, .cafe-coach .coach-revisit:focus-visible { background:#674c2f; border-color:#ffda96; }
+.cafe-coach details .coach-revisit { margin-top:4px; }
 @media(max-height:780px){
   .reward-dialog:has(.cafe-handoff)::before { height:64px; }
   .reward-dialog:has(.cafe-handoff) .reward-seal { display:none; }

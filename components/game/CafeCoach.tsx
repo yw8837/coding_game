@@ -1,6 +1,6 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
-import {useDeferredValue,useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useDeferredValue,useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from 'react';
 import {Check,Coffee,ArrowRight,Code2,Plus,Minus,TerminalSquare,ChevronDown,ChevronUp} from 'lucide-react';
 import {useLanguage,t} from '@/lib/game/i18n';
 import {act,projectFiles,calculateTotal,parseBackend} from '@/lib/game/engine';
@@ -22,7 +22,7 @@ import {TerminalView} from './Terminal';
 import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
 import type {GameProps} from './types';
 
-import {failedMissionChecks} from '@/lib/game/check-feedback';
+import {currentMissionChecks,failedMissionChecks} from '@/lib/game/check-feedback';
 
 // Describe the saved files, including after Continue. A draft is only a preview.
 function jiwooRequest({sign,size,trial}:ReturnType<typeof lessonFacts>){
@@ -96,6 +96,25 @@ export function CafeCoach(props:GameProps){
  const failures=failedMissionChecks(state,repair?.file);
  const latestFailedCheck=failures.length?state.tests:null;
  const report=useRef<HTMLUListElement>(null);
+ const sourceEditor=useRef<CafeSourceHandle>(null);
+ const jumpStage=useRef<CoachStage|null>(null);
+ const checked=state.mission===0?currentMissionChecks(state)?.checks:undefined;
+ const phoneOK=checked?.[1]?.passed??facts.size,desktopOK=checked?.[2]?.passed??facts.size;
+ const revisit=(file:string)=>{
+  if(!repair)return;
+  if(repair.file===file){sourceEditor.current?.locate();return;}
+  const target=file==='index.html'?'sign':'size';
+  if(state.mission===0&&props.onCoachFirstRepair){
+   jumpStage.current=target;
+   props.onCoachFirstRepair(target);
+  }else props.openFile(file);
+ };
+ // A failed check can point to the other file. Wait for that editor to mount.
+ useLayoutEffect(()=>{
+  if(jumpStage.current!==stage)return;
+  jumpStage.current=null;
+  sourceEditor.current?.locate();
+ },[stage]);
  useLayoutEffect(()=>{
   if(latestFailedCheck&&report.current)report.current.scrollIntoView({block:'nearest'});
  },[latestFailedCheck]);
@@ -137,7 +156,8 @@ export function CafeCoach(props:GameProps){
   {stage==='deliver'?<CafeDelivery onDeliver={()=>onAssist?.('publish')}/>:<p className="coach-goal" data-testid="coach-goal">{goal}</p>}
   {state.mission===0&&<ul className="coach-client-brief" data-testid="client-brief" aria-label={tr('지우의 요청','Jiwoo’s request','ジウの依頼','智友的委托')}>
    <li data-done={facts.sign}><span>{facts.sign?'✓':'○'}</span>{tr('가게 이름 표시','Show the shop name','店名を表示','显示店名')}</li>
-   <li data-done={facts.size}><span>{facts.size?'✓':'○'}</span>{tr('휴대폰에서 메뉴 3개 보기','Fit three drinks on a phone','スマホにメニューを3つ表示','手机上能看到三款饮品')}</li>
+   <li data-done={phoneOK}><span>{phoneOK?'✓':'○'}</span>{tr('휴대폰에 세 음료','All drinks on phone','スマホで3品を表示','手机上显示三款饮品')}</li>
+   <li data-done={desktopOK}><span>{desktopOK?'✓':'○'}</span>{tr('PC에서 한 줄','One row on desktop','PCで横一列','电脑上排成一行')}</li>
   </ul>}
   <div className="coach-layout">{firstBrief&&!manualSetup?<section className="coach-play">
    <div className="coach-character"><CharacterPortrait name="지우"/><p>{tr('손님이 방금 보내 준 사진이에요. 이걸 보고 우리 가게인 줄 몰랐대요.','A customer just sent me this. They couldn’t tell it was our cafe.','お客さんからこの画面が届きました。うちの店だと分からなかったそうです。','顾客刚发来这张图，说看不出这是我们店。')}</p></div>
@@ -167,12 +187,16 @@ export function CafeCoach(props:GameProps){
    {repair&&<>
     {retryMessage}
     {!dirty&&failures.length>0&&<ul ref={report} className="coach-check-feedback" data-testid="coach-check-feedback" role="status">
-     {failures.map((c,i)=><li key={c.index}>
-      {i===0?<><b className="coach-failure-file">{c.file}</b>{t(c.name)}{c.detail&&<small>{t(c.detail)}</small>}</>
-       :<details><summary><b className="coach-failure-file">{c.file}</b>{t(c.name)}</summary>{c.detail&&<small>{t(c.detail)}</small>}</details>}
-     </li>)}
+     {failures.map((c,i)=>{
+      const title=<><b className="coach-failure-file">{c.file}</b>{t(c.name)}</>;
+      const action=<button type="button" className="coach-revisit" data-testid={'coach-revisit-'+c.index} disabled={testing} onClick={()=>revisit(c.file)}>
+       {tr('코드로 이동','Go to code','コードへ移動','跳到代码')} <ArrowRight size={13} aria-hidden="true"/>
+      </button>;
+      return <li key={c.index}>{i===0?<>{title} {action}{c.detail&&<small>{t(c.detail)}</small>}</>
+       :<details><summary>{title}</summary>{c.detail&&<small>{t(c.detail)}</small>}{action}</details>}</li>;
+     })}
     </ul>}
-    <CafeSourceEditor html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
+    <CafeSourceEditor repairRef={sourceEditor} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
    {stage==='serve'&&customer&&(reviewingCustomers?<section className="coach-customer-review" data-testid="coach-customer-review">
     <h2 ref={customerReview} tabIndex={-1}>{tr('다른 주문에도 맞을까요?','Does it work for other orders?','別の注文でも合うかな？','其他订单也算对了吗？')}</h2>
     <p>{tr('저장한 계산 규칙으로 나온 영수증이에요. 메뉴와 잔 수가 바뀌어도 금액이 맞는지 보세요.','These receipts use your saved rule. See whether the total stays correct when the drink and cup count change.','保存したルールで計算したレシートです。飲み物や杯数が変わっても金額が合うか見てみましょう。','这些小票由你保存的规则计算得出。看看饮品和杯数变化后，金额是否仍然正确。')}</p>
@@ -201,7 +225,8 @@ export function CafeCoach(props:GameProps){
  </article>;
 }
 
-function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
+type CafeSourceHandle={locate:()=>void};
+function CafeSourceEditor({repairRef,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
  const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
@@ -224,11 +249,12 @@ function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,
   gutter.scrollTop=input.scrollTop;
  },[]);
  const locate=()=>{
-  if(!selection)return;
-  smart.current?.select(...selection);
+  if(selection)smart.current?.select(...selection);
+  else surface.current?.querySelector('textarea')?.focus();
   // The text field and the task window scroll independently.
   surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
+ useImperativeHandle(repairRef,()=>({locate}));
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Accept a saved or externally changed source only when no local draft would be lost.
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
@@ -244,7 +270,7 @@ function CafeSourceEditor({html,stage,file,source,hints,onPreview,onSave,onTest,
   {saveReminder&&dirty&&<p role="status" data-testid="coach-save-reminder">{tr('아직 초안이에요. Ctrl+S로 저장한 뒤 다시 검사하세요.','This is a draft. Save with Ctrl+S before checking.','まだ下書きです。Ctrl+Sで保存してから検査しましょう。','当前为草稿。请按 Ctrl+S 保存后再检查。')}</p>}
   {hintLevel>0&&<div className="coach-hint" data-testid="coach-hint"><p>{tr(...hints[0])}</p>{hintLevel===1?<button className="coach-text-button" data-testid="coach-hint-code" onClick={()=>setHintLevel(2)}>{tr('풀이 예시 보기','Show a worked example','解答例を見る','查看解题示例')}</button>:<p>{tr(...hints[1])}</p>}</div>}
   {stage==='size'&&<MenuFit html={html} css={draft}/>}
-  <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);if(stage==='sign'||stage==='size'||stage==='rule')onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
+  <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
   {externalChange&&<p role="status">{tr('다른 에디터에서 파일이 바뀌었어요. 내 초안을 저장하면 그 파일을 덮어씁니다.','Another editor changed this file. Saving your draft will replace that file.','別のエディターでファイルが変わりました。下書きを保存すると上書きします。')}</p>}
 
  </section>;

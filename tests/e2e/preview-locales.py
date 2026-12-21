@@ -10,7 +10,7 @@ with sync_playwright() as pw:
         page=browser.new_page()
         page.add_script_tag(content=payload['script'])
         result=page.evaluate("""async()=>{
-            const {INITIAL_FILES,starterFiles,previewDocument,checkLayout}=PreviewQA;
+            const {INITIAL_FILES,starterFiles,previewDocument,checkLayout,inspectMenu}=PreviewQA;
             const original=INITIAL_FILES;
             const fixed={...original,'index.html':original['index.html'].replace('우리 동네 카페','モノカフェ'),'style.css':original['style.css'].replace('width: 960px','width: 100%')};
             const assertions=[];
@@ -28,10 +28,33 @@ with sync_playwright() as pw:
                 const responsive={...starter,'index.html':starter['index.html'].replace(new RegExp('(<h1>)[^<]*(</h1>)'),'$1'+title+'$2'),'style.css':starter['style.css'].replace('width: 960px','width: 100%')};
                 expect((await checkLayout(responsive)).every(c=>c.passed),language+': localized starter passes after the two intended edits');
             }
+            const phoneWidth=fixed['style.css'].replace('width: 100%;','width: 360px;');
+            const measured=await inspectMenu(fixed['index.html'],phoneWidth,'ja');
+            expect(measured.phone.room.available===312&&measured.phone.room.grid===360,'Parent padding is measured on a 360px phone');
+            expect(measured.phone.room.left===24&&measured.phone.room.right===24&&measured.overflow===24,'Fixed screen width still clips the last 24px');
+            expect(measured.desktop.issue==='narrow','A three-column grid can still have undersized cards');
+            const responsiveCSS=fixed['style.css'].replace('width: 100%;','width: min(100%, 960px);');
+            for(const alternative of ['width: auto;','width: 96%;','max-width: 100%;','']){
+                const code={...fixed,'style.css':fixed['style.css'].replace('width: 100%;',alternative)};
+                expect((await checkLayout(code)).every(c=>c.passed),'Responsive alternative works: '+alternative);
+            }
+            const padded=await inspectMenu(fixed['index.html'],responsiveCSS+' .cafe-main {padding: 8px 11px 0 19px;}');
+            expect(padded.phone.room.available===330&&padded.phone.room.left===19&&padded.phone.room.right===11,'Asymmetric padding is not hardcoded');
+            const languageCSS=responsiveCSS+' html:lang(ja) .menu-grid { width:960px; }';
+            const ja=await inspectMenu(fixed['index.html'],languageCSS,'ja');
+            const en=await inspectMenu(fixed['index.html'],languageCSS,'en');
+            expect(ja.overflow>0&&!en.overflow,'Changing UI locale also refreshes the layout cache');
+            expect(!(await checkLayout({...fixed,'style.css':languageCSS},undefined,'ja'))[1].passed,'Check and live view use the same locale');
             const originalChecks=await checkLayout(original);
             expect(!originalChecks[0].passed&&!originalChecks[1].passed,'Original heading and 960px menu still fail');
             for(const [label,css,index] of [
                 ['hidden cards','.menu-card { display:none; }',1],
+                ['invisible parent','.menu-grid { opacity:0; }',1],
+                ['clipped parent','.cafe-main { height:90px; overflow:hidden; }',1],
+                ['unclickable order control','.order-button { pointer-events:none; }',1],
+                ['stacked cards','.menu-card { grid-area:1/1; }',1],
+                ['overlapping buttons','.order-button { position:fixed; left:20px; top:200px; width:180px; }',1],
+                ['narrow cards','.menu-grid { width:360px; }',2],
                 ['hidden menu labels','.menu-card h2 { display:none; }',1],
                 ['hidden overflow','.menu-grid { width:960px; } body { overflow:hidden; }',1],
                 ['tiny buttons','.order-button { min-height:0; height:10px; }',1],

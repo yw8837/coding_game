@@ -24,8 +24,9 @@ function nextSetupCommand(state:GameState,step:SetupStep):string|null{
   if(local.cwd!==HOME)return 'cd "'+HOME+'"';
   return 'git clone '+REPO_URL;
  }
- if(step==='prepare'&&!ready.tools)return local.updated?'sudo apt install nodejs npm':'sudo apt update';
+ // Follow the folder printed by git clone, including a custom destination.
  if(local.cwd!==state.repo!.root)return 'cd "'+state.repo!.root+'"';
+ if(step==='prepare'&&!ready.tools)return local.updated?'sudo apt install nodejs npm':'sudo apt update';
  if(step==='prepare')return 'npm install';
  // A different project may own port 5173. Stop that process before starting ours.
  return local.processes.frontend?'pkill node':'npm run dev';

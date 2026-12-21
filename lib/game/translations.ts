@@ -4,6 +4,9 @@ import {translateZh} from './zh.ts';
 export type Language='ko'|'en'|'ja'|'zh';
 // Each row is Korean ¦ English ¦ Japanese. Source/code and commands are never translated.
 const rows=String.raw`
+PC에서 카드가 너무 좁아요. 한 줄에 세 장, 카드마다 너비가 150px 이상 필요해요.¦The desktop cards are too narrow. Fit three in one row, each at least 150px wide.¦PCのカードが細すぎます。1枚の幅を150px以上にして、3枚を横一列に並べましょう。
+음료 이름이나 주문 버튼이 서로 겹쳐요. 세 음료를 따로 주문할 수 있게 배치해 보세요.¦Drink names or buttons overlap. Space them out so each drink can be ordered separately.¦商品名や注文ボタンが重なっています。3品を別々に注文できるように間隔を空けましょう。
+세 주문 버튼을 모두 누를 수 있게 해 주세요. 각 버튼의 너비와 높이는 44px 이상이어야 해요.¦Make all three order buttons clickable. Each must be at least 44px wide and 44px tall.¦3つの注文ボタンをすべて押せるようにしましょう。幅と高さはそれぞれ44px以上必要です。
 손님 휴대폰에 부탁받은 가게 이름이 보이지 않아요. 화면의 간판을 확인해 보세요.¦The customer can’t see the requested café name. Check the sign on the page.¦お客さんのスマホに依頼された店名が表示されていません。画面の看板を確認しましょう。
 휴대폰에서 메뉴가 화면 오른쪽으로 잘려요. 옆으로 밀지 않고 세 음료를 볼 수 있어야 해요.¦The menu spills past the right edge of the phone. Customers should see all three drinks without scrolling sideways.¦スマホではメニューの右側が切れています。横にスクロールせずに3品すべてを見られるようにしましょう。
 PC에서도 메뉴가 화면 오른쪽으로 잘려요. 넓은 화면에서 세 음료가 한 줄에 들어오는지 확인해 보세요.¦The menu spills past the right edge on desktop. Check whether all three drinks fit in one row on a wide screen.¦PCでもメニューの右側が切れています。広い画面で3品すべてが横一列に収まるか確認しましょう。
