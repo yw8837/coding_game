@@ -647,6 +647,10 @@ with sync_playwright() as pw:
                 assert p.get_by_test_id('career-release-button').count() == 0
                 assert p.get_by_test_id('career-job-library-loans').count() == 0
                 click(p, 'career-accept')
+                expect(p.get_by_test_id('career-inspect')).to_be_disabled()
+                click(p, 'career-scenario-run')
+                expect(p.get_by_test_id('career-scenario-result')).to_have_class('career-scenario-ticket mismatched')
+                assert not state(p)['gameplay']['career']['inspected']
                 click(p, 'career-inspect')
                 click(p, 'career-test')
                 assert state(p)['gameplay']['career']['proofs']['bakery-price']['passed'] is False
@@ -686,6 +690,8 @@ with sync_playwright() as pw:
                 click(p, 'opening-first-client')
                 expect(p.get_by_test_id('career-accept')).to_be_visible()
                 assert p.get_by_test_id('career-job-bakery-price').get_attribute('aria-current') == 'page'
+                practice={'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼','zh':'练习委托'}[lang]
+                expect(p.locator('.pc-shortcuts').get_by_role('button',name=practice,exact=True)).to_have_count(1)
                 check_map_cards(p, lang)
             assert state(p)['gameplay']['career']['accepted'] == (['bakery-price'] if demo else [])
             assert state(p)['gameplay']['career']['completed'] == (['bakery-price'] if demo else [])

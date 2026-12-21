@@ -165,7 +165,8 @@ with sync_playwright() as pw:
         else:
             # Runtime attacks are entered through the actual editor, not an eval surrogate.
             page.get_by_test_id('show-desktop').click()
-            page.locator('.pc-shortcuts').get_by_role('button', name='연습 의뢰', exact=True).click()
+            page.locator('.pc-start-button').click()
+            page.locator('.pc-start-apps').get_by_role('button', name='연습 의뢰', exact=True).click()
             page.get_by_test_id('code-lab-tab').click()
             page.get_by_test_id('lab-job-receipt').click()
             editor = page.get_by_test_id('lab-source').locator('textarea')

@@ -207,7 +207,7 @@ export const SQL_JOBS:readonly SqlJob[]=[
    {tables:[table('products',PRODUCT_COLUMNS,numbered([['Pears',2800,3,1],['Seaweed',2200,7,0],['Potatoes',1700,11,1],['Peaches',3000,2,1],['Radish',900,0,1],['Mushrooms',2600,5,1]]))]},
   ]},
  {id:'school-top',track:'sql',scene:'podium',credits:280,xp:130,main:'query.sql',db:'academy.db',ordered:true,
-  client:c('민서 · 방과후교실','Minseo · After-school class','ミンソ · 放課後教室'),
+  client:c('나리 · 방과후교실','Nari · After-school Club','ナリ · 放課後教室'),
   title:c('수학 시상대에 설 세 명','Three on the math podium','数学の表彰台に立つ3人'),
   brief:c('수학 점수 상위 3명에게 상장을 주려는데, 지금 쿼리는 모든 과목을 섞어서 점수가 가장 낮은 세 명을 골라요. 수학(subject = \'math\')만, 높은 점수부터 3명을 뽑아 주세요.','I want to give certificates to the top three in math, but the query mixes every subject and picks the three lowest scores. Only math (subject = \'math\'), highest score first, three students.','数学の上位3人に賞状を渡したいのに、今のクエリは全科目を混ぜて点数の低い3人を選びます。数学(subject = \'math\')だけ、高い点数から3人を選んでください。'),
   goal:c("WHERE subject = 'math'로 거르고, ORDER BY score DESC와 LIMIT 3으로 student, score를 조회하세요.","Filter with WHERE subject = 'math', then use ORDER BY score DESC and LIMIT 3 to select student, score.","WHERE subject = 'math'で絞り、ORDER BY score DESCとLIMIT 3でstudent, scoreを取り出します。"),

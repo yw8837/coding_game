@@ -20,7 +20,7 @@ if not (renderer / 'index.html').is_file():
 
 
 class LocalRendererServer(ThreadingHTTPServer):
-    # Eight fresh profiles request the JS, CSS, fonts and title art in bursts.
+    # Fresh profiles request the JS, CSS, fonts and title art in bursts.
     # Use a real HTTP/1.1 connection pool, not a new socket for every asset.
     request_queue_size = 32
 
@@ -58,6 +58,7 @@ with LocalRendererServer(('127.0.0.1', 0), partial(Renderer, directory=str(rende
     try:
         if '--lab-only' not in sys.argv:
             runpy.run_path(str(here / 'coach.py'), run_name='__main__')
+            runpy.run_path(str(here / 'learning.py'), run_name='__main__')
         runpy.run_path(str(here / 'code-lab.py'), run_name='__main__')
     finally:
         server.shutdown()

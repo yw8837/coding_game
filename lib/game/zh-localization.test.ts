@@ -29,6 +29,14 @@ test('the bakery keeps its name and owner through delivery, return visits and op
  assert.equal(translateZh('보유'),'余额');
 });
 
+test('the after-school coordinator stays distinct from the mentor across the score and SQL jobs',()=>{
+ const client=CAREER_JOBS.find(job=>job.id==='school-sort')!.client;
+ const other=OPS_JOBS.find(job=>job.id==='school-top')!.client;
+ for(const lang of ['ko','en','ja','zh'] as const)assert.equal(other[lang],client[lang],lang);
+ assert.equal(other.zh,'娜莉 · 课后班');
+ assert.equal(other.ja,'ナリ · 放課後教室');
+});
+
 test('supported Chinese device preference survives remote region detection without a lookup',async()=>{
  let lookups=0;
  const store=createLocaleStore({readPreference:()=>null,writePreference:()=>{},browserLanguages:()=>['zh-CN'],clientContext:()=>({hostname:'code.yeolmaeapps.kr',timeZone:'Asia/Seoul'}),regionLanguage:async()=>{lookups++;return 'ko';}});

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
 import {exampleSolution} from './career-evaluation.ts';
-import {CAREER_SCENARIOS,careerScenarios} from './career-playground.ts';
-import {tryShop,type ShopTrial} from './shop-trials.ts';
+import {CAREER_SCENARIOS,careerScenarios,caseTrial,inspectionState} from './career-playground.ts';
+import {tryShop,shopTrialForCase,type ShopTrial} from './shop-trials.ts';
 
 test('all eighteen client scenes expose real failing starter cases and working delivered cases',()=>{
  assert.equal(Object.keys(CAREER_SCENARIOS).length,18);
@@ -17,6 +17,24 @@ test('all eighteen client scenes expose real failing starter cases and working d
   for(const lang of ['ko','en','ja','zh'] as const){assert.ok(fixed.title[lang]);assert.ok(fixed.action[lang]);}
  }
 });
+test('selecting a recorded case reproduces that exact customer in the adjustable counter',()=>{
+ for(const id of ['bakery-price','library-loans','delivery-fees']){
+  const job=CAREER_JOBS.find(item=>item.id===id)!;
+  for(const files of [job.files,exampleSolution(id)]){
+   const scene=careerScenarios(id,files)!;
+   scene.cases.forEach((check,i)=>{
+    const trial=shopTrialForCase(id,i)!;
+    const result=tryShop(trial,files);
+    assert.equal(String(result?.actual),check.actual,id+' case '+i);
+    assert.equal(result?.passed,check.passed);
+   });
+   assert.equal(shopTrialForCase(id,scene.cases.length),undefined);
+   assert.equal(shopTrialForCase(id,-1),undefined);
+  }
+ }
+ assert.equal(shopTrialForCase('other',0),undefined);
+});
+
 test('free counter trials expose boundaries without changing files or granting proof',()=>{
  const cases:[ShopTrial,number|boolean|string][]=[
   [{id:'bakery-price',input:{quantity:5}},9000],
@@ -53,4 +71,30 @@ test('a correct bakery case cannot imply the whole job passed and changed source
  files['pricing.json']=JSON.stringify({unitPrice:1800,packSize:6,packPrice:9500});
  assert.equal(careerScenarios(job.id,files)!.cases[0].actual,'9500');
  assert.equal(careerScenarios(job.id,files)!.cases[0].passed,false);
+});
+
+test('guided inspection needs an observed mismatch and guards every source revision',()=>{
+ for(const job of CAREER_JOBS){
+  const source=JSON.stringify(job.files),scene=careerScenarios(job.id,job.files)!;
+  const index=scene.cases.findIndex(item=>!item.passed);
+  const run=caseTrial(scene,source,index)!;
+  assert.equal(inspectionState(scene,source,index,null),'choose',job.id);
+  assert.equal(inspectionState(scene,source,index,run),'found',job.id);
+  assert.equal(inspectionState(scene,source+' ',index,run),'choose',job.id);
+  assert.equal(inspectionState(scene,source,(index+1)%scene.cases.length,run),'choose',job.id);
+  assert.equal(inspectionState(scene,source,index,{...run,actual:'unrelated'}),'choose',job.id);
+  const control=scene.cases.findIndex(item=>item.passed);
+  if(control>=0)assert.equal(inspectionState(scene,source,control,caseTrial(scene,source,control)),'compare',job.id);
+  assert.equal(JSON.stringify(job.files),source);
+ }
+});
+
+test('fixes made elsewhere and unreadable files never require introducing a new failure',()=>{
+ for(const job of CAREER_JOBS){
+  const files=exampleSolution(job.id),fixed=careerScenarios(job.id,files)!;
+  assert.equal(inspectionState(fixed,JSON.stringify(files),0,null),'clear',job.id);
+  const invalid=careerScenarios(job.id,{})!;
+  assert.equal(inspectionState(invalid,'{}',0,null),'repair',job.id);
+  assert.equal(caseTrial(invalid,'{}',0),null,job.id);
+ }
 });

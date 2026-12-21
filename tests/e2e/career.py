@@ -2,7 +2,7 @@
 The test enters known source fixtures through the editor.
 This is an assisted functional playthrough, not a novice usability study.
 """
-from contract_fixtures import contract_files
+from contract_fixtures import contract_files, inspect_customer
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 import json,os
@@ -30,7 +30,11 @@ with sync_playwright() as pw:
    for index,job in enumerate(ids):
     w=active(p)
     w.get_by_test_id('career-job-'+job).click()
-    w.get_by_test_id('career-accept').click();w.get_by_test_id('career-inspect').click();w.get_by_test_id('career-code-mode').click()
+    w.get_by_test_id('career-accept').click()
+    inspect_customer(w)
+    tools = w.get_by_test_id('show-career-tools')
+    if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+    w.get_by_test_id('career-code-mode').click()
     if index==0:
      w.get_by_test_id('career-test').click();assert not state(p)['gameplay']['career']['proofs'][job]['passed']
      w.get_by_role('tab').nth(0).click()

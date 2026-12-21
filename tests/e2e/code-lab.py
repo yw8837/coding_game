@@ -53,8 +53,10 @@ def acknowledge_level(p):
         expect(overlay).to_have_count(0)
 
 
-def open_lab(p, lang):
+def open_lab(p, lang, returning=False):
     label = {'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼','zh':'练习委托'}[lang]
+    shortcut=p.locator('.pc-shortcuts').get_by_role('button', name=label, exact=True)
+    expect(shortcut).to_have_count(1 if returning else 0)
     p.locator('.pc-start-button').click()
     p.locator('.pc-start-apps').get_by_role('button', name=label, exact=True).click()
     p.get_by_test_id('code-lab-tab').click()
@@ -196,7 +198,7 @@ with sync_playwright() as pw:
             check_resizing(p, lang)
             p.reload(wait_until='networkidle')
             p.get_by_test_id('title-continue').click()
-            open_lab(p, lang)
+            open_lab(p, lang, returning=True)
             assert state(p)['gameplay']['lab']['completed']==saved['gameplay']['lab']['completed']
             assert state(p)['credits']==saved['credits']
             select_job(p, 'receipt')

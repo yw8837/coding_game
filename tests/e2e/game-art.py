@@ -15,7 +15,9 @@ with sync_playwright() as pw:
   p.locator('.pc-shortcuts').get_by_role('button',name='의뢰 센터',exact=True).click();w=p.locator('.pc-window[data-active="true"]');w.locator('.pc-window-buttons button').nth(3).click()
   expect(p.get_by_test_id('neighborhood-map')).to_be_visible();p.screenshot(path=str(out/'map.png'),animations='disabled')
   p.locator('.map-chapters button').nth(1).click();expect(p.get_by_test_id('map-open-request')).to_be_disabled()
-  p.locator('.map-chapters button').nth(0).click();p.get_by_test_id('map-pin-bakery-price').click();p.get_by_test_id('map-open-request').click();p.get_by_test_id('career-accept').click();p.get_by_test_id('career-inspect').click()
+  p.locator('.map-chapters button').nth(0).click();p.get_by_test_id('map-pin-bakery-price').click();p.get_by_test_id('map-open-request').click();p.get_by_test_id('career-accept').click()
+  p.get_by_test_id('career-scenario-run').click()
+  p.get_by_test_id('career-inspect').click()
   answers=contract_files()['bakery-price'].items()
   for filename,source in answers:
    p.locator('.career-file-tabs button').filter(has=p.get_by_text(filename,exact=True)).click();p.locator('.career-code-input textarea').fill(source)

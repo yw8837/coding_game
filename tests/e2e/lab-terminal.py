@@ -19,7 +19,7 @@ with sync_playwright() as pw:
   for lang,locale in [('ko','ko-KR'),('en','en-US'),('ja','ja-JP')]:
    c=b.new_context(viewport={'width':1440,'height':960},locale=locale);p=c.new_page();p.set_default_timeout(12000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
    p.goto('http://127.0.0.1:5173/',wait_until='networkidle');p.locator('.pc-play').click()
-   p.locator('.pc-shortcuts').get_by_role('button',name={'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼'}[lang],exact=True).click();p.get_by_test_id('code-lab-tab').click()
+   p.locator('.pc-start-button').click();p.locator('.pc-start-apps').get_by_role('button',name={'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼'}[lang],exact=True).click();p.get_by_test_id('code-lab-tab').click()
    p.get_by_test_id('lab-terminal-workspace').locator('xpath=ancestor::details').locator('summary').first.click();p.get_by_test_id('lab-terminal-workspace').click()
    assert command(p,'node --test /home/dev/code-lab/receipt.test.cjs')['error']
    for text in ['sudo apt update','sudo apt install nodejs','cd /home/dev/code-lab']:

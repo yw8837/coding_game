@@ -1,12 +1,15 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {useId,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Play,Check,RotateCcw,ReceiptText,DoorOpen,ListChecks,Clock,Monitor,Radio,Smartphone,Tablet,Sun,Moon,TriangleAlert} from 'lucide-react';
+import {Check,ReceiptText,DoorOpen,ListChecks,Clock,Monitor,Radio,Smartphone,Tablet,Sun,Moon,TriangleAlert} from 'lucide-react';
 import {useLanguage} from '@/lib/game/i18n';
-import {ShopCounter} from './ShopTrial';
+import {ShopCounter,TrackedOrder} from './ShopTrial';
+import {shopTrialForCase,type ShopTrial} from '@/lib/game/shop-trials';
+import {CareerCaseControls} from './CareerCaseControls';
+import './case-inspection.css';
 import {NeighborhoodCounter} from './NeighborhoodCounter';
 import {EventDesk,PhotoCounter,TransitDesk} from './CustomerEvidence';
-import {careerScenarios} from '@/lib/game/career-playground';
+import {careerScenarios,caseTrial,type CaseRun} from '@/lib/game/career-playground';
 import {careerDayLabel,careerDisplayValue} from '@/lib/game/career-display';
 import type {CareerJob} from '@/lib/game/career-content';
 import type {CareerCheck,CareerEvaluation} from '@/lib/game/career-evaluation';
@@ -63,7 +66,7 @@ function MuseumStage({cases,index,onSelect,tr,shell,css}:StageProps&{css:string}
 }
 
 type Outcome='focused'|'nofocus'|'blocked'|'empty'|'noop'|'sent';
-function ClinicStage({cases,index,onSelect,tr,lang,shell,html,play}:StageProps&{html:string;play:boolean}){
+function ClinicStage({cases,index,onSelect,tr,lang,shell,html,play,observe}:StageProps&{html:string;play:boolean;observe:(i:number)=>void}){
  const [linked,required,submits]=cases.map(check=>check.actual==='true'),sig=cases.map(check=>check.actual).join(),id=useId(),input=useRef<HTMLInputElement>(null);
  const label=html.match(/<label\b[^>]*>([^<]+)<\/label/i)?.[1].trim()||tr('이름','Name','名前'),button=html.match(/<button\b[^>]*>([^<]+)<\/button/i)?.[1].trim()||tr('예약','Book','予約'),sample=tr('민서','Minseo','ミンソ');
  const submit=(value:string):Outcome=>!submits?'noop':value.trim()?'sent':required?'blocked':'empty';
@@ -86,10 +89,10 @@ function ClinicStage({cases,index,onSelect,tr,lang,shell,html,play}:StageProps&{
  return <StageShell className="clinic-stage" shell={shell}><div className="clinic-grid">
   <div className="clinic-form">
    <small>{tr('진료소 예약 화면 · 미리보기','Clinic booking page · preview','診療所の予約画面 · プレビュー')}</small>
-   <label htmlFor={linked?id:undefined} className={index===0?'is-target':undefined} onClick={()=>setResult({kind:linked?'focused':'nofocus',who:'',sig})}>{label}</label>
+   <label htmlFor={linked?id:undefined} className={index===0?'is-target':undefined} onClick={()=>{observe(0);setResult({kind:linked?'focused':'nofocus',who:'',sig});}}>{label}</label>
    <input ref={input} id={id} className={[focused||shown?.kind==='focused'?'is-glow':'',index===1?'is-target':''].join(' ').trim()||undefined} value={name} placeholder={tr('예: 민서','e.g. Minseo','例: ミンソ')} aria-label={linked?undefined:label} aria-invalid={blank&&required} aria-describedby={id+'-state'} onChange={event=>setName(event.target.value)} onFocus={()=>setFocused(true)} onBlur={()=>{setFocused(false);setTouched(true);}}/>
    <p id={id+'-state'} className={'clinic-field '+field[0]}>{field[0]==='ok'?<Check size={14} aria-hidden="true"/>:field[0]==='neutral'?null:<TriangleAlert size={14} aria-hidden="true"/>}{field[1]}</p>
-   <button type="button" className={'clinic-book'+(index===2?' is-target':'')} onClick={()=>{const kind=submit(name);if(kind==='blocked'){setTouched(true);input.current?.focus();}setResult({kind,who:name.trim(),sig});}}>{button}</button>
+   <button type="button" className={'clinic-book'+(index===2?' is-target':'')} onClick={()=>{const kind=submit(name);observe(!submits||name.trim()?2:1);if(kind==='blocked'){setTouched(true);input.current?.focus();}setResult({kind,who:name.trim(),sig});}}>{button}</button>
    {shown&&<Status ok={['focused','blocked','sent'].includes(shown.kind)}>{message[shown.kind]}</Status>}
   </div>
   <div className="clinic-rules"><small>{tr('예약 규칙 · 현재 파일로 실시간 검사','Booking rules · live check of current file','予約ルール · 現在のファイルでリアルタイム検査')}</small><ol>{cases.map((check,i)=><li key={i}><button type="button" aria-pressed={i===index} className={check.passed?'ok':'warn'} onClick={()=>onSelect(i)}>{check.passed?<Check size={15} aria-hidden="true"/>:<TriangleAlert size={15} aria-hidden="true"/>}<span>{check.name[lang]}</span><small>{hints[i]}</small></button></li>)}</ol></div>
@@ -157,46 +160,60 @@ function ZoneStage({cases,index,tr,lang,shell,json}:StageProps&{json:string}){
  </StageShell>;
 }
 
-export function CareerPlayground({job,files,evaluation,unsaved=false,completed=false,compact=false}:{job:CareerJob;files:Record<string,string>;evaluation:CareerEvaluation;unsaved?:boolean;completed?:boolean;compact?:boolean}){
+export type CustomerFocus={index:number;trial?:ShopTrial};
+
+export function CareerPlayground({job,files,evaluation,unsaved=false,completed=false,compact=false,guided=true,firstJob=false,onInspect,focus,onFocusCase}:{
+ focus?:CustomerFocus;onFocusCase:(focus:CustomerFocus)=>void;
+ job:CareerJob;files:Record<string,string>;evaluation:CareerEvaluation;unsaved?:boolean;
+ completed?:boolean;compact?:boolean;guided?:boolean;firstJob?:boolean;onInspect?:()=>void;
+}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const scene=careerScenarios(job.id,files,evaluation);
  const initial=useMemo(()=>careerScenarios(job.id,job.files),[job]);
- const [selected,setSelected]=useState(()=>Math.max(0,scene?.cases.findIndex(check=>!check.passed)??0));
- const [run,setRun]=useState<{source:string;selected:number;actual:string;passed:boolean}|null>(null);
+ const selected=focus?.index??(firstJob||!guided?Math.max(0,initial?.cases.findIndex(check=>!check.passed)??0):0);
+ // Only keep the latest observation per input. Edited source starts a new comparison.
+ const [attempts,setAttempts]=useState<CaseRun[]>([]);
+ const run=attempts.at(-1)??null;
+ const order=focus?.trial;
  const [runs,setRuns]=useState(0);
  const [visibility,setVisibility]=useState({compact,open:!compact});
- const expanded=visibility.compact===compact?visibility.open:!compact;
- if(!scene)return null;
- const index=Math.min(selected,scene.cases.length-1),check=scene.cases[index];if(!check)return null;
+ const expanded=!!onInspect||(visibility.compact===compact?visibility.open:!compact);
+ if(!scene||!scene.cases.length)return onInspect?<button type="button" className="primary-button" data-testid="career-inspect" onClick={onInspect}>{tr('파일 열기','Open files','ファイルを開く','打开文件')}</button>:null;
+ const index=Math.min(selected,scene.cases.length-1),check=scene.cases[index];
  const source=JSON.stringify(files),fresh=run?.source===source&&run.selected===index;
  const Icon=({receipt:ReceiptText,access:DoorOpen,list:ListChecks,schedule:Clock,screen:Monitor,network:Radio})[scene.scene];
  const value=(raw:string)=>raw==='true'?tr('예','Yes','はい'):raw==='false'?tr('아니요','No','いいえ'):raw==='missing'?tr('목록에 없음','Not in list','一覧にありません'):raw==='unavailable'?tr('접수 불가','Unavailable','受付不可'):/^-?\d+$/.test(raw)?Number(raw).toLocaleString(lang):careerDisplayValue(raw,lang,check.expected);
- const stageProps:StageProps={cases:scene.cases,index,onSelect:setSelected,tr,lang,shell:{verdict:fresh?(run!.passed?'matched':'mismatched'):null,runs}};
- const runCase=(next:number)=>{
-  const item=scene.cases[next];
-  if(!item||scene.unavailable)return;
-  setSelected(next);
-  setRun({source,selected:next,actual:item.actual,passed:item.passed});
-  setRuns(n=>n+1);
+ const select=(index:number)=>onFocusCase({index});
+ const runCase=(next:number,replay=true)=>{
+  const result=caseTrial(scene,source,next);
+  if(!result)return;
+  select(next);
+  setAttempts(previous=>[...previous.filter(item=>item.source===source&&item.selected!==next),result]);
+  if(replay)setRuns(n=>n+1);
  };
+ const stageProps:StageProps={cases:scene.cases,index,onSelect:runCase,tr,lang,shell:{verdict:fresh?(run!.passed?'matched':'mismatched'):null,runs}};
  const original=initial?.cases[index];
  const stage=scene.unavailable?null:
   scene.counter?<NeighborhoodCounter data={scene.counter} cases={scene.cases} index={index} run={runCase} tr={tr} lang={lang} fresh={fresh}/>:
-  job.id==='community-api'?<EventDesk key={source} checks={scene.cases} tr={tr}/>:
-  job.id==='photo-cache'?<PhotoCounter lioAlbum={scene.cases[2].actual} tr={tr}/>:
-  job.id==='transit-logs'?<TransitDesk key={files['service.log']} source={files['service.log']} tr={tr}/>:
-  job.id==='museum-layout'?<MuseumStage {...stageProps} css={files['gallery.css']??''}/>:job.id==='clinic-form'?<ClinicStage key={runs} {...stageProps} html={files['booking.html']??''} play={fresh}/>:job.id==='workshop-slots'?<WorkshopStage {...stageProps} csv={files['schedule.csv']??''}/>:job.id==='tutor-timezone'?<ZoneStage {...stageProps} json={files['timezone.json']??''}/>:<ShopCounter job={job} files={files}/>;
- return <section className={'career-playground scene-'+scene.scene} data-testid="career-playground" aria-label={scene.title[lang]}>
-  <header><Icon size={22}/><div><small>{completed?tr('내가 전달한 버전','Your delivered version','提出した版'):tr('고객의 화면 · 현재 파일로 실행','Client screen · run current files','お客さんの画面 · 現在のファイルで実行')}</small><h3>{scene.title[lang]}</h3></div><button type="button" className="outline-button" data-testid="career-scenario-toggle" aria-expanded={expanded} aria-controls={'scene-content-'+job.id} onClick={()=>setVisibility({compact,open:!expanded})}>{expanded?tr('접기','Collapse','閉じる'):tr('직접 시험하기','Try it','自分で試す')}</button></header>
-  {compact&&!expanded&&!completed&&<div className="career-pinned" data-testid="career-pinned" aria-live="polite" data-ok={!unsaved&&check.passed}>
+  job.id==='community-api'?<EventDesk key={source} checks={scene.cases} tr={tr} onRun={runCase}/>:
+  job.id==='photo-cache'?<PhotoCounter lioAlbum={scene.cases[2].actual} tr={tr} onLio={()=>runCase(2)}/>:
+  job.id==='transit-logs'?<TransitDesk key={files['service.log']} source={files['service.log']} tr={tr} onReport={()=>runCase(0)}/>:
+  job.id==='museum-layout'?<MuseumStage {...stageProps} css={files['gallery.css']??''}/>:job.id==='clinic-form'?<ClinicStage key={runs} {...stageProps} observe={i=>runCase(i,false)} html={files['booking.html']??''} play={fresh}/>:job.id==='workshop-slots'?<WorkshopStage {...stageProps} csv={files['schedule.csv']??''}/>:job.id==='tutor-timezone'?<ZoneStage {...stageProps} json={files['timezone.json']??''}/>:<ShopCounter key={index+'-'+runs} job={job} files={files} initial={order??shopTrialForCase(job.id,index)}
+   onTrack={onInspect?(trial=>{onFocusCase({index,trial});onInspect();}):undefined}/>;
+ return <section className={'career-playground scene-'+scene.scene} data-testid="career-playground" data-inspecting={!!onInspect} data-pinned={compact&&!expanded&&!completed} aria-label={scene.title[lang]}>
+  <header><Icon size={22}/><div><small>{completed?tr('내가 전달한 버전','Your delivered version','提出した版'):tr('고객의 화면 · 현재 파일로 실행','Client screen · run current files','お客さんの画面 · 現在のファイルで実行')}</small><h3>{scene.title[lang]}</h3></div>{!onInspect&&<button type="button" className="outline-button" data-testid="career-scenario-toggle" aria-expanded={expanded} aria-controls={'scene-content-'+job.id} onClick={()=>setVisibility({compact,open:!expanded})}>{expanded?tr('접기','Collapse','閉じる'):tr('직접 시험하기','Try it','自分で試す')}</button>}</header>
+  {compact&&!expanded&&!completed&&order&&<TrackedOrder job={job} files={files} trial={order} unsaved={unsaved}/>}
+  {compact&&!expanded&&!completed&&!order&&<div className="career-pinned" data-testid="career-pinned" aria-live="polite" data-ok={!unsaved&&check.passed}>
    {unsaved?tr('저장하면 손님 화면이 바뀌어요.','Save your draft to refresh the client screen.','保存するとお客さんの画面が更新されます。','保存草稿后会更新顾客画面。')
     :scene.unavailable?tr('파일 형식을 고치면 이 상황을 다시 볼 수 있어요.','Repair the file format to replay this case.','ファイル形式を直すとこの場面を再現できます。','修复文件格式后可再次查看此情境。')
-    :<><span>{check.name[lang]}</span><b>{original&&<>{value(original.actual)} → </>}{value(check.actual)}</b>
+    :<><span>{check.name[lang]}</span><b>{original&&original.actual!==check.actual&&<>{value(original.actual)} → </>}{value(check.actual)}{!check.passed&&<> ≠ {value(check.expected)}</>}</b>
       <span>{check.passed?<><Check size={14} aria-hidden="true"/>{tr('이 조건 통과','This case passes','この条件は合格','此项通过')}</>:<><TriangleAlert size={14} aria-hidden="true"/>{tr('요청과 다름','Differs from request','依頼と違います','与委托不符')}</>}</span></>}
   </div>}
-  <div id={'scene-content-'+job.id} className="career-scenario-layout" hidden={!expanded}>{stage}<div className="career-scenario-controls"><label htmlFor={'scenario-'+job.id}>{tr('시험할 상황','Situation to try','試す場面')}</label><select id={'scenario-'+job.id} data-testid="career-scenario-select" value={index} onChange={event=>setSelected(Number(event.target.value))}>{scene.cases.map((item,i)=><option key={i} value={i}>{item.name[lang]}</option>)}</select><p>{tr('다른 상황도 골라 보세요. 파일은 그대로 두고 결과만 확인합니다.','Try another situation too. This checks the result without changing your files.','別の場面も試しましょう。ファイルを変えずに結果だけ確認します。')}</p><button type="button" className="primary-button" data-testid="career-scenario-run" disabled={scene.unavailable} onClick={()=>runCase(index)}><Play size={15}/>{scene.action[lang]}</button>
-    {fresh&&scene.cases.length>1&&<button type="button" className="coach-text-button" data-testid="next-trial" onClick={()=>runCase((index+1)%scene.cases.length)}>{tr('다음 상황도 시험하기','Try the next case','次の条件も試す','测试下一种情况')} →</button>}
-   </div>
-   <div className={'career-scenario-ticket '+(fresh?(run!.passed?'matched':'mismatched'):'')} data-testid="career-scenario-result" aria-live="polite"><small>{check.name[lang]}</small><div><span>{tr('고객이 기대하는 결과','Client expects','お客さんの期待')}</span><strong>{value(check.expected)}</strong></div><div><span>{tr('현재 파일의 결과','Your file returns','現在のファイルの結果')}</span><strong data-testid="career-scenario-actual">{fresh?value(run!.actual):'—'}</strong></div><p>{scene.unavailable?tr('파일을 읽을 수 없어요. 편집 화면에서 파일 형식을 먼저 고쳐 주세요.','The file could not be read. Repair its format in the editor first.','ファイルを読めません。編集画面で形式を先に直してください。'):fresh?run!.passed?<><Check size={16}/>{tr('이 상황은 해결됐어요. 다른 상황과 전체 검사도 확인하세요.','This situation works. Try the others and run all checks.','この場面は直りました。他の場面と全体の検査も確認しましょう。')}</>:tr('요청과 달라요. 파일을 고친 뒤 같은 상황을 다시 실행해 보세요.','The result differs. Edit the file, then run this same situation again.','依頼と違います。ファイルを直して同じ場面をもう一度実行しましょう。'):run?<><RotateCcw size={15}/>{tr('파일이나 상황이 바뀌었어요. 다시 실행해 주세요.','The file or situation changed. Run it again.','ファイルか場面が変わりました。再実行してください。')}</>:tr('상황을 고르고 실행하면 여기에 결과가 나와요.','Choose a situation and run it to see the result here.','場面を選んで実行するとここに結果が出ます。')}</p></div></div>
+  <div id={'scene-content-'+job.id} className="career-scenario-layout" hidden={!expanded}>
+   <CareerCaseControls jobId={job.id} lang={lang} scene={scene} index={index} run={run} source={source} guided={guided}
+    value={value} onRun={runCase} onSelect={select} onInspect={onInspect} attempts={attempts}
+    brief={guided&&!firstJob&&onInspect?job.brief[lang]:undefined}/>
+   {stage}
+  </div>
  </section>;
 }

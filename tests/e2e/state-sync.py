@@ -181,6 +181,7 @@ def career_focus(page, check):
     library = career.get_by_test_id('career-job-library-loans')
     bakery.click()
     career.get_by_test_id('career-accept').click()
+    career.get_by_test_id('career-scenario-run').click()
     career.get_by_test_id('career-inspect').click()
     library.click()
     check('manualUnacceptedJobCanBeBrowsed', lambda: expect(library).to_have_attribute('aria-current', 'page'))

@@ -1,7 +1,7 @@
 """Ending credits preserve the earned release and allow unfinished work afterward."""
 from pathlib import Path
 import json, os
-from contract_fixtures import contract_files
+from contract_fixtures import contract_files, inspect_customer
 from playwright.sync_api import sync_playwright, expect
 
 OUT=Path(os.environ.get('CODESHIFT_QA_DIR','output/launch-quality-20261010/web'))
@@ -46,7 +46,10 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':1366,'height':768});page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'의뢰 센터','en':'Contracts','ja':'依頼センター'}[lang],exact=True).click()
     page.get_by_test_id('ending-credits-open').click();page.get_by_test_id('credits-continue').click()
     page.get_by_test_id('career-job-florist-stock').click();page.get_by_test_id('career-accept').click()
-    page.get_by_test_id('career-inspect').click();page.get_by_test_id('career-code-mode').click()
+    inspect_customer(page)
+    tools = page.get_by_test_id('show-career-tools')
+    if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+    page.get_by_test_id('career-code-mode').click()
     # Verify the post-ending save/check/deliver path through the editor.
     answers=contract_files()['florist-stock'].items()
     for name,source in answers:

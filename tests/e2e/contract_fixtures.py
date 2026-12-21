@@ -18,3 +18,18 @@ def contract_files():
         cwd=Path(__file__).resolve().parents[2], encoding='utf-8',
     )
     return json.loads(output)
+
+
+def inspect_customer(window):
+    """Use only the player's case controls before opening the source."""
+    inspect = window.get_by_test_id('career-inspect')
+    options = window.get_by_test_id('case-options').get_by_role('button')
+    if options.count():
+        for button in options.all():
+            button.click()
+            if inspect.is_enabled():
+                break
+        assert inspect.is_enabled(), 'No customer input reproduced the issue'
+    else:
+        window.get_by_test_id('career-scenario-run').click()
+    inspect.click()

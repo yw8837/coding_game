@@ -36,3 +36,22 @@ export function careerScenarios(id:string,files:Record<string,string>,current?:C
  const cases:CareerCheck[]=unavailable?evaluation.checks.slice(0,1):spec.cases.flatMap(index=>evaluation.checks[index]?[evaluation.checks[index]]:[]);
  return {...spec,cases,unavailable,counter:evaluation.counter};
 }
+
+type InspectionScene=Pick<NonNullable<ReturnType<typeof careerScenarios>>,'unavailable'|'cases'>;
+export type CaseRun={source:string;selected:number;actual:string;passed:boolean};
+
+/** A preview is evidence for this input and revision only. No progress or reward here. */
+export function inspectionState(scene:InspectionScene,source:string,index:number,run:CaseRun|null){
+ if(scene.unavailable||scene.cases.length===0)return 'repair';
+ const selected=scene.cases[index];
+ if(!selected)return 'choose';
+ if(!scene.cases.some(check=>!check.passed))return 'clear';
+ if(!run||run.source!==source||run.selected!==index||run.actual!==selected.actual||run.passed!==selected.passed)return 'choose';
+ return selected.passed?'compare':'found';
+}
+
+export function caseTrial(scene:InspectionScene,source:string,index:number):CaseRun|null {
+ const item=scene.cases[index];
+ if(!item||scene.unavailable)return null;
+ return {source,selected:index,actual:item.actual,passed:item.passed};
+}

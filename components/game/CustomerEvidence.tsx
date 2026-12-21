@@ -5,7 +5,7 @@ import type {CareerCheck} from '@/lib/game/career-evaluation';
 
 type Translate=(ko:string,en:string,ja:string,zh:string)=>string;
 
-export function EventDesk({checks,tr}:{checks:CareerCheck[];tr:Translate}){
+export function EventDesk({checks,tr,onRun}:{checks:CareerCheck[];tr:Translate;onRun:(index:number)=>void}){
  const [sent,setSent]=useState(false);
  const [reopened,setReopened]=useState(false);
  const [list,registration,stored]=checks;
@@ -16,11 +16,11 @@ export function EventDesk({checks,tr}:{checks:CareerCheck[];tr:Translate}){
   <p>{tr('신청 후 페이지를 다시 열어 보세요. 내 이름이 남아 있나요?','Sign up, then reopen the page. Is your name still on the list?','申し込んでからページを開き直しましょう。名前は残っていますか？','报名后重新打开页面。名单上还有你的名字吗？')}</p>
   <div className="evidence-accounts">
    <button type="button" className="outline-button" disabled={sent&&!reopened}
-    onClick={()=>{setSent(true);setReopened(false);}}>
+    onClick={()=>{setSent(true);setReopened(false);onRun(1);}}>
     {tr('참가 신청','Sign up','参加する','报名')}
    </button>
    <button type="button" className="outline-button" disabled={!sent||reopened}
-    onClick={()=>setReopened(true)}>{tr('다시 열기','Reopen page','開き直す','重新打开')}</button>
+    onClick={()=>{setReopened(true);onRun(!list.passed?0:2);}}>{tr('다시 열기','Reopen page','開き直す','重新打开')}</button>
   </div>
   <div role="status" data-testid="event-result">
    <code>{sent&&!reopened?'POST /api/rsvp · '+registration.actual:'GET /api/events · '+list.actual}</code>
@@ -33,13 +33,13 @@ export function EventDesk({checks,tr}:{checks:CareerCheck[];tr:Translate}){
  </section>;
 }
 
-export function PhotoCounter({lioAlbum,tr}:{lioAlbum:string;tr:Translate}){
+export function PhotoCounter({lioAlbum,tr,onLio}:{lioAlbum:string;tr:Translate;onLio:()=>void}){
  const [account,setAccount]=useState<'Mina'|'Lio'>('Mina');
  const owner=account==='Mina'?'Mina':lioAlbum;
  return <section className="customer-evidence" data-testid="photo-counter">
   <h4>{tr('사진관 공용 태블릿','Photo studio shared tablet','写真館の共用タブレット','照相馆的共用平板')}</h4>
   <p>{tr('미나가 사진을 본 뒤 로그아웃했어요. 같은 태블릿에서 리오로 로그인해 보세요.','Mina just signed out after viewing her photos. Sign in as Lio on the same tablet.','ミナが写真を見てログアウトしました。同じ端末でリオとしてログインしてみましょう。','米娜看完照片后退出了。在同一台平板上登录利奥的账号。')}</p>
-  <div className="evidence-accounts">{(['Mina','Lio'] as const).map(name=><button type="button" key={name} className="outline-button" aria-pressed={account===name} onClick={()=>setAccount(name)}>{name}</button>)}</div>
+  <div className="evidence-accounts">{(['Mina','Lio'] as const).map(name=><button type="button" key={name} className="outline-button" aria-pressed={account===name} onClick={()=>{setAccount(name);if(name==='Lio')onLio();}}>{name}</button>)}</div>
   <figure aria-live="polite">
    <Image unoptimized src={owner==='Mina'?'/game-art/wallpaper-garden.png':'/game-art/wallpaper-coast.png'} alt="" width={400} height={105}/>
    <figcaption data-testid="album-owner">{tr('개인 앨범','Private album','個人アルバム','私人相册')} · {owner}</figcaption>
@@ -47,7 +47,7 @@ export function PhotoCounter({lioAlbum,tr}:{lioAlbum:string;tr:Translate}){
  </section>;
 }
 
-export function TransitDesk({source,tr}:{source:string;tr:Translate}){
+export function TransitDesk({source,tr,onReport}:{source:string;tr:Translate;onReport:()=>void}){
  const rows=source.trim().split(/\r?\n/);
  const [marked,setMarked]=useState<number[]>([]);
  const [checked,setChecked]=useState(false);
@@ -64,7 +64,7 @@ export function TransitDesk({source,tr}:{source:string;tr:Translate}){
   <fieldset><legend>{tr('승객 신고와 대조할 기록','Records to match with passenger reports','乗客の連絡と照合する記録','与乘客反馈核对的记录')}</legend>
    {rows.map((row,i)=><label key={i}><input type="checkbox" checked={marked.includes(i)} onChange={e=>{setChecked(false);setMarked(e.target.checked?[...marked,i]:marked.filter(n=>n!==i));}}/><code>{row}</code></label>)}
   </fieldset>
-  <button type="button" className="outline-button" disabled={!marked.length} onClick={()=>setChecked(true)}>{tr('인계 메모 확인','Check handover note','引き継ぎメモを確認','核对交班记录')}</button>
+  <button type="button" className="outline-button" disabled={!marked.length} onClick={()=>{setChecked(true);onReport();}}>{tr('인계 메모 확인','Check handover note','引き継ぎメモを確認','核对交班记录')}</button>
   <div role="status">{checked&&feedback}</div>
  </section>;
 }

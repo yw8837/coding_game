@@ -1,6 +1,6 @@
 """Chosen contracts and alternate JS implementations through actual UI, not a learning study."""
 from pathlib import Path
-from contract_fixtures import contract_files
+from contract_fixtures import contract_files, inspect_customer
 from playwright.sync_api import sync_playwright,expect
 import json,os
 
@@ -25,7 +25,11 @@ with sync_playwright() as pw:
    c=b.new_context(viewport={'width':1440,'height':960});p=c.new_page();p.set_default_timeout(15000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
    p.goto('http://127.0.0.1:5173/',wait_until='networkidle');p.evaluate('({seed,lang,key})=>{localStorage.setItem(key,JSON.stringify(seed));localStorage.setItem("codeshift-language",lang)}',{'seed':seed,'lang':lang,'key':KEY});p.reload(wait_until='networkidle');p.locator('.pc-play').click();p.locator('.quest-next button').click();p.locator('.pc-window[data-active=true] .pc-window-buttons button').nth(3).click()
    for index,id in enumerate(jobs):
-    p.get_by_test_id('career-job-'+id).click();p.get_by_test_id('career-accept').click();p.get_by_test_id('career-inspect').click();credits=state(p)['credits']
+    p.get_by_test_id('career-job-'+id).click();p.get_by_test_id('career-accept').click()
+    inspect_customer(p)
+    tools = p.get_by_test_id('show-career-tools')
+    if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+    credits=state(p)['credits']
     if id in solutions:
      p.get_by_test_id('career-use-javascript').click()
      expect(p.get_by_test_id('career-code-help')).to_have_attribute('aria-expanded','false')

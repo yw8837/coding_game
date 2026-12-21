@@ -78,6 +78,8 @@ export function DesktopOS({manager,achievement,focusShift,props,renderApp,onSett
  const available=DESKTOP_APPS.filter(a=>editionAllowsApp(props.edition,a.id)&&(a.id!=='career'||props.state.gameplay.openingCelebrated)&&(a.id!=='python'||opsTrackUnlocked(props.state,'python'))&&(a.id!=='sql'||opsTrackUnlocked(props.state,'sql'))&&(advanced||!['server','api'].includes(a.id)||props.state.mission===2));
  const {windows,app,focus:focusWindow}=manager;
  const {workContext,workSelections,onWorkContext,editorTarget,guided,state}=props;
+ // The first mail leads the guided desktop. Practice stays available in Start.
+ const showPracticeShortcut=!guided||state.completed.includes(0)||!!state.gameplay.lab?.completed.length;
  const focus=useCallback((id:string)=>{
   if(id!==app){
    const context=id==='editor'?workContextForFile(editorTarget?.file??''):id==='terminal'?workContext??null:workSelections?.[id]??(id==='challenges'&&guided?null:defaultWorkContext(state,id));
@@ -117,7 +119,7 @@ export function DesktopOS({manager,achievement,focusShift,props,renderApp,onSett
    <div className="pc-workarea">{!focusShift&&<div className="pc-compact-quest"><QuestRibbon {...props} visibleApps={visibleApps} guide={guide}/></div>}<div className="pc-stage" ref={stage}>
     <Wallpaper/>
     <nav className="pc-shortcuts" aria-label={tr('바탕화면 바로가기','Desktop shortcuts','デスクトップのショートカット')}>
-     {available.filter(a=>['computer','messages','browser','editor','terminal','notes','challenges','career','python','sql'].includes(a.id)).map(a=><button key={a.id} aria-label={label(a)} className={'pc-shortcut '+(a.id==='messages'&&welcomeUnread?'first-message':'')} onClick={()=>open(a.id)}><span className={'pc-app-icon '+a.color}><a.icon size={28}/>{a.id==='messages'&&unread>0&&<i>{unread}</i>}</span><span>{label(a)}</span></button>)}
+     {available.filter(a=>['computer','messages','browser','editor','terminal','notes','challenges','career','python','sql'].includes(a.id)&&(a.id!=='challenges'||showPracticeShortcut)).map(a=><button key={a.id} aria-label={label(a)} className={'pc-shortcut '+(a.id==='messages'&&welcomeUnread?'first-message':'')} onClick={()=>open(a.id)}><span className={'pc-app-icon '+a.color}><a.icon size={28}/>{a.id==='messages'&&unread>0&&<i>{unread}</i>}</span><span>{label(a)}</span></button>)}
     </nav>
     <div className="pc-desktop-caption"><span>{props.edition!=='demo'&&props.state.gameplay.career.upgrades.includes('studio-sign')?tr('나의 독립 작업실','Independent studio','自分の作業場'):'SHIFT OS'}</span><small>{tr('개인용 컴퓨터','Personal computer','パーソナルコンピューター')}</small></div>
     {manager.app==='desktop'&&welcomeUnread&&<button className="pc-mail-toast" onClick={()=>open('messages')}><CharacterPortrait name="지우"/><span><small>{tr('지우 · 새 메시지','Jiwoo · New message','ジウ · 新着メッセージ')}</small><strong>{tr('메뉴판이 이상해요. 한번 봐줄래요?','The menu is broken. Can you take a look?','メニューがおかしいんです。見てもらえますか？')}</strong><em>{tr('눌러서 읽기','Click to read','クリックして読む')} →</em></span></button>}

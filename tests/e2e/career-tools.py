@@ -10,7 +10,12 @@ with sync_playwright() as pw:
   p=b.new_page(viewport={'width':1440,'height':960},locale='ko-KR');p.set_default_timeout(10000)
   p.goto('http://127.0.0.1:5173/',wait_until='networkidle');p.evaluate('(s)=>localStorage.setItem("codeshift-intro-demo-v1",JSON.stringify(s))',seed);p.reload(wait_until='networkidle');p.locator('.pc-play').click();p.locator('.quest-next button').click()
   w=p.locator('.pc-window[data-active="true"]');w.locator('.pc-window-buttons button').nth(3).click()
-  w.get_by_test_id('career-job-bakery-price').click();w.get_by_test_id('career-accept').click();w.get_by_test_id('career-inspect').click();w.get_by_test_id('career-code-mode').click()
+  w.get_by_test_id('career-job-bakery-price').click();w.get_by_test_id('career-accept').click()
+  w.get_by_test_id('career-scenario-run').click()
+  w.get_by_test_id('career-inspect').click()
+  tools = w.get_by_test_id('show-career-tools')
+  if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+  w.get_by_test_id('career-code-mode').click()
   w.get_by_test_id('career-tools-button').click()
   for item in ['recovery-kit','second-screen']:w.get_by_test_id('career-upgrade-'+item).click()
   # Following the persistent quest also restores the work view from the shop.
@@ -24,7 +29,11 @@ with sync_playwright() as pw:
   field=w.locator('.career-code-input textarea');field.fill('{"enabled": tr');field.press('End');field.press('Control+Space');field.press('Tab');assert field.input_value()=='{"enabled": true'
   w.get_by_role('button',name='보관한 파일 복원',exact=True).click()
   # A multi-file job opened from This PC selects exactly the requested file.
-  w.get_by_test_id('career-job-contacts-clean').click();w.get_by_test_id('career-accept').click();w.get_by_test_id('career-inspect').click()
+  w.get_by_test_id('career-job-contacts-clean').click();w.get_by_test_id('career-accept').click()
+  w.get_by_test_id('career-scenario-run').click()
+  w.get_by_test_id('career-inspect').click()
+  tools = w.get_by_test_id('show-career-tools')
+  if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
   p.locator('.pc-taskbar').get_by_role('button',name='내 PC',exact=True).click();w.get_by_role('button',name='고객 의뢰',exact=True).click()
   w.locator('.computer-file-row').filter(has=p.get_by_text('clean.json',exact=True)).click()
   expect(w.locator('.career-code-input textarea')).to_be_visible()

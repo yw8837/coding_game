@@ -11,7 +11,12 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(channel='chrome',headless=True);p=b.new_page(viewport={'width':1440,'height':960});p.set_default_timeout(15000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  try:
   p.goto('http://127.0.0.1:5173/',wait_until='networkidle');load(p,json.loads((seeds/'ko-cafe-save.json').read_text(encoding='utf-8')))
-  p.get_by_test_id('career-job-bakery-price').click();p.get_by_test_id('career-accept').click();p.get_by_test_id('career-inspect').click();p.get_by_test_id('career-use-javascript').click()
+  p.get_by_test_id('career-job-bakery-price').click();p.get_by_test_id('career-accept').click()
+  p.get_by_test_id('career-scenario-run').click()
+  p.get_by_test_id('career-inspect').click()
+  tools = p.get_by_test_id('show-career-tools')
+  if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+  p.get_by_test_id('career-use-javascript').click()
   editor=p.get_by_test_id('career-js-editor').locator('textarea');draft='function solve(input) { return 17; }';editor.fill(draft)
   expect(p.get_by_test_id('career-test')).to_be_disabled();expect(p.get_by_test_id('career-use-config')).to_be_disabled()
   p.get_by_test_id('career-job-library-loans').click();p.get_by_test_id('career-job-bakery-price').click();expect(editor).to_have_value(draft);expect(p.get_by_test_id('career-test')).to_be_disabled()
@@ -19,7 +24,12 @@ with sync_playwright() as pw:
   # Simulate a malformed external file in an isolated imported save, not a user profile.
   s=saved(p);s['machines']['local']['files']['/home/dev/jobs/bakery-price/solution-mode.json']='broken JSON';load(p,s);p.get_by_test_id('career-job-bakery-price').click()
   expect(p.get_by_test_id('career-js-editor')).to_be_visible();p.get_by_test_id('career-use-config').click();expect(p.get_by_test_id('career-learning')).to_be_visible()
-  p.get_by_test_id('career-job-florist-stock').click();p.get_by_test_id('career-accept').click();p.get_by_test_id('career-inspect').click();s=saved(p)
+  p.get_by_test_id('career-job-florist-stock').click();p.get_by_test_id('career-accept').click()
+  p.get_by_test_id('career-scenario-run').click()
+  p.get_by_test_id('career-inspect').click()
+  tools = p.get_by_test_id('show-career-tools')
+  if tools.is_visible() and tools.get_attribute('aria-expanded') == 'false': tools.click()
+  s=saved(p)
   s['machines']['local']['files']['/home/dev/jobs/florist-stock/solution.js']='';s['machines']['local']['files']['/home/dev/jobs/florist-stock/solution-mode.json']='broken JSON'
   load(p,s);p.get_by_test_id('career-job-florist-stock').click();expect(p.get_by_test_id('career-learning')).to_be_visible()
   expect(p.get_by_test_id('career-code')).to_have_count(0)
