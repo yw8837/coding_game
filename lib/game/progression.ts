@@ -62,9 +62,8 @@ export const SLOT_NAMES:Record<LoadoutSlot,ProgressCopy>={theme:c('바탕화면 
 
 export function loadoutItem(slot:LoadoutSlot,id:string):LoadoutItem|undefined{return LOADOUT_ITEMS.find(item=>item.slot===slot&&item.id===id);}
 export function itemUnlocked(xp:number,item:LoadoutItem,book?:RushBook):boolean{
- if(item.rushReward==='first')return shiftIds('day').some(id=>stampEarned(book,id));
- if(item.rushReward==='day')return stampEarned(book,'day');
- return levelForXp(xp)>=item.level;
+ if(item.level!==undefined)return levelForXp(xp)>=item.level;
+ return item.rushReward==='first'?shiftIds('day').some(id=>stampEarned(book,id)):stampEarned(book,'day');
 }
 export function unlocksAt(level:number):LoadoutItem[]{return LOADOUT_ITEMS.filter(item=>item.level===level);}
 /** Saved choices are preferences. A locked or unknown id silently falls back. */

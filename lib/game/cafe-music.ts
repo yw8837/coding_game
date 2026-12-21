@@ -1,9 +1,9 @@
 import {dbGain} from './audio-feedback.ts';
-import {bgmMood,createBgmPlayer,type BgmPlayer} from './bgm.ts';
+import {bgmMood,createBgmPlayer,type BgmPlayer,type BgmMood} from './bgm.ts';
 
 /** Only these two local files can be selected. Never turn save data into a URL. */
 const tracks={'window-seat':'./audio/window-seat.ogg','last-stop':'./audio/last-stop.ogg'} as const;
-export function musicChoice(value?:string|null){
+export function musicChoice(value?:string|null):BgmMood|keyof typeof tracks{
  return value==='window-seat'||value==='last-stop'?value:bgmMood(value);
 }
 export type MusicPlayer=Pick<BgmPlayer,'start'|'stop'|'setLevel'|'setMood'|'duck'|'dispose'>;
