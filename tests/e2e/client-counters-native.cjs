@@ -28,9 +28,11 @@ module.exports=async function inspectCounter({id,page,w,read,until,out}){
   await panel.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   const geometry=await panel.evaluate(el=>{
    const buttons=[...el.querySelectorAll('button')];
-   return {overflow:Math.max(el.scrollWidth-el.clientWidth,...buttons.map(b=>b.scrollWidth-b.clientWidth)),
+   return {layout:getComputedStyle(el.querySelector('.counter-picks')).display,
+    overflow:Math.max(el.scrollWidth-el.clientWidth,...buttons.map(b=>b.scrollWidth-b.clientWidth)),
     width:el.clientWidth,height:el.clientHeight,minButton:Math.min(...buttons.map(b=>b.clientHeight))};
   });
+  assert.equal(geometry.layout,'grid',id+' counter styles are missing');
   assert.ok(geometry.overflow<=1&&geometry.minButton>=40,id+' '+JSON.stringify(geometry));
   await page.screenshot({path:path.join(out,'counter-'+id+'-'+verdict+'.png'),animations:'disabled'});
   return {result:await w.getByTestId('career-scenario-actual').innerText(),geometry};

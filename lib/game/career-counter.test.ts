@@ -1,9 +1,20 @@
 import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {CAREER_JOBS} from './career-content.ts';
 import {careerScenarios} from './career-playground.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {CAREER_CODE_FILE} from './career-code.ts';
+
+test('Windows and demo load the same global game styles in the same order',()=>{
+ const styles=(file:string)=>{
+  const source=readFileSync(new URL(file,import.meta.url),'utf8');
+  return [...source.matchAll(/^import\s+['"](?:\.\.\/\.\.\/app\/|\.\/)([^'"]+\.css)['"]/gm)].map(match=>match[1]);
+ };
+ const web=styles('../../app/layout.tsx');
+ assert.ok(web.includes('neighborhood-counter.css'));
+ assert.deepEqual(styles('../../desktop/client/entry.tsx'),web);
+});
 
 function play(id:string,fixed=false,overrides:Record<string,string>={}){
  const job=CAREER_JOBS.find(item=>item.id===id)!;
