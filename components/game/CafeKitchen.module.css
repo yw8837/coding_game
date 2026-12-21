@@ -1,5 +1,5 @@
 .kitchen {
-  margin: 12px 0;
+  margin: 6px 0;
   border: 1px solid #456174;
   background: #102130;
   border-radius: 9px;
@@ -19,19 +19,19 @@
 }
 .kitchen header {
   background: #1c3445;
-  padding: 10px 14px;
+  padding: 7px 12px;
   font-weight: 600;
 }
 .kitchen header small { margin-left: auto; color: #b6cdda; font-size: 12px; font-weight: 400; }
 .kitchen[data-mode=live] header { background: #21483e; color: #c2eada; }
-.trace article { padding: 13px 14px; }
+.trace article { padding: 8px 12px; }
 .trace article + article { border-top: 1px dashed #476274; }
 .trace h3 { color: #eaf1ea; font: 600 14px var(--mono); margin: 0; }
 .trace h3 b { margin-left: auto; border-radius: 4px; padding: 2px 6px; font-size: 13px; background: #263c50; }
 .trace [data-state=ok] h3 b { background: #214b3f; color: #bff1cc; }
 .trace [data-state=lost]:first-child h3 b { background: #563931; color: #ffd4bc; }
-.kitchen p { color: #c9d9e5; margin: 7px 0 0; line-height: 1.55; font-size: 14px; }
-.kitchen>p { margin: 0; padding: 10px 14px; }
+.kitchen p { color: #c9d9e5; margin: 4px 0 0; line-height: 1.45; font-size: 13px; }
+.kitchen>p { margin: 0; padding: 6px 12px; }
 .kitchen p code, .kitchen p strong { color:#f6e3b7; font: 600 14px var(--mono); }
 .kitchen p.issue { color: #ffc49d; }
 .kitchen p.ready { background: #183b34; color: #ccf6d9; }
@@ -41,12 +41,12 @@
   background: #f1e5cb;
   color: #3b3021;
   border-block: 2px dashed #ac9575;
-  padding: 10px 11px;
-  margin-top: 9px;
+  padding: 6px 9px;
+  margin-top: 5px;
 }
 .paper b { color: #346349; font: 700 14px var(--mono); }
 .paper span { flex: 1; min-width: 72px; }
-.walk { min-width: 0; padding: 5px 12px 12px; border: 0; margin: 4px 0 0; }
+.walk { min-width: 0; padding: 3px 12px 8px; border: 0; margin: 4px 0 0; }
 .walk legend { color: #bdd4e1; font-size: 12px; padding: 0; font-weight: 600; }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
 .walk button { border-radius: 4px; min-height: 31px; padding: 4px; font-size: 12px; cursor: pointer; }

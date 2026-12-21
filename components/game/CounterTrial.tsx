@@ -28,11 +28,9 @@ export function CounterTrial({source}:{source:string}){
  const delta=(value:number)=>(value>0?'+':value<0?'−':'')+money(Math.abs(value));
  const names=[tr('아메리카노','Americano','アメリカーノ','美式咖啡'),tr('카페 라테','Café latte','カフェラテ','拿铁'),tr('바닐라 라테','Vanilla latte','バニララテ','香草拿铁')];
  return <section className="counter-trial" data-testid="counter-trial" aria-label={tr('카운터에서 계산해 보기','Try an order at the counter','カウンターで計算する','在柜台试算')}>
-  <header className="counter-trial-heading"><span aria-hidden="true">☕</span><div><span className="counter-trial-eyebrow">COUNTER / 01</span><h3>{tr('주문을 바꿔 봐요','Try another order','注文を変えてみよう','换个订单试试')}</h3></div></header>
-  <fieldset className="counter-trial-menu"><legend>{tr('메뉴 · 한 잔 가격','Menu · price per cup','メニュー・1杯の価格','菜单 · 每杯价格')}</legend><div>{PRACTICE_CUSTOMERS.map((customer,index)=><button type="button" key={customer.price} aria-pressed={price===customer.price} data-testid={`counter-trial-price-${customer.price}`} onClick={()=>setPrice(customer.price)}><span>{names[index]}</span><b>{money(customer.price)}</b></button>)}</div></fieldset>
+  <fieldset className="counter-trial-menu"><legend><span aria-hidden="true">☕ </span>{tr('메뉴 · 한 잔 가격','Menu · price per cup','メニュー・1杯の価格','菜单 · 每杯价格')}</legend><div>{PRACTICE_CUSTOMERS.map((customer,index)=><button type="button" key={customer.price} aria-pressed={price===customer.price} data-testid={`counter-trial-price-${customer.price}`} onClick={()=>setPrice(customer.price)}><span>{names[index]}</span><b>{money(customer.price)}</b></button>)}</div></fieldset>
   <fieldset className="counter-trial-quantity"><legend>{tr('몇 잔 주문할까요?','How many cups?','何杯にする？','点几杯？')}</legend><div>{[0,1,2,3,4,5,6].map(cups=><button type="button" key={cups} aria-pressed={quantity===cups} aria-label={tr(`${cups}잔`,`${cups} ${cups===1?'cup':'cups'}`,`${cups}杯`,`${cups}杯`)} data-testid={`counter-trial-cups-${cups}`} onClick={()=>setQuantity(cups)}>{cups}</button>)}</div></fieldset>
   <div className="counter-trial-ticket" data-status={status} data-testid="counter-trial-receipt" aria-live="polite" aria-atomic="true" aria-busy={code!==source}>
-   <div className="counter-trial-ticket-top"><span>{tr('지금 주문의 영수증','This order’s receipt','この注文のレシート','本单小票')}</span><span aria-hidden="true">{Array.from({length:quantity},(_,index)=><span key={index}>▰</span>)}</span></div>
    <dl><div><dt>{tr('내 코드의 계산','Your code charges','コードの計算','代码收取')}</dt><dd data-testid="counter-trial-charged">{charged===null?'—':money(charged)}</dd></div><div><dt>{tr('받아야 할 금액','Expected charge','本来の金額','应收金额')}</dt><dd data-testid="counter-trial-correct">{money(correct)}</dd></div></dl>
    <p className="counter-trial-difference" data-testid="counter-trial-difference"><span aria-hidden="true">{status==='match'?'✓':status==='invalid'?'!':'↔'}</span>{difference===null?tr('계산할 수 없어요. 코드를 살펴봐요.','Cannot calculate. Check your code.','計算できません。コードを確認しよう。','无法计算，请检查代码。'):difference===0?tr('이 주문은 금액이 맞아요','This order matches','この注文の金額は合っています','本单金额正确'):difference>0?tr(`${money(difference)} 더 받고 있어요`,`${money(difference)} too much`,`${money(difference)} 多く請求中`,`多收 ${money(difference)}`):tr(`${money(-difference)} 덜 받고 있어요`,`${money(-difference)} too little`,`${money(-difference)} 足りません`,`少收 ${money(-difference)}`)}
    </p>
@@ -41,11 +39,12 @@ export function CounterTrial({source}:{source:string}){
   <fieldset className="counter-compare" data-testid="counter-compare">
    <legend>{tr('하나만 바꿔 보면?','Change just one thing','一つだけ変えたら？','只改一项试试')}</legend>
    <div className="counter-compare-axes">
+    <span aria-hidden="true">{tr('하나만 바꾸면?','Change only','一つ変える','只改一项')}</span>
     <button type="button" aria-pressed={change==='cups'} onClick={()=>setChange('cups')} data-testid="compare-cups">{tr('잔 수','Cups','杯数','杯数')}</button>
     <button type="button" aria-pressed={change==='price'} onClick={()=>setChange('price')} data-testid="compare-price">{tr('한 잔 가격','Unit price','単価','单价')}</button>
    </div>
    <div aria-live="polite" aria-atomic="true" aria-busy={code!==source}>
-    {pair?<><b data-testid="compare-order">{change==='price'?`${money(price)} → ${money(pair.price)}`:tr(`${quantity}잔 → ${pair.cups}잔`,`${quantity} → ${pair.cups} cups`,`${quantity}杯 → ${pair.cups}杯`,`${quantity}杯 → ${pair.cups}杯`)}</b>
+    {pair?<><b data-testid="compare-order">{change==='price'?`${money(price)} → ${money(pair.price)}`:tr(`${quantity}잔 → ${pair.cups}잔`,`${quantity} → ${pair.cups} ${pair.cups===1?'cup':'cups'}`,`${quantity}杯 → ${pair.cups}杯`,`${quantity}杯 → ${pair.cups}杯`)}</b>
      <dl><div><dt>{tr('내 코드의 차액','Charge change','コードの差額','代码差额')}</dt><dd data-testid="compare-delta">{delta(pair.delta)}</dd></div>
      <div><dt>{tr('실제 차액','Expected change','本来の差額','应有差额')}</dt><dd data-testid="compare-expected">{delta(pair.expected)}</dd></div></dl></>
      :<span data-testid="compare-invalid">{tr('두 주문 모두 계산돼야 비교할 수 있어요.','Both orders need valid totals.','両方の合計が出ると比較できます。','两笔订单都算出有效总额后即可比较。')}</span>}

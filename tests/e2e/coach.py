@@ -387,6 +387,9 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-apply').is_disabled()
             broken = source(p).input_value()
             assert 'price + quantity' in broken
+            expect(p.get_by_test_id('counter-trial-charged')).to_be_in_viewport(ratio=0.99)
+            expect(p.get_by_test_id('compare-delta')).to_be_in_viewport(ratio=0.99)
+            expect(p.get_by_test_id('compare-expected')).to_be_in_viewport(ratio=0.99)
             expect(p.get_by_test_id('restore-starter')).to_be_disabled()
             write(p, broken.replace('price + quantity', '7'), save=False)
             click(p, 'restore-starter')
@@ -425,6 +428,7 @@ with sync_playwright() as pw:
             assert_counter_order(p, 4500, 3, 13500, 'match')
             expect(p.get_by_test_id('compare-delta')).to_have_text('0 ₩')
             expect(p.get_by_test_id('compare-expected')).to_have_text('+4,500 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-checkout-probe.png'))
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
@@ -495,6 +499,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-get')).to_have_text('404')
             expect(p.get_by_test_id('kitchen-post')).to_have_text('201')
             expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
+            expect(p.get_by_test_id('kitchen-explanation')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-kitchen-missing.png'))
             for key, code in [('reply', 'return jsonify(order), 201'), ('request', 'order = request.get_json()'),
                               ('store', 'if SAVE_ORDERS:'), ('reply', 'return jsonify(order), 201')]:
@@ -523,6 +528,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
             assert not state(p)['orders']
             assert state(p)['apiEvidence'] == {'menu': False, 'order': False}
+            expect(p.get_by_test_id('kitchen-explanation')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'))
             click(p, 'coach-apply')
             expect(kitchen).to_have_attribute('data-mode', 'connect')
