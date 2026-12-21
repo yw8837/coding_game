@@ -1,7 +1,7 @@
 'use client';
 
 import {useDeferredValue,useState} from 'react';
-import {cafeOrderResult} from '@/lib/game/guided-checkout';
+import {cafeOrderResult,counterComparison} from '@/lib/game/guided-checkout';
 import {PRACTICE_CUSTOMERS} from '@/lib/game/customers';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
@@ -11,7 +11,9 @@ export function CounterTrial({source}:{source:string}){
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [quantity,setQuantity]=useState(3);
  const [price,setPrice]=useState<number>(PRACTICE_CUSTOMERS[0].price);
+ const [change,setChange]=useState<'cups'|'price'>('cups');
  const code=useDeferredValue(source);
+ const pair=counterComparison(code,price,quantity,change);
  const correct=price*quantity;
  const result=cafeOrderResult(code,price,quantity),charged=result.value;
  const problem=result.issue==='multiply-sign'?tr('곱하기는 × 대신 *를 써요. 그 기호를 바꿔 보세요.','Use * for multiplication instead of ×. Replace that symbol.','掛け算は×ではなく*です。記号を変えてみましょう。','乘法请用 *，而不是 ×。请替换该符号。')
@@ -23,6 +25,7 @@ export function CounterTrial({source}:{source:string}){
  const difference=charged===null?null:charged-correct;
  const status=difference===null?'invalid':difference===0?'match':'mismatch';
  const money=(value:number)=>value>0&&value<0.01?'< 0.01 ₩':`${value.toLocaleString(lang==='ko'?'ko-KR':lang==='ja'?'ja-JP':lang==='zh'?'zh-CN':'en-US',{maximumFractionDigits:2})} ₩`;
+ const delta=(value:number)=>(value>0?'+':value<0?'−':'')+money(Math.abs(value));
  const names=[tr('아메리카노','Americano','アメリカーノ','美式咖啡'),tr('카페 라테','Café latte','カフェラテ','拿铁'),tr('바닐라 라테','Vanilla latte','バニララテ','香草拿铁')];
  return <section className="counter-trial" data-testid="counter-trial" aria-label={tr('카운터에서 계산해 보기','Try an order at the counter','カウンターで計算する','在柜台试算')}>
   <header className="counter-trial-heading"><span aria-hidden="true">☕</span><div><span className="counter-trial-eyebrow">COUNTER / 01</span><h3>{tr('주문을 바꿔 봐요','Try another order','注文を変えてみよう','换个订单试试')}</h3></div></header>
@@ -35,6 +38,18 @@ export function CounterTrial({source}:{source:string}){
    </p>
    {problem&&<p className="counter-trial-error" data-testid="counter-trial-error" data-issue={result.issue}>{problem}</p>}
   </div>
-  <p className="counter-trial-note">{tr('다른 잔 수와 메뉴도 눌러 보세요. 전체 확인은 손님 테스트에서 해요.','Try other cups and prices. Customer checks test the full rule.','杯数やメニューも変えよう。全体の確認はお客さんテストで。','试试其他杯数和价格。完整规则由顾客测试检查。')}</p>
+  <fieldset className="counter-compare" data-testid="counter-compare">
+   <legend>{tr('하나만 바꿔 보면?','Change just one thing','一つだけ変えたら？','只改一项试试')}</legend>
+   <div className="counter-compare-axes">
+    <button type="button" aria-pressed={change==='cups'} onClick={()=>setChange('cups')} data-testid="compare-cups">{tr('잔 수','Cups','杯数','杯数')}</button>
+    <button type="button" aria-pressed={change==='price'} onClick={()=>setChange('price')} data-testid="compare-price">{tr('한 잔 가격','Unit price','単価','单价')}</button>
+   </div>
+   <div aria-live="polite" aria-atomic="true" aria-busy={code!==source}>
+    {pair?<><b data-testid="compare-order">{change==='price'?`${money(price)} → ${money(pair.price)}`:tr(`${quantity}잔 → ${pair.cups}잔`,`${quantity} → ${pair.cups} cups`,`${quantity}杯 → ${pair.cups}杯`,`${quantity}杯 → ${pair.cups}杯`)}</b>
+     <dl><div><dt>{tr('내 코드의 차액','Charge change','コードの差額','代码差额')}</dt><dd data-testid="compare-delta">{delta(pair.delta)}</dd></div>
+     <div><dt>{tr('실제 차액','Expected change','本来の差額','应有差额')}</dt><dd data-testid="compare-expected">{delta(pair.expected)}</dd></div></dl></>
+     :<span data-testid="compare-invalid">{tr('두 주문 모두 계산돼야 비교할 수 있어요.','Both orders need valid totals.','両方の合計が出ると比較できます。','两笔订单都算出有效总额后即可比较。')}</span>}
+   </div>
+  </fieldset>
  </section>;
 }

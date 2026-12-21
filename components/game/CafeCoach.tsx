@@ -3,7 +3,7 @@ import {localizedCopy} from '@/lib/game/zh';
 import {useDeferredValue,useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from 'react';
 import {Check,Coffee,ArrowRight,Code2,Plus,Minus,TerminalSquare,ChevronDown,ChevronUp} from 'lucide-react';
 import {useLanguage,t} from '@/lib/game/i18n';
-import {act,projectFiles,calculateTotal} from '@/lib/game/engine';
+import {act,projectFiles,calculateTotal,missionStarter} from '@/lib/game/engine';
 import {cafeService} from '@/lib/game/cafe-backend';
 import {CafeKitchen} from './CafeKitchen';
 import {coachStage,coachRepair,COACH_COPY,type CoachStage} from '@/lib/game/coach';
@@ -200,7 +200,7 @@ export function CafeCoach(props:GameProps){
        :<details><summary>{title}</summary>{c.detail&&<small>{t(c.detail)}</small>}{action}</details>}</li>;
      })}
     </ul>}
-    <CafeSourceEditor repairRef={sourceEditor} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
+    <CafeSourceEditor repairRef={sourceEditor} starter={missionStarter(state,repair.file)} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
    {stage==='serve'&&customer&&(reviewingCustomers?<section className="coach-customer-review" data-testid="coach-customer-review">
     <h2 ref={customerReview} tabIndex={-1}>{tr('다른 주문에도 맞을까요?','Does it work for other orders?','別の注文でも合うかな？','其他订单也算对了吗？')}</h2>
     <p>{tr('저장한 계산 규칙으로 나온 영수증이에요. 메뉴와 잔 수가 바뀌어도 금액이 맞는지 보세요.','These receipts use your saved rule. See whether the total stays correct when the drink and cup count change.','保存したルールで計算したレシートです。飲み物や杯数が変わっても金額が合うか見てみましょう。','这些小票由你保存的规则计算得出。看看饮品和杯数变化后，金额是否仍然正确。')}</p>
@@ -230,12 +230,11 @@ export function CafeCoach(props:GameProps){
 }
 
 type CafeSourceHandle={locate:()=>void};
-function CafeSourceEditor({repairRef,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
+function CafeSourceEditor({repairRef,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
  const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
  const dirty=draft!==source,externalChange=source!==draftBase&&draft!==source,selection=coachRepairSelection(stage,draft);
- const starter=starterFiles(lang)[file];
  const [saveReminder,setSaveReminder]=useState(false);
  const save=()=>{if(dirty&&!testing){setSaveReminder(false);onSave(draft);}};
  const check=()=>{if(dirty)setSaveReminder(true);else if(!testing)onTest();};

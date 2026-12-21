@@ -370,13 +370,32 @@ with sync_playwright() as pw:
             click(p, 'coach-inspect')
             assert p.get_by_test_id('coach-apply').is_disabled()
             broken = source(p).input_value()
+            assert 'price + quantity' in broken
+            expect(p.get_by_test_id('restore-starter')).to_be_disabled()
+            write(p, broken.replace('price + quantity', '7'), save=False)
+            click(p, 'restore-starter')
+            expect(source(p)).to_have_value(broken)
+            expect(p.get_by_test_id('coach-apply')).to_be_disabled()
+            expect(p.get_by_test_id('counter-trial-charged')).to_have_text('4,503 ₩')
+            expect(p.get_by_test_id('compare-delta')).to_have_text('+1 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('+4,500 ₩')
+            click(p, 'compare-price')
+            expect(p.get_by_test_id('compare-order')).to_have_text('4,500 ₩ → 5,000 ₩')
+            expect(p.get_by_test_id('compare-delta')).to_have_text('+500 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('+1,500 ₩')
+            assert state(p)['completed'] == [0] and not state(p)['gameplay']['servedCustomers']
+            click(p, 'compare-cups')
             assert_counter_order(p, 4500, 3, 4503, 'mismatch')
             assert_counter_order(p, 5000, 2, 5002, 'mismatch')
             assert_counter_order(p, 5500, 6, 5506, 'mismatch')
+            expect(p.get_by_test_id('compare-delta')).to_have_text('−1 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('−5,500 ₩')
             assert_counter_order(p, 4500, 0, 4500, 'mismatch')
             write(p, broken.replace('price + quantity', 'price × quantity'), save=False)
             expect(p.get_by_test_id('counter-trial-error')).to_have_attribute('data-issue', 'multiply-sign')
             expect(p.get_by_test_id('counter-trial-error')).to_contain_text('*')
+            expect(p.get_by_test_id('compare-invalid')).to_be_visible()
+            expect(p.get_by_test_id('compare-delta')).to_have_count(0)
             write(p, broken.replace('price + quantity', 'pric + quantity'), save=False)
             expect(p.get_by_test_id('counter-trial-error')).to_have_attribute('data-issue', 'unknown-value')
             expect(p.get_by_test_id('counter-trial-error')).to_contain_text('pric')
@@ -388,6 +407,9 @@ with sync_playwright() as pw:
             replace_after_deletion(p, 'pric + quantity', '13500')
             expect(source(p)).to_have_value(constant)
             assert_counter_order(p, 4500, 3, 13500, 'match')
+            expect(p.get_by_test_id('compare-delta')).to_have_text('0 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('+4,500 ₩')
+            p.screenshot(path=str(out / f'{lang}-checkout-probe.png'))
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
@@ -404,6 +426,7 @@ with sync_playwright() as pw:
             write(p, alternate, save=False)
             for price, cups in [(4500, 0), (4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
                 assert_counter_order(p, price, cups, price*cups, 'match')
+                expect(p.get_by_test_id('compare-delta')).to_have_text(('−' if cups == 6 else '+')+f'{price:,} ₩')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == constant
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
             expect(p.get_by_test_id('coach-source-test')).to_be_disabled()

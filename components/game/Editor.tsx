@@ -3,10 +3,10 @@ import {FileContextMenu} from './FileContextMenu';
 import {localizeUI} from '@/lib/game/i18n';
 import {useEffect,useRef,useState} from 'react';
 import {FolderOpen,FileCode2,FileText,Play,CheckCircle2,AlertCircle,Globe,GitBranch,Loader2,Braces} from 'lucide-react';
-import {projectFiles,dirtyFiles,sourceHash} from '@/lib/game/engine';
+import {projectFiles,dirtyFiles,sourceHash,missionStarter} from '@/lib/game/engine';
 import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
 import {currentTask,taskSelection} from '@/lib/game/workflow';
-import {MISSIONS,DEMO_FILE_NAMES,INITIAL_FILES} from '@/lib/game/content';
+import {MISSIONS,DEMO_FILE_NAMES} from '@/lib/game/content';
 import type {GameProps} from './types';
 import {VirtualFileEditor} from './VirtualFileEditor';
 import {editionAllowsPath,editionAllowsProject} from '@/lib/game/edition';
@@ -28,7 +28,7 @@ function ProjectEditorView(props:GameProps){
  useEffect(()=>{if(props.editorTarget)setFile(props.editorTarget.file);},[props.editorTarget]);
  const selection=task.file===file?taskSelection(task,content):null;
  const locate=()=>{if(selection)smart.current?.select(...selection);};
- const restoreFile=()=>{const original=state.repo?.commits[0]?.files[file]??INITIAL_FILES[file]??content;smart.current?.replace(file==='app.js'&&state.mission===1?original.replace('price * quantity','price + quantity'):original);};
+ const restoreFile=()=>smart.current?.replace(missionStarter(state,file)??content);
  const hasProject=!!state.repo,selectedFileExists=Object.hasOwn(fs,file),firstFile=Object.keys(fs)[0]??'';
  const hintFile=!state.gameplay.fileHintSeen&&state.mission===0&&state.accepted&&!state.completed.includes(0)&&!dirty.includes('index.html')?'index.html':null;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external project-file-list change selects an existing fallback if the displayed file was removed.

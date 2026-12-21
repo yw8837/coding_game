@@ -64,6 +64,17 @@ export function checkoutStartSource(repo:NonNullable<GameState['repo']>){
  return (repo.commits[0]?.files['app.js']??INITIAL_FILES['app.js']).replace('price * quantity','price + quantity');
 }
 
+/** Reset goes back to the file the client sent for this chapter, in its original
+ * language. The first clone predates the checkout regression. */
+export function missionStarter(state:Pick<GameState,'mission'|'repo'>,file:string):string|undefined{
+ const {mission,repo}=state;
+ if(!repo)return;
+ if(file==='app.js'&&mission===1)return checkoutStartSource(repo);
+ const initial=repo.commits[0]?.files;
+ if(initial&&Object.hasOwn(initial,file))return initial[file];
+ return Object.hasOwn(INITIAL_FILES,file)?INITIAL_FILES[file]:undefined;
+}
+
 export function calculateTotal(code:string,price:number,quantity:number):number{
  const clean=code.replace(/\/\*[\s\S]*?\*\//g,comment=>' '+comment.replace(/[^\r\n]/g,'')).replace(/\/\/[^\n]*/g,'').trim();
  const match=clean.match(/^function\s+calculateTotal\s*\(\s*price\s*,\s*quantity\s*\)\s*\{([\s\S]*)\}\s*;?$/);

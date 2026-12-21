@@ -23,6 +23,18 @@ export function cafeOrderResult(source:string,price:number,quantity:number):{val
  }
 }
 
+/** Test two receipts on the same revision. An invalid result is not zero. */
+export function counterComparison(source:string,price:number,cups:number,change:'cups'|'price'){
+ const index=PRACTICE_CUSTOMERS.findIndex(item=>item.price===price);
+ if(index<0||!Number.isInteger(cups)||cups<0||cups>6)return null;
+ const nextPrice=change==='cups'?price:PRACTICE_CUSTOMERS[(index+1)%PRACTICE_CUSTOMERS.length].price;
+ const nextCups=change==='price'?cups:cups===6?5:cups+1;
+ const charged=cafeOrderResult(source,price,cups).value;
+ const next=cafeOrderResult(source,nextPrice,nextCups).value;
+ if(charged===null||next===null)return null;
+ return {price:nextPrice,cups:nextCups,charged,next,delta:next-charged,expected:nextPrice*nextCups-price*cups};
+}
+
 /** Preview the report, then the player's published fix. Only the server issues an order ID. */
 export function cafeHandoffTicket(mission:number,{repo,orders}:Pick<GameState,'repo'|'orders'>){
  if(mission===2)return {kind:'kitchen',order:orders.at(-1)} as const;
