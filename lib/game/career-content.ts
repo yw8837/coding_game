@@ -2,16 +2,24 @@ import {localizedCopy} from './zh.ts';
 /** Authored local cases. All money, people and records below belong to the simulation. */
 export type Localized = {ko:string;en:string;ja:string;zh:string};
 export type CareerChoice = {id:string;label:Localized;reply:Localized;style:'care'|'craft'};
-export type CareerJob = {id:string;act:1|2|3;client:Localized;title:Localized;brief:Localized;files:Record<string,string>;fileDescriptions:Record<string,Localized>;hints:Localized[];solutionNote:Localized;credits:number;xp:number;kind:string;choices:CareerChoice[]};
+export type CareerJob = {id:string;act:1|2|3;client:Localized;title:Localized;request:Localized;brief:Localized;programBrief:Localized;files:Record<string,string>;fileDescriptions:Record<string,Localized>;hints:Localized[];solutionNote:Localized;credits:number;xp:number;kind:string;choices:CareerChoice[]};
 export const L=(ko:string,en:string,ja:string,zh?:string):Localized=>localizedCopy(ko,en,ja,zh);
 function job(id:string,act:1|2|3,client:Localized,title:Localized,brief:Localized,files:Record<string,string>,fileDescriptions:Record<string,Localized>,notes:[Localized,Localized,Localized],kind:string):CareerJob {
  const sourceRule=SOURCE_RULES[id];
+ // Keep the customer's request independent of the chosen implementation.
+ const request=brief;
+ const programBrief=L(
+  request.ko+' 원본은 그대로 두고 solution.js의 solve 함수를 고쳐 주세요.',
+  request.en+' Keep the original data and fix solve in solution.js.',
+  request.ja+' 元のデータは残し、solution.js の solve 関数を直してください。',
+  request.zh+' 请保留原始数据，修改 solution.js 中的 solve 函数。'
+ );
  if(sourceRule){
   brief=L(brief.ko+' '+sourceRule.copy.ko,brief.en+' '+sourceRule.copy.en,brief.ja+' '+sourceRule.copy.ja,brief.zh+' '+sourceRule.copy.zh);
   const original=fileDescriptions[sourceRule.file];
   fileDescriptions={...fileDescriptions,[sourceRule.file]:L(original.ko+' '+sourceRule.copy.ko,original.en+' '+sourceRule.copy.en,original.ja+' '+sourceRule.copy.ja,original.zh+' '+sourceRule.copy.zh)};
  }
- return {id,act,client,title,brief,files,fileDescriptions,hints:notes.slice(0,2),solutionNote:notes[2],kind,credits:({1:200,2:350,3:550})[act],xp:({1:80,2:130,3:200})[act],choices:DIALOGUE[id]};
+ return {id,act,client,title,request,brief,programBrief,files,fileDescriptions,hints:notes.slice(0,2),solutionNote:notes[2],kind,credits:({1:200,2:350,3:550})[act],xp:({1:80,2:130,3:200})[act],choices:DIALOGUE[id]};
 }
 const SOURCE_RULES:Record<string,{file:string;copy:Localized}>={
  'florist-stock':{file:'inventory.csv',copy:L('꽃 3종의 이름과 총 재고는 유지하고 reserved 열만 고쳐 주세요.','Keep the three flower names and stock totals; edit only reserved.','3種の花名と総在庫を残し、reserved列だけを直してください。')},

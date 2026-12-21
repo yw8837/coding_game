@@ -68,6 +68,8 @@ export function questGuidance(task:Task,guidedActive:boolean,visibleApps:readonl
  // Direct editor file selection is local to the editor, so an open window
  // does not prove the requested file is selected. Keep its switch-file action.
  // Browser navigation is also needed when the window shows a different URL.
- const needsDestination=!guidedActive&&(!!task.file||(!!task.url&&task.url!==browserUrl));
+ // A contract shows the working filename for orientation, but opening the
+ // contract again can't switch the selected file inside its own work pane.
+ const needsDestination=!guidedActive&&((target==='editor'&&!!task.file)||(!!task.url&&task.url!==browserUrl));
  return {target,targetVisible,showAction:!targetVisible||needsDestination||(!guidedActive&&!!task.command)||!!task.next};
 }

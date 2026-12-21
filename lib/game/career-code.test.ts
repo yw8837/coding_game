@@ -4,10 +4,22 @@ import {act,createGame,runCommand,type GameState} from './engine.ts';
 import {careerFiles,careerRoot,careerFresh} from './career.ts';
 import {evaluateCareer,exampleSolution} from './career-evaluation.ts';
 import {CAREER_CODE_IDS,CAREER_CODE_FILE,CAREER_CODE_MODE_FILE,allowedCareerFile,careerCodeMode,careerCodeModeSafe,careerCodeSpec,runCareerCode} from './career-code.ts';
+import {currentTask} from './workflow.ts';
+import {CAREER_JOBS} from './career-content.ts';
+import {customerProbes} from './career-probes.ts';
 import {deliveredCareerValid} from './career-legacy-validation.ts';
 import {readSave,writeSave} from './save.ts';
 
 const solutions:Record<string,string[]>={
+ 'market-filter':[
+  'function solve(input) { return input.products.filter(p => p.stock > 0 && p.fresh).map(p => p.name); }',
+  'function solve(input) { const shelf = []; for (const p of input.products) { if (!p.fresh || p.stock < 1) continue; shelf.push(p.name); } return shelf; }'],
+ 'school-sort':[
+  'function solve(input) { return input.scores.toSorted((a,b) => b.score-a.score || (a.name<b.name ? -1 : a.name>b.name ? 1 : 0)).map(row => row.name); }',
+  'function solve(input) { const rows = input.scores; rows.sort((a,b) => a.name<b.name ? -1 : a.name>b.name ? 1 : 0); rows.sort((a,b) => b.score-a.score); const names=[]; for(const row of rows) names.push(row.name); return names; }'],
+ 'bookstore-invoice':[
+  'function solve(input) { const subtotal = input.items.reduce((n, item) => n + item.unit * item.quantity, 0); const discount = subtotal >= 15000 ? 2000 : 0; const taxBase = subtotal - discount; const tax = Math.floor(taxBase / 10); return {subtotal, discount, taxBase, tax, total: taxBase + tax}; }',
+  'function solve(input) { let n = 0; for(const row of input.items) n += row.quantity * row.unit; let coupon = 0; if(n > 14999) coupon = 2000; const base = n - coupon; const tax = (base - base % 10) / 10; return {tax:tax,total:base+tax,discount:coupon,taxBase:base,subtotal:n}; }'],
  'bakery-price':[
   'function solve(input) { return Math.floor(input.quantity / 6) * 10000 + input.quantity % 6 * 1800; }',
   'function solve(input) { let n = input.quantity; let total = 0; while (n >= 6) { total += 10000; n -= 6; } return total + n * 1800; }'],
@@ -40,7 +52,90 @@ function codeFiles(id:string,source:string):Record<string,string>{return {...exa
 function afterCafe(){const state=createGame();state.completed=[0,1,2];state.gameplay.openingCelebrated=true;state.credits=2000;return state;}
 function roundtrip(state:GameState){let raw='';writeSave({setItem(_key,value){raw=value;}},state);return readSave(raw);}
 
-test('nine jobs accept distinct loop, conditional and array implementations without source matching and retain scene check values',()=>{
+
+test('only listed JavaScript jobs have a contract or run a customer case',()=>{
+ for(const id of ['constructor','toString','__proto__','museum-layout','missing-job']){
+  assert.equal(careerCodeSpec(id),null);
+  assert.equal(allowedCareerFile(id,CAREER_CODE_FILE),false);
+  assert.equal(runCareerCode(id,'function solve(input) { return 0; }','{}').steps,0);
+ }
+});
+
+test('JavaScript objectives keep the customer problem and name the active file in every language',()=>{
+ for(const id of CAREER_CODE_IDS){
+  const job=CAREER_JOBS.find(j=>j.id===id)!;
+  let state=afterCafe();
+  state.gameplay.career.completed=CAREER_JOBS.filter(j=>j.act<job.act).map(j=>j.id);
+  state=act(state,{type:'career-accept',id});
+  state=act(state,{type:'career-inspect',id});
+  state=act(state,{type:'career-code-mode',id,mode:'javascript'});
+  const task=currentTask(state);
+  assert.equal(task.id,'career-edit',id);
+  assert.equal(task.file,'solution.js',id);
+  for(const lang of ['ko','en','ja','zh'] as const){
+   const goal=task.localized!.objective![lang];
+   assert.ok(goal.includes(job.request[lang])&&goal.includes('solution.js'),id+' '+lang);
+   assert.doesNotMatch(goal,/\.json/);
+   if(lang!=='ko')assert.doesNotMatch(goal,/[가-힣]/);
+  }
+  state=act(state,{type:'career-code-mode',id,mode:'config'});
+  assert.notEqual(currentTask(state).file,'solution.js');
+ }
+});
+
+test('each customer pair exposes a real difference and can be fixed in two ways',()=>{
+ assert.equal(customerProbes('not-a-job'),null);
+ for(const id of CAREER_CODE_IDS){
+  const pair=customerProbes(id)!;
+  assert.equal(pair.length,2);
+  const starter=careerCodeSpec(id)!.starter;
+  const results=pair.map(example=>{
+   for(const lang of ['ko','en','ja','zh'] as const)assert.ok(example.label[lang].trim());
+   const raw=JSON.stringify(example.input);
+   const run=runCareerCode(id,starter,raw);
+   assert.equal(run.error,null,id+' '+raw);
+   for(const code of solutions[id])assert.equal(runCareerCode(id,code,raw).passed,true,id);
+   return run.passed;
+  });
+  assert.equal(results.filter(Boolean).length,1,id);
+ }
+});
+
+test('District 2 JavaScript shows the same customer counters and checks the original documents',()=>{
+ for(const [id,path] of [['market-filter','products.csv'],['school-sort','scores.csv'],['bookstore-invoice','items.csv']]){
+  const files=codeFiles(id,solutions[id][0]);
+  const scene=evaluateCareer(id,files),original=evaluateCareer(id,exampleSolution(id));
+  assert.deepEqual(scene.counter,original.counter,id);
+  assert.ok(scene.checks.length>original.checks.length+4,id);
+  assert.equal(evaluateCareer(id,{...files,[path]:files[path].split('\n').slice(0,3).join('\n')}).passed,false);
+  const spec=careerCodeSpec(id)!;
+  const trial=runCareerCode(id,spec.starter,JSON.stringify(spec.sample));
+  assert.equal(trial.passed,false,id);
+  assert.equal(trial.error,null,id);
+  for(const language of ['ko','en','ja','zh'] as const){
+   for(const copy of [spec.contract,spec.hint,trial.diagnosis!]){
+    assert.ok(copy[language].length>5);
+    if(language!=='ko')assert.doesNotMatch(copy[language],/[가-힣]/);
+    if(language==='zh')assert.match(copy[language],/[\u4e00-\u9fff]/);
+   }
+  }
+ }
+});
+
+test('additional inputs have bounded, documented fields and do not rely on the example data',()=>{
+ for(const [id,ok,bad] of [
+  ['market-filter',{products:[{name:'oats',stock:1,fresh:true}]},{products:[{name:'oats',stock:-1,fresh:'true'}]}],
+  ['school-sort',{scores:[{name:'Nina',score:5}]},{scores:[{name:'Joe',score:2},{name:'Joe',score:3}]}],
+  ['bookstore-invoice',{items:[{unit:19999,quantity:1}]},{items:[{unit:50,quantity:1.5}]}],
+ ] as const){
+  assert.equal(runCareerCode(id,solutions[id][0],JSON.stringify(ok)).passed,true);
+  assert.equal(runCareerCode(id,solutions[id][0],JSON.stringify(bad)).input,null);
+  assert.equal(runCareerCode(id,solutions[id][1],JSON.stringify({[Object.keys(ok)[0]]:[]})).passed,true);
+ }
+});
+
+test('twelve jobs accept distinct loop, conditional and array implementations without source matching and retain scene check values',()=>{
+ assert.equal(CAREER_CODE_IDS.length,12);
  for(const id of CAREER_CODE_IDS){
   const original=evaluateCareer(id,exampleSolution(id));
   for(const source of solutions[id]){
@@ -55,6 +150,19 @@ test('nine jobs accept distinct loop, conditional and array implementations with
 
 test('boundary inputs reject canned fixture answers and nearly correct policies',()=>{
  const bad:Record<string,string[]>={
+  'market-filter':[
+   'function solve(input) { return ["apple","carrot","bread"]; }',
+   'function solve(input) { return input.products.filter(item=>item.name!=="milk"&&item.name!=="candy").map(item=>item.name); }',
+   'function solve(input) { return input.products.filter(item=>item.fresh && item.stock>=0).map(item=>item.name); }'],
+  'school-sort':[
+   'function solve(input) { return input.scores[0].name==="Zed"?["Ari","Zed"]:["Mina","Jo","Ari"]; }',
+   'function solve(input) { return input.scores.toSorted((a,b)=>b.score-a.score).map(row=>row.name); }',
+   'function solve(input) { return input.scores.map(row=>row.name).sort(); }'],
+  'bookstore-invoice':[
+   'function solve(input) { return {subtotal:17600,discount:2000,taxBase:15600,tax:1560,total:17160}; }',
+   solutions['bookstore-invoice'][0].replace(">= 15000","> 15000"),
+   solutions['bookstore-invoice'][0].replace("Math.floor","Math.round"),
+   solutions['bookstore-invoice'][0].replace("taxBase / 10","subtotal / 10")],
   'bakery-price':['function solve(input) { return 10000; }','function solve(input) { if (input.quantity === 0) return 0; if (input.quantity === 1) return 1800; if (input.quantity === 3) return 5400; if (input.quantity === 6) return 10000; return 13600; }','function solve(input) { return Math.floor(input.quantity / 5) * 8200 + input.quantity % 5 * 1800; }'],
   'library-loans':['function solve(input) { return input.borrowed === 2; }','function solve(input) { return input.borrowed + input.requested < 3 && input.overdueDays === 0; }','function solve(input) { return input.borrowed + input.requested <= 3; }'],
   'contacts-clean':['function solve(input) { return ["luna@example.test", "jun@example.test"]; }','function solve(input) { return input.emails.map(email => email.trim().toLowerCase()).filter(email => email !== ""); }'],

@@ -181,6 +181,100 @@ def inspect(p,w,lang,name,index):
     return before
 
 
+# Independent alternatives entered through the same editor as the player.
+programs={
+    'market-filter':'''function solve(input) {
+  const shelf = [];
+  for (const p of input.products) {
+    if (p.fresh && p.stock > 0) shelf.push(p.name);
+  }
+  return shelf;
+}''',
+    'school-sort':'''function solve(input) {
+  return input.scores.toSorted((a, b) =>
+    b.score - a.score || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  ).map(student => student.name);
+}''',
+    'bookstore-invoice':'''function solve(input) {
+  let subtotal = 0;
+  for (const item of input.items) subtotal += item.unit * item.quantity;
+  const discount = subtotal < 15000 ? 0 : 2000;
+  const taxBase = subtotal - discount;
+  const tax = Math.floor(taxBase / 10);
+  return {subtotal, discount, taxBase, tax, total: taxBase + tax};
+}''',
+}
+
+
+def try_program(p,w,lang,name):
+    """Real alternate route, then resume the guided path on the same documents."""
+    get=w.get_by_test_id
+    get('career-use-javascript').click()
+    editor=get('career-js-editor').locator('textarea')
+    probe=get('customer-probes')
+    outcome=get('customer-probe-result')
+    expect(get('career-code-save')).to_be_disabled()
+    expect(editor).to_have_value(re.compile(r'function solve'))
+    starter=editor.input_value()
+    brief=w.locator('.career-request > p').first
+    expect(brief).to_contain_text('solution.js')
+    expect(brief).not_to_contain_text('.json')
+    task=p.locator('#mission-sidebar .quest-goal')
+    expect(task).to_contain_text('solution.js')
+    expect(p.get_by_test_id('quest-open-app')).to_have_count(0)
+    expect(task).not_to_contain_text('.json')
+    manual_input=get('career-code-input').input_value()
+    before=state(p)
+    for i in (0,1):
+        get('customer-probe-'+str(i)).click()
+    expect(probe.locator('[data-result=pass]')).to_have_count(1)
+    expect(probe.locator('[data-result=retry]')).to_have_count(1)
+    probe.locator('[data-result=retry]').click()
+    expect(outcome).to_have_attribute('data-passed','false')
+    if lang!='ko':
+        assert not re.search('[가-힣]',probe.inner_text())
+    assert state(p)==before and editor.input_value()==starter
+    if name=='market-filter':
+        probe.scroll_into_view_if_needed()
+        p.screenshot(path=str(out/f'{lang}-shelf-before.png'),animations='disabled')
+    editor.fill(programs[name])
+    expect(get('career-code-test')).to_be_disabled()
+    expect(get('career-use-config')).to_be_disabled()
+    expect(outcome).to_have_count(0)
+    for i in (0,1):
+        get('customer-probe-'+str(i)).click()
+        expect(outcome).to_have_attribute('data-passed','true')
+    expect(probe.locator('[data-result=pass]')).to_have_count(2)
+    assert get('career-code-input').input_value()==manual_input and state(p)==before
+    assert not get('career-deliver').count()
+    if name=='market-filter':
+        probe.scroll_into_view_if_needed()
+        p.screenshot(path=str(out/f'{lang}-shelf-draft.png'),animations='disabled')
+    get('career-code-save').click()
+    expect(get('career-code-test')).to_be_enabled()
+    get('career-code-test').click()
+    wait_saved(p,'proofs.'+name+'.passed',True)
+    assert state(p)['credits']==before['credits']
+    expect(task).not_to_contain_text('.json')
+    expect(task).not_to_contain_text('solution.js')
+    get('career-scenario-toggle').click()
+    for option in get('career-scenario-select').locator('option').all():
+        get('career-scenario-select').select_option(option.get_attribute('value'))
+        get('career-scenario-run').click()
+        expect(get('career-scenario-result')).to_have_class('career-scenario-ticket matched')
+    get('career-scenario-toggle').click()
+    w.get_by_role('tab').first.click()
+    get('career-use-config').click()
+    expect(get('career-learning-input')).to_be_visible()
+    expect(brief).to_contain_text('.json')
+    expect(task).to_contain_text('.json')
+    expect(get('career-deliver')).to_have_count(0)
+    get('career-use-javascript').click()
+    expect(editor).to_have_value(programs[name])
+    get('career-use-config').click()
+    expect(get('career-learning-input')).to_be_visible()
+
+
 def edit(p,w,lang,name,index):
     get=w.get_by_test_id
     for _ in range(len(values[name])+1):
@@ -308,6 +402,8 @@ with sync_playwright() as pw:
             for index,name in enumerate(values):
                 print(lang,index+1,name,flush=True)
                 before=inspect(p,w,lang,name,index)
+                if name in programs:
+                    try_program(p,w,lang,name)
                 cases+=edit(p,w,lang,name,index)
                 assert state(p)['credits']==before['credits']
                 w.get_by_test_id('career-reply-'+('care' if index%2==0 else 'craft')).check()
@@ -317,7 +413,7 @@ with sync_playwright() as pw:
             publish(p,w,lang)
             assert not errors,errors
             reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,
-                realClientScenarios=18,correctedCaseRuns=cases,simulationPaysNoRewards=True,
+                realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
                 uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))

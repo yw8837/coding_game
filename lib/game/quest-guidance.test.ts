@@ -62,6 +62,14 @@ test('real commands and next-chapter actions remain actionable when their apps a
  assert.equal(guidance({...base,app:'career'},openWindow([],'career',bounds),true).target,'career');
 });
 
+test('a visible contract already owns its file but a direct editor still needs file navigation',()=>{
+ const task:Task={...currentTask(createGame()),app:'career',file:'solution.js'};
+ const windows=openWindow([],'career',bounds);
+ assert.equal(guidance(task,windows).showAction,false);
+ assert.equal(guidance(task,windows.map(w=>({...w,minimized:true}))).showAction,true);
+ assert.equal(guidance({...task,app:'editor'},openWindow([],'editor',bounds)).showAction,true);
+});
+
 test('multiple covering windows and viewport resize use current bounds without persisted visibility',()=>{
  let windows:WindowState[]=openWindow([],'messages',bounds).map(window=>({...window,mode:'maximized' as const}));
  windows=openWindow(windows,'editor',bounds).map(window=>window.id==='editor'?{...window,mode:'left'}:window);

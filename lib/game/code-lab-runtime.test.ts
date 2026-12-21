@@ -9,6 +9,22 @@ const source=(body:string)=>`function solve(input) {\n${body}\n}`;
 function value(body:string,input:CodeValue=null){const result=runCode(source(body),input);assert.equal(result.error,null,JSON.stringify(result.error));assert.ok(result.steps>0&&result.steps<=5000);return result.value;}
 function failure(body:string,kind:string,input:CodeValue=null){const result=runCode(source(body),input);assert.equal(result.value,null);assert.equal(result.error?.kind,kind,JSON.stringify(result));return result;}
 
+
+test('sorting uses the same limited callbacks, stays stable, and isolates player data',()=>{
+ const scores=[{name:'Bo',score:7},{name:'Lee',score:9},{name:'Ari',score:7}];
+ assert.deepEqual(value('const ordered = input.toSorted((a,b)=>b.score-a.score); return [ordered.map(row=>row.name),input[0].name];',scores),[['Lee','Bo','Ari'],'Bo']);
+ assert.deepEqual(value('const ordered = input.sort((a,b)=> b.score-a.score || (a.name<b.name ? -1 : a.name>b.name ? 1 : 0)); return [ordered.map(row=>row.name),input[0].name];',scores),[['Lee','Ari','Bo'],'Lee']);
+ assert.equal(scores[0].name,'Bo');
+ assert.deepEqual(value('return input.toSorted();',[2,10,1]),[1,10,2]);
+ assert.deepEqual(value('return input.sort();',['Jo','Mina','Ari']),['Ari','Jo','Mina']);
+ assert.deepEqual(value('return input.sort((a,b)=>a-b);',[]),[]);
+ assert.deepEqual(value('const nums=input.toSorted((a,b)=>a-b);nums.push(4);return input;',[3,1]),[3,1]);
+ failure('return input.sort(3);','runtime',[2,1]);
+ failure('return input.sort((a,b)=>a<b);','runtime',[2,1]);
+ failure('return input.sort((a,b)=>{while(true){} return 0;});','budget',[2,1]);
+ failure('const cmp=(a,b)=>{input.sort(cmp);return a-b;};return input.sort(cmp);','unsupported',[2,1]);
+});
+
 test('all authored Coding Lab reference solutions evaluate actual changing inputs',()=>{
  for(const job of LAB_JOBS)for(const seed of [1,17,9999])for(const row of job.cases(seed)){
   const result=runCode(job.solution,row.input);assert.equal(result.error,null,job.id+': '+JSON.stringify(result.error));assert.deepEqual(result.value,row.expected,job.id);

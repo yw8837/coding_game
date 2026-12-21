@@ -1,14 +1,18 @@
+import {readCareerCsv as csv,sameRecords as sameRows} from './career-csv.ts';
+import {SHOP_CODE_IDS,shopCodeId,shopCodeSpecs,shopExpected,validShopInput,shopDiagnosis} from './career-shop-code.ts';
+import {shopTrials} from './career-shop-trials.ts';
 import {careerCheckCopy} from './career-check-copy.ts';
 import {archiveCounter,festivalCounter,type ClientCounter} from './career-counter.ts';
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
 import {runCode,type CodeValue,type CodeError,type CodeResult} from './code-lab-runtime.ts';
 import type {CareerCheck,CareerEvaluation} from './career-evaluation.ts';
 
-export const CAREER_CODE_IDS=['bakery-price','library-loans','contacts-clean','delivery-fees','photo-cache','transit-logs','archive-backup','tutor-timezone','festival-report'] as const;
+export const CAREER_CODE_IDS=['bakery-price','library-loans','contacts-clean',...SHOP_CODE_IDS,'delivery-fees','photo-cache','transit-logs','archive-backup','tutor-timezone','festival-report'] as const;
 export const CAREER_CODE_FILE='solution.js',CAREER_CODE_MODE_FILE='solution-mode.json';
 export type CareerCodeMode='config'|'javascript';
 type Spec={contract:Localized;hint:Localized;starter:string;sample:CodeValue};
 const specs:Record<string,Spec>={
+ ...shopCodeSpecs,
  'bakery-price':{contract:L('input.quantity: 0~1,000 사이의 정수. 출력: 합계 숫자. 빵 6개 묶음은 10,000원, 나머지 낱개는 1,800원입니다.','input.quantity: integer 0–1,000. Return the numeric total: each six-roll box costs 10,000; leftover singles cost 1,800.','input.quantity: 0〜1,000の整数。合計数値を返します。6個入りは10,000、残りの単品は1,800です。'),hint:L('몫과 나머지로 상자와 낱개를 나누거나, 6개씩 빼는 반복문을 써 보세요.','Split boxes and singles with division and remainder, or subtract six in a loop.','商と余りで箱と単品を分けるか、6個ずつ引くループを使います。'),starter:'function solve(input) {\n  return input.quantity * 1800;\n}\n',sample:{quantity:8}},
  'library-loans':{contract:L('input.borrowed, requested: 0~50 정수. overdueDays: 0~365 정수. 출력: boolean. 합계가 3권 이하이고 연체일이 0이면 true입니다.','input.borrowed and requested: integers 0–50; overdueDays: integer 0–365. Return true only when the total is at most three books and there are zero overdue days.','input.borrowedとrequested: 0〜50の整数。overdueDays: 0〜365の整数。合計3冊以下で延滞0日のときだけtrueを返します。'),hint:L('권수 경계는 3도 포함합니다. 연체 조건과 권수 조건을 함께 확인하세요.','The boundary includes three. Combine the book limit with the overdue condition.','境界は3も含みます。冊数条件と延滞条件を合わせます。'),starter:'function solve(input) {\n  return input.borrowed + input.requested < 3;\n}\n',sample:{borrowed:2,requested:1,overdueDays:0}},
  'contacts-clean':{contract:L('input.emails: 최대 30개의 문자열. 출력: 문자열 배열. 앞뒤 공백 제거→소문자→빈 주소 제거→중복 제거. 첫 등장 순서를 유지합니다.','input.emails: up to 30 strings. Return an array: trim, lowercase, remove blanks and duplicates, retaining first-occurrence order.','input.emails: 最大30の文字列。前後空白を除去→小文字化→空欄と重複を除去した配列を、初出順で返します。'),hint:L('trim()과 toLowerCase()를 적용한 뒤, includes()로 이미 넣은 주소인지 확인해 보세요.','Use trim() and toLowerCase(), then includes() to check whether an address is already in the output.','trim()とtoLowerCase()後、includes()で出力済みか確認します。'),starter:'function solve(input) {\n  return input.emails;\n}\n',sample:{emails:[' LUNA@Example.test ','luna@example.test','','Jun@example.test']}},
@@ -19,10 +23,10 @@ const specs:Record<string,Spec>={
  'tutor-timezone':{contract:L('input.utc: 강사가 올린 UTC 시각 "HH:MM". input.offsetMinutes: 학생 지역의 UTC 시차(분), -720~840 사이 15의 배수. 출력: "D+1 08:00" 형식 문자열. D 뒤는 날짜 이동(-1, +0, +1), 그 뒤는 두 자리 시·분입니다.','input.utc: the teacher’s UTC time "HH:MM". input.offsetMinutes: the student’s UTC offset in minutes, a multiple of 15 from -720 to 840. Return a string such as "D+1 08:00": the day shift (-1, +0 or +1) after D, then a two-digit hour and minute.','input.utc: 講師が登録したUTC時刻"HH:MM"。input.offsetMinutes: 生徒の地域のUTC時差(分)、-720〜840の15の倍数。"D+1 08:00"形式の文字列を返します。Dの後は日付の移動(-1、+0、+1)、その後に2桁の時・分です。'),hint:L('분 단위로 바꿔 시차를 더한 뒤, 날짜는 Math.floor(합계 / 1440), 시각은 ((합계 % 1440) + 1440) % 1440으로 구하세요. 음수 나머지와 한 자리 숫자 앞의 "0"을 조심하세요(padStart는 지원하지 않아요).','Convert to minutes and add the offset. The day is Math.floor(total / 1440); the time of day is ((total % 1440) + 1440) % 1440. Watch for negative remainders, and pad single digits with "0" yourself (padStart is not supported).','分に直して時差を足し、日付はMath.floor(合計 / 1440)、時刻は((合計 % 1440) + 1440) % 1440で求めます。負の余りと、1桁の数字の前の"0"に注意してください(padStartは未対応です)。'),starter:'function solve(input) {\n  const parts = input.utc.split(\':\');\n  const hour = Number(parts[0]) + input.offsetMinutes / 60;\n  return \'D+0 \' + hour + \':\' + parts[1];\n}\n',sample:{utc:'23:00',offsetMinutes:540}},
  'festival-report':{contract:L('input.sales: 최대 30행 {booth,quantity,unit,status}. quantity 0~100, unit 0~10,000, status는 paid/pending/refunded. 출력: {totals:{부스:받은돈},paidCount:결제행수}. paid만 quantity×unit로 합산하며 행이 없으면 {totals:{},paidCount:0}.','input.sales: up to 30 rows {booth, quantity, unit, status}. quantity 0–100, unit 0–10,000; status paid/pending/refunded. Return {totals:{booth:money},paidCount:number}, summing quantity × unit for paid rows only. Empty input returns {totals:{},paidCount:0}.','input.sales: 最大30行{booth,quantity,unit,status}。quantityは0〜100、unitは0〜10,000、statusはpaid/pending/refunded。paidだけquantity×unitを合計し、{totals:{ブース:金額},paidCount:件数}を返します。空配列なら{totals:{},paidCount:0}。'),hint:L('paid 행만 남긴 뒤 부스별 누계를 만드세요. 새 부스는 0에서 시작하고 빈 목록도 반환해야 합니다.','Filter paid rows and accumulate totals by booth. Start new booths at zero and handle an empty list.','paid行だけ残しブース別に合計します。新しいブースは0から始め、空配列も処理します。'),starter:'function solve(input) {\n  return {totals: {}, paidCount: 0};\n}\n',sample:{sales:[{booth:'bread',quantity:2,unit:2000,status:'paid'},{booth:'bread',quantity:5,unit:2000,status:'pending'}]}},
 };
-export function careerCodeSpec(id:string):Spec|null{return specs[id]??null;}
+export function careerCodeSpec(id:string):Spec|null{return Object.hasOwn(specs,id)?specs[id]:null;}
 export function allowedCareerFile(id:string,path:string):boolean {
  const job=CAREER_JOBS.find(job=>job.id===id);
- return !!job&&(Object.hasOwn(job.files,path)||!!specs[id]&&(path===CAREER_CODE_FILE||path===CAREER_CODE_MODE_FILE));
+ return !!job&&(Object.hasOwn(job.files,path)||!!careerCodeSpec(id)&&(path===CAREER_CODE_FILE||path===CAREER_CODE_MODE_FILE));
 }
 export function careerCodeMode(files:Record<string,string>):CareerCodeMode {
  if(Object.hasOwn(files,CAREER_CODE_MODE_FILE)){
@@ -58,6 +62,7 @@ function cacheHeader(value:unknown):boolean {
 function validInput(id:string,input:unknown):input is CodeValue {
  if(!input||typeof input!=='object'||Array.isArray(input))return false;
  const x=input as Record<string,unknown>,integer=(v:unknown,max:number)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=max;
+ if(shopCodeId(id))return validShopInput(id,x);
  const clock=(v:unknown)=>typeof v==='string'&&CLOCK.test(v);
  if(id==='photo-cache')return cacheHeader(x.cacheControl)&&typeof x.vary==='string'&&x.vary.length<=100&&(!x.vary.trim()||x.vary.split(',').every(name=>/^[A-Za-z][A-Za-z-]{0,40}$/.test(name.trim())))&&integer(x.age,10000000)&&typeof x.sameUser==='boolean';
  if(id==='transit-logs')return Array.isArray(x.logs)&&x.logs.length<=40&&typeof x.level==='string'&&['INFO','WARN','ERROR'].includes(x.level)&&typeof x.status==='number'&&Number.isInteger(x.status)&&x.status>=100&&x.status<=599&&clock(x.from)&&clock(x.to)&&(x.from as string)<=(x.to as string)&&x.logs.every(value=>record(value)&&clock(value.time)&&typeof value.level==='string'&&['INFO','WARN','ERROR'].includes(value.level)&&typeof value.route==='string'&&/^\/[A-Za-z0-9/_-]{0,40}$/.test(value.route)&&typeof value.status==='number'&&Number.isInteger(value.status)&&value.status>=100&&value.status<=599);
@@ -75,6 +80,7 @@ function validInput(id:string,input:unknown):input is CodeValue {
 }
 export function careerExpected(id:string,input:CodeValue):CodeValue {
  const x=input as Record<string,CodeValue>;
+ if(shopCodeId(id))return shopExpected(id,x);
  if(id==='bakery-price'){const n=x.quantity as number;return Math.floor(n/6)*10000+(n%6)*1800;}
  if(id==='library-loans')return (x.borrowed as number)+(x.requested as number)<=3&&x.overdueDays===0;
  if(id==='delivery-fees')return (x.km as number)>10?'unavailable':(x.total as number)>=20000?0:2000+300*(x.km as number);
@@ -132,6 +138,7 @@ function faultHint(error:CodeError):Localized {
 /** Wrong-answer patterns for the CR-04 jobs. Points at the rule, never at a full solution. */
 function answerHint(id:string,input:CodeValue,want:CodeValue,actual:CodeValue|null):Localized|null {
  const x=input as Record<string,CodeValue>;
+ if(shopCodeId(id))return shopDiagnosis(id,x,want,actual);
  if(id==='photo-cache'){
   const target=want as {maxAge:number;action:string},header=x.cacheControl as string;
   if(!record(actual)||typeof actual.maxAge!=='number'||!['reuse','refetch'].includes(actual.action as string))return L('{maxAge: 숫자, action: "reuse" 또는 "refetch"} 형태로 반환하세요.','Return {maxAge: number, action: "reuse" or "refetch"}.','{maxAge: 数値, action: "reuse"または"refetch"}の形で返してください。');
@@ -189,27 +196,15 @@ function run(id:string,source:string,input:CodeValue):CareerCodeRun {
 }
 export function runCareerCode(id:string,source:string,inputText:string):CareerCodeRun {
  try{
-  if(!specs[id]||inputText.length>4000)throw Error('Choose a supported job and at most 4,000 input characters.');
+  if(!careerCodeSpec(id)||inputText.length>4000)throw Error('Choose a supported job and at most 4,000 input characters.');
   const input:unknown=JSON.parse(inputText);if(!validInput(id,input))throw Error('Input does not match this job’s documented fields and limits.');
   return run(id,source,input);
  }catch(error){return {input:null,expected:null,actual:null,error:{kind:'runtime',message:error instanceof Error?error.message:'Invalid input'},steps:0,passed:false,diagnosis:INPUT_HINT};}
 }
-/** The same bounded CSV grammar as the config route; rows are data, never code. */
-function csv(source:string,columns:string[]):Record<string,string>[] {
- const lines=source.split(/\r?\n/);while(lines.at(-1)==='')lines.pop();if(lines.length<2||lines.length>101)throw Error('CSV needs 1–100 rows');
- const cells=(line:string)=>{const out:string[]=[];let cell='',quoted=false,closed=false;
-  for(let i=0;i<line.length;i++){const ch=line[i];if(quoted){if(ch==='"'){if(line[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=ch;}else if(ch===','){out.push(cell);cell='';closed=false;}else if(ch==='"'){if(cell||closed)throw Error('misplaced quote');quoted=true;}else{if(closed&&ch.trim())throw Error('text after quote');if(!closed)cell+=ch;}}
-  if(quoted)throw Error('unclosed quote');out.push(cell);return out;};
- const headers=cells(lines[0]);if(new Set(headers).size!==headers.length||!headers.every(h=>/^[A-Za-z][A-Za-z0-9]*$/.test(h))||!columns.every(h=>headers.includes(h)))throw Error('missing CSV columns');
- return lines.slice(1).map(line=>{const values=cells(line);if(values.length!==headers.length)throw Error('CSV column count');return Object.fromEntries(headers.map((h,i)=>[h,values[i]]));});
-}
-function sameRows(rows:Record<string,string>[],original:Record<string,string>[],columns:string[],numbers:string[]=[]):boolean {
- const signature=(values:Record<string,string>[])=>JSON.stringify(values.map(row=>JSON.stringify(columns.map(key=>numbers.includes(key)?Number(row[key]):row[key]))).sort());return signature(rows)===signature(original);
-}
 const display=(value:unknown)=>typeof value==='string'?value:JSON.stringify(value)??'null';
 /** Builds legacy scene checks first, then behavior checks on varied inputs. */
 export function evaluateCareerCode(id:string,files:Record<string,string>):CareerEvaluation {
- if(!specs[id])throw Error('JavaScript mode is unavailable for this job');
+ if(!careerCodeSpec(id))throw Error('JavaScript mode is unavailable for this job');
  const source=files[CAREER_CODE_FILE];if(typeof source!=='string'||source.length>12000)throw Error('solution.js is required and limited to 12,000 characters');
  const checks:CareerCheck[]=[];
  let counter:ClientCounter|undefined;
@@ -221,7 +216,15 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
  };
  const result=(input:CodeValue)=>{last=run(id,source,input);return last.error?failure(last.error):last.actual;};
  const cases:CodeValue[]=[];
- if(id==='bakery-price'){
+ if(shopCodeId(id)){
+  const plan=shopTrials(id,files,result);
+  counter=plan.scene.counter;
+  for(const entry of plan.scene.cases){
+   const expected=display(entry.expected),actual=display(entry.actual);
+   checks.push({name:entry.name,expected,actual,passed:expected===actual});
+  }
+  cases.push(...plan.cases);
+ }else if(id==='bakery-price'){
   [0,6,8].forEach((n,i)=>add(`${n}개 합계`,`${n} rolls total`,`${n}個合計`,[0,10000,13600][i],result({quantity:n})));
   add('낱개 1개','One single','単品1個',1800,result({quantity:1}));add('상자 미만 3개','Three singles below a full box','1箱未満の単品3個',5400,result({quantity:3}));
   for(const quantity of [2,4,5,7,10,11,12,13,17,18,29,37,61,101,1000])cases.push({quantity});

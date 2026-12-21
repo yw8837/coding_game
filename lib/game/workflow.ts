@@ -5,7 +5,7 @@ import {lessonFacts} from './lesson.ts';
 import {PROJECT,REPO_URL,MISSIONS} from './content.ts';
 import {setupReadiness} from './setup.ts';
 import {careerCurrent,careerFresh,careerNext,careerFiles} from './career.ts';
-import {careerCodeModeSafe} from './career-code.ts';
+import {careerCodeModeSafe,careerCodeSpec,CAREER_CODE_FILE} from './career-code.ts';
 import {careerRouteReady,careerActCount,CAREER_ACT_TARGET} from './career-progress.ts';
 import {releaseReadiness} from './release.ts';
 import {projectGoal,projectBuildGoal} from './release-guidance.ts';
@@ -78,8 +78,20 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
   }
   if(!job||c.completed.includes(job.id))return chooseClient(c.completed,next?.act??1);
   if(!c.inspected.includes(job.id))return career('career-inspect',1,l('현재 결과에서 문제 찾기','Inspect the current result','現在の結果を確認する'),l('의뢰 센터에서 손님이 겪은 상황을 재현하세요. 추적할 상황을 고르고 파일을 여세요.','In Contracts, reproduce the customer’s problem. Pick a case to track and open the files.','依頼センターで問題を再現し、追跡する場面を選んでファイルを開きましょう。','在委托中心重现顾客遇到的问题。选择要跟踪的情境，然后打开文件。'));
-  if(!careerFresh(s,job.id))return career('career-edit',2,l('파일을 고치고 결과 검사하기','Edit the files and run checks','ファイルを直して検査する'),l('의뢰 센터에서 파일을 수정한 뒤 검사 실행을 누르세요. 막히면 단계별 힌트를 볼 수 있어요.','Edit the files in Contracts and run checks. Step-by-step hints are available if you get stuck.','依頼センターでファイルを編集して検査しましょう。困ったら段階別のヒントを使えます。'));
-  return career('career-deliver',4,l('고객에게 답하고 전달하기','Reply and deliver','返信して納品する'),l('검사를 통과했어요. 의뢰 센터에서 고객에게 보낼 답장을 고르고 전달하세요.','Checks passed. Choose your reply to the client and deliver in Contracts.','検査に合格しました。依頼センターで返信を選んで納品しましょう。'));
+  const javascript=!!careerCodeSpec(job.id)&&careerCodeModeSafe(careerFiles(s,job.id))==='javascript';
+  const fresh=careerFresh(s,job.id);
+  if(javascript&&!fresh){
+   const title=l('두 손님 결과 비교하기','Compare two cases','2つの結果を比べる','对比两种结果');
+   const detail=l('초안으로 손님 두 명의 결과를 비교해 보세요. 고친 코드를 저장하고 의뢰 검사를 실행하면 다른 주문도 확인해요.',
+    'Try both cases on your draft. Save your changes and check the job to test other orders.',
+    '下書きで2つの結果を比べよう。コードを保存し、依頼検査で他のケースも確かめられます。',
+    '用草稿对比两种情况。保存代码后运行委托检查，还会测试其他订单。');
+   return step('career-edit',2,title.ko,detail.ko,'career',{file:CAREER_CODE_FILE,localized:{title,detail,objective:job.programBrief}});
+  }
+  if(!fresh)return career('career-edit',2,l('파일을 고치고 결과 검사하기','Edit the files and run checks','ファイルを直して検査する'),l('의뢰 센터에서 파일을 수정한 뒤 검사 실행을 누르세요. 막히면 단계별 힌트를 볼 수 있어요.','Edit the files in Contracts and run checks. Step-by-step hints are available if you get stuck.','依頼センターでファイルを編集して検査しましょう。困ったら段階別のヒントを使えます。'));
+  const deliver=career('career-deliver',4,l('고객에게 답하고 전달하기','Reply and deliver','返信して納品する'),l('검사를 통과했어요. 의뢰 센터에서 고객에게 보낼 답장을 고르고 전달하세요.','Checks passed. Choose your reply to the client and deliver in Contracts.','検査に合格しました。依頼センターで返信を選んで納品しましょう。'));
+  if(deliver.localized)deliver.localized.objective=deliver.localized.detail;
+  return deliver;
  }
  const m=s.mission,r=s.repo,server=s.machines.server,fs=projectFiles(s),facts=lessonFacts(s);
  if(s.completed.includes(m))return step('complete',5,m<2?'지우의 다음 메시지 받기':s.gameplay.openingCelebrated?'동네 해결사 엔딩 달성!':'마지막 할 일 · OPEN 간판 켜기',m<2?'의뢰가 전달됐어요. 다음 메시지를 열어 이어서 도와주세요.':s.gameplay.openingCelebrated?'카페가 문을 열었어요. 성취를 확인하거나 연습 의뢰에 도전해 보세요.':'카페의 세 가지 준비가 끝났어요. 초대장을 열고 문을 열어 주세요.',m<2?'messages':'achievements',{next:m<2});

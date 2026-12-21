@@ -1,3 +1,5 @@
+import {readCareerCsv,sameRecords,csvNumber,type Row} from './career-csv.ts';
+import {marketScene,schoolScene,invoiceScene} from './career-shop-scenes.ts';
 import {careerCheckCopy} from './career-check-copy.ts';
 import {archiveCounter,festivalCounter,type ClientCounter} from './career-counter.ts';
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
@@ -5,7 +7,6 @@ import {careerCodeMode,careerCodeSpec,evaluateCareerCode} from './career-code.ts
 /** `hint` is a localized next step, set only on failed JavaScript-mode checks. */
 export type CareerCheck={name:Localized;passed:boolean;expected:string;actual:string;hint?:Localized};
 export type CareerEvaluation={counter?:ClientCounter;passed:boolean;checks:CareerCheck[];preview:{label:Localized;value:string}[]};
-type Row=Record<string,string>;
 function display(value:unknown):string{return typeof value==='string'?value:JSON.stringify(value)??'null';}
 type CustomerCase={name:Localized;expected:unknown;actual:unknown;clue?:string};
 function proof(cases:CustomerCase[]):CareerEvaluation {
@@ -31,29 +32,8 @@ function text(value:unknown,allowed?:string[]):string {if(typeof value!=='string
 function flag(value:unknown):boolean {if(typeof value!=='boolean')throw new Error('true or false required');return value;}
 function obj(value:unknown):Record<string,unknown> {if(!value||Array.isArray(value)||typeof value!=='object')throw new Error('object required');return value as Record<string,unknown>;}
 function json(files:Record<string,string>,path:string):Record<string,unknown>{return obj(JSON.parse(files[path]));}
-function csvNumber(value:string):number {if(!/^\d+(?:\.\d+)?$/.test(value))throw new Error('invalid numeric cell');return numeric(Number(value));}
-/** Bounded CSV: quoted commas and doubled quotes are supported; multiline cells are not. */
-function csv(files:Record<string,string>,path:string,required:string[]):Row[] {
- const lines=files[path].split(/\r?\n/);while(lines.at(-1)==='')lines.pop();if(lines.length<2||lines.length>101)throw new Error('CSV needs 1–100 rows');
- const cells=(line:string):string[]=>{
-  const output:string[]=[];let cell='',quoted=false,closed=false;
-  for(let i=0;i<line.length;i++){
-   const ch=line[i];
-   if(quoted){if(ch==='"'){if(line[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=ch;}
-   else if(ch===','){output.push(cell);cell='';closed=false;}
-   else if(ch==='"'){if(cell||closed)throw new Error('misplaced quote');quoted=true;}
-   else{if(closed&&ch.trim())throw new Error('text after quote');if(!closed)cell+=ch;}
-  }
-  if(quoted)throw new Error('unclosed quote');output.push(cell);return output;
- };
- const headers=cells(lines[0]);if(new Set(headers).size!==headers.length||!headers.every(h=>/^[A-Za-z][A-Za-z0-9]*$/.test(h))||!required.every(h=>headers.includes(h)))throw new Error('missing CSV columns');
- return lines.slice(1).map(line=>{const values=cells(line);if(values.length!==headers.length)throw new Error('CSV column count');return Object.fromEntries(headers.map((h,i)=>[h,values[i]]));});
-}
+const csv=(files:Record<string,string>,path:string,columns:string[])=>readCareerCsv(files[path],columns);
 function row(rows:Row[],field:string,value:string):Row {const matches=rows.filter(r=>r[field]===value);if(matches.length!==1)throw new Error('missing or duplicate record');return matches[0];}
-function sameRecords(actual:Row[],expected:Row[],columns:string[],numbers:string[]=[]):boolean {
- const signature=(rows:Row[])=>JSON.stringify(rows.map(r=>JSON.stringify(columns.map(column=>numbers.includes(column)?csvNumber(r[column]):r[column]))).sort());
- return signature(actual)===signature(expected);
-}
 function time(value:string):number {const m=value.match(/^(\d{2}):(\d{2})$/);if(!m||+m[1]>23||+m[2]>59)throw new Error('HH:MM required');return +m[1]*60 + +m[2];}
 function attributes(tag:string):Record<string,string> {
  const attrs:Record<string,string>={};const body=tag.replace(/^<\w+\s*|\/?\s*>$/g,'');
@@ -174,24 +154,18 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
      return {name:r.name,stock,fresh:isFresh,offered:(operator==='>'?stock>value:stock>=value)&&(!fresh||isFresh)};
     });
     const selected=products.filter(item=>item.offered).map(item=>item.name);
-    counter={kind:id,products};
-    ['apple','carrot','bread'].forEach(name=>add(`${name} 판매 가능`,`${name} available`,`${name}販売可能`,name,selected.find(item=>item===name)??'missing'));
-    add('판매 상품 수','Available item count','販売商品数',3,selected.length);
-    add('원본 상품 기록 유지','Keep original product records','元の商品記録を維持',true,unchanged('products.csv',['name','stock','fresh'],['stock']));
-    // A count of four cannot tell the shopkeeper which exclusion failed.
-    for(const name of ['milk','candy']){
-     cases.push({name:L(`${name} 진열 중`,`${name} on display`,`${name}を陳列中`,`${name}正在上架`),expected:false,actual:selected.includes(name)});
-    }
-    break;
+    const scene=marketScene(products,selected,unchanged('products.csv',['name','stock','fresh'],['stock']));
+    counter=scene.counter;cases.push(...scene.cases);break;
    }
    case 'school-sort':{
     const c=json(files,'sort.json'),field=text(c.field,['score']),direction=text(c.direction,['asc','desc']),tie=text(c.tie,['name']);
     const compare=(a:Row,b:Row)=>{const difference=csvNumber(a[field])-csvNumber(b[field]);return (direction==='desc'?-difference:difference)||(a[tie]<b[tie]?-1:a[tie]>b[tie]?1:0);};
-    const scores=csv(files,'scores.csv',['name','score']);scores.forEach(r=>csvNumber(r.score));const sorted=[...scores].sort(compare);
-    counter={kind:id,scores:sorted.slice(0,3).map(row=>csvNumber(row.score))};
-    ['Mina','Jo','Ari'].forEach((name,i)=>add(`순위 ${i+1}`,`Rank ${i+1}`,`順位${i+1}`,name,sorted[i]?.name??'missing'));
-    const tied=[{name:'Zed',score:'80'},{name:'Ari',score:'80'}].sort(compare);add('80점 동점 순서','Tie at 80','80点同点の順番','Ari,Zed',tied.map(r=>r.name).join(','));
-    add('원본 이름과 점수 유지','Keep original names and scores','元の名前と点数を維持',true,unchanged('scores.csv',['name','score'],['score']));break;
+    const scores=csv(files,'scores.csv',['name','score']);
+    const ranked=[...scores].sort(compare).map(row=>row.name);
+    const tied=[{name:'Zed',score:'80'},{name:'Ari',score:'80'}].sort(compare).map(row=>row.name);
+    const scene=schoolScene(scores.map(row=>({name:row.name,score:csvNumber(row.score)})),ranked,tied,
+     unchanged('scores.csv',['name','score'],['score']));
+    counter=scene.counter;cases.push(...scene.cases);break;
    }
    case 'workshop-slots':{
     const rows=csv(files,'schedule.csv',['id','start','end']),slots=['A','B','C'].map(id=>{const r=row(rows,'id',id),start=time(r.start),end=time(r.end);if(end<=start)throw new Error('end must follow start');return {id,start,end};});
@@ -228,12 +202,8 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
      const discount=reduction(sum),taxBase=before?sum-discount:sum,tax=Math.floor(taxBase*rate);
      return {subtotal:sum,discount,taxBase,tax,total:sum-discount+tax};
     });
-    counter={kind:id,receipts};
-    add('상품 소계','Item subtotal','商品小計',17600,subtotal);add('할인 금액','Discount amount','割引額',2000,receipts[0].discount);add('최종 청구','Final invoice','最終請求',17160,receipts[0].total);
-    add('15,000원 경계 청구','Invoice at 15,000 boundary','15,000境界の請求',14300,receipts[1].total);add('0개 청구','Empty invoice','0個の請求',0,receipts[2].total);
-    add('14,999원 할인 없음','No discount at 14,999','14,999では割引なし',0,receipts[3].discount);
-    add('세율 10%','Tax rate 10%','税率10%',0.1,rate);
-    add('원본 상품 수량과 단가 유지','Keep original quantities and unit prices','元の数量と単価を維持',true,unchanged('items.csv',['item','quantity','unit'],['quantity','unit']));break;
+    const scene=invoiceScene(receipts,rate,unchanged('items.csv',['item','quantity','unit'],['quantity','unit']));
+    counter=scene.counter;cases.push(...scene.cases);break;
    }
    case 'community-api':{
     const c=json(files,'routes.json'),read=obj(c.read),write=obj(c.write),persist=flag(c.persist);

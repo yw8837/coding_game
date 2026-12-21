@@ -262,6 +262,22 @@ class Interpreter{
   this.fault('unsupported',`Method ${method} is not available on this data value.`,current);
  }
  arrayCall(array:CodeValue[],method:string,args:Value[],where:Node):Value{
+  if(method==='sort'||method==='toSorted'){
+   this.arity(args,0,1,where);
+   const compare=args[0];
+   if(args.length&&!lambda(compare))this.fault('runtime',method+' requires a comparator function.',where);
+   // Sort a snapshot with the interpreter's own callback budget. The host never
+   // evaluates player text. Only sort writes the order back to the input array.
+   const ordered=array.slice().sort((a,b)=>{
+    this.tick(where);
+    if(compare)return this.number(this.invoke(compare,[a,b],where),where);
+    const left=String(this.primitive(a,where)),right=String(this.primitive(b,where));
+    return left<right?-1:left>right?1:0;
+   });
+   if(method==='toSorted')return this.guard(ordered,where);
+   for(let i=0;i<ordered.length;i++){this.tick(where);array[i]=ordered[i];}
+   return this.guard(array,where);
+  }
   if(method==='push'){
    if(array.length+args.length>LIMIT.array)this.fault('budget',`Arrays are limited to ${LIMIT.array} items.`,where);
    const values=args.map(value=>this.data(value,where));array.push(...values);this.guard(array,where);return array.length;
@@ -273,7 +289,7 @@ class Interpreter{
   if(method==='join'){
    this.arity(args,0,1,where);const separator=args.length?String(this.primitive(args[0],where)):',';let result='';for(let i=0;i<array.length;i++){this.tick(where);const text=array[i]===null?'':String(this.primitive(array[i],where));result+=i?separator+text:text;this.size(result,where);}return result;
   }
-  if(!['map','filter','reduce'].includes(method))this.fault('unsupported',`Array.${method} is not supported. Use push, includes, slice, map, filter, reduce or join.`,where);
+  if(!['map','filter','reduce'].includes(method))this.fault('unsupported',`Array.${method} is not supported. Use push, includes, slice, sort, toSorted, map, filter, reduce or join.`,where);
   this.arity(args,1,method==='reduce'?2:1,where);if(!lambda(args[0]))this.fault('runtime',`${method} requires an arrow function callback.`,where);
   const length=array.length;
   if(method==='reduce'){
