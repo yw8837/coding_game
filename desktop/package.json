@@ -23,12 +23,14 @@
     "@electron/osx-sign": "2.7.1",
     "@electron/packager": "20.3.0",
     "@electron/universal": "3.0.6",
-    "electron": "44.10.1"
+    "electron": "44.10.1",
+    "plist": "5.2.2"
   },
   "overrides": {
     "cross-spawn": "7.1.2",
     "glob": "14.0.7",
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.10",
+    "plist": "$plist"
   },
   "author": "yw8837"
 }

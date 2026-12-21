@@ -1,4 +1,4 @@
-import {packager} from '@electron/packager';
+import {packager, sign} from './electron-tools.mjs';
 import {flipFuses, FuseVersion, FuseV1Options} from '@electron/fuses';
 import {readFile, access, copyFile, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -73,7 +73,6 @@ for (const output of outputs) {
     [FuseV1Options.OnlyLoadAppFromAsar]: true,
   });
   if (mac) {
-    const {sign} = await import('@electron/osx-sign');
     // Deep codesign alone misses SDK dylibs. Sign every discovered Mach-O, then
     // seal the outer bundle. This is explicitly an internal ad-hoc candidate.
     await sign({app: layout.app, platform: 'darwin', identity: '-', identityValidation: false,

@@ -1,5 +1,5 @@
 // Manual release only. CI credentials are used in an ephemeral keychain, never in artifacts.
-import {sign} from '@electron/osx-sign';
+import {sign} from './electron-tools.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {randomBytes, createHash} from 'node:crypto';

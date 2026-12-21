@@ -1,5 +1,4 @@
-import {makeUniversalApp} from '@electron/universal';
-import {sign} from '@electron/osx-sign';
+import {makeUniversalApp, sign} from './electron-tools.mjs';
 import {access, copyFile, mkdir, writeFile, readdir, rm, realpath} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
