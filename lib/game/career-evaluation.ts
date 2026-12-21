@@ -1,9 +1,10 @@
 import {careerCheckCopy} from './career-check-copy.ts';
+import {archiveCounter,festivalCounter,type ClientCounter} from './career-counter.ts';
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
 import {careerCodeMode,careerCodeSpec,evaluateCareerCode} from './career-code.ts';
 /** `hint` is a localized next step, set only on failed JavaScript-mode checks. */
 export type CareerCheck={name:Localized;passed:boolean;expected:string;actual:string;hint?:Localized};
-export type CareerEvaluation={passed:boolean;checks:CareerCheck[];preview:{label:Localized;value:string}[]};
+export type CareerEvaluation={counter?:ClientCounter;passed:boolean;checks:CareerCheck[];preview:{label:Localized;value:string}[]};
 type Row=Record<string,string>;
 function display(value:unknown):string{return typeof value==='string'?value:JSON.stringify(value)??'null';}
 type CustomerCase={name:Localized;expected:unknown;actual:unknown;clue?:string};
@@ -84,6 +85,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
   for(const path of Object.keys(job.files))if(typeof files[path]!=='string'||files[path].length>20000)throw new Error('missing or oversized file');
   if(careerCodeSpec(id)&&careerCodeMode(files)==='javascript')return evaluateCareerCode(id,files);
   const cases:CustomerCase[]=[];
+  let counter:ClientCounter|undefined;
   const add=(ko:string,en:string,ja:string,expected:unknown,actual:unknown,clue?:string)=>cases.push({name:careerCheckCopy(ko,en,ja),expected,actual,clue});
   const unchanged=(path:string,columns:string[],numbers:string[]=[])=>sameRecords(csv(files,path,columns),csv(job.files,path,columns),columns,numbers);
   switch(id){
@@ -107,15 +109,17 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
    }
    case 'florist-stock':{
     const rows=csv(files,'inventory.csv',['name','stock','reserved']);
-    for(const [name,want] of [['rose',7],['tulip',8],['lily',0]] as const){const r=row(rows,'name',name),stock=csvNumber(r.stock),reserved=csvNumber(r.reserved);if(reserved>stock)throw new Error('reservation exceeds stock');add(`${name} 판매 가능`,`${name} available`,`${name}販売可能`,want,stock-reserved);}
+    const buckets:{stock:number;reserved:number}[]=[];
+    for(const [name,want] of [['rose',7],['tulip',8],['lily',0]] as const){const r=row(rows,'name',name),stock=csvNumber(r.stock),reserved=csvNumber(r.reserved);if(reserved>stock)throw new Error('reservation exceeds stock');buckets.push({stock,reserved});add(`${name} 판매 가능`,`${name} available`,`${name}販売可能`,want,stock-reserved);}
     add('꽃 종류와 총 재고 유지','Keep flower kinds and total stock','花の種類と総在庫を維持',true,unchanged('inventory.csv',['name','stock'],['stock']));
-    // Original stock and the three saleable quantities already determine every reservation.
+    counter={kind:id,buckets};
     break;
    }
    case 'bike-hours':{
     const c=json(files,'hours.json'),opens=integer(c.opens,0,23),closes=integer(c.closes,1,24),last=integer(c.lastEntry,0,23);
     if(!Array.isArray(c.closedDays)||!c.closedDays.every(d=>typeof d==='string'&&['mon','tue','wed','thu','fri','sat','sun'].includes(d))||opens>=closes)throw new Error('invalid opening hours');
     const closedDays=c.closedDays as string[];
+    counter={kind:id,lastEntry:last,closes};
     const accepts=(day:string,hour:number)=>!closedDays.includes(day)&&hour>=opens&&hour<=closes&&hour<=last;
     add('월요일 08시','Monday 08:00','月曜08時',false,accepts('mon',8));
     add('월요일 17시','Monday 17:00','月曜17時',true,accepts('mon',17));
@@ -136,6 +140,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
      if(skip&&!email||dedupe&&seen.has(identity))continue;
      seen.add(identity);emails.push(email);
     }
+    counter={kind:id,to:emails};
     add('Luna 정리한 주소','Luna normalized address','Lunaの整理したアドレス','luna@example.test',emails.find(email=>email==='luna@example.test')??'missing');
     add('Jun 정리한 주소','Jun normalized address','Junの整理したアドレス','jun@example.test',emails.find(email=>email==='jun@example.test')??'missing');
     add('발송 대상 수','Recipient count','宛先数',2,emails.length);
@@ -163,16 +168,27 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
    }
    case 'market-filter':{
     const c=json(files,'filter.json'),field=text(c.field,['stock']),operator=text(c.operator,['>','>=']),value=numeric(c.value),fresh=flag(c.requireFresh);
-    const rows=csv(files,'products.csv',['name','stock','fresh']);for(const r of rows){csvNumber(r.stock);text(r.fresh,['true','false']);}
-    const selected=rows.filter(r=>(operator==='>'?csvNumber(r[field])>value:csvNumber(r[field])>=value)&&(!fresh||r.fresh==='true')).map(r=>r.name);
+    const rows=csv(files,'products.csv',['name','stock','fresh']);for(const r of rows)text(r.fresh,['true','false']);
+    const products=rows.map(r=>{
+     const stock=csvNumber(r[field]),isFresh=r.fresh==='true';
+     return {name:r.name,stock,fresh:isFresh,offered:(operator==='>'?stock>value:stock>=value)&&(!fresh||isFresh)};
+    });
+    const selected=products.filter(item=>item.offered).map(item=>item.name);
+    counter={kind:id,products};
     ['apple','carrot','bread'].forEach(name=>add(`${name} 판매 가능`,`${name} available`,`${name}販売可能`,name,selected.find(item=>item===name)??'missing'));
     add('판매 상품 수','Available item count','販売商品数',3,selected.length);
-    add('원본 상품 기록 유지','Keep original product records','元の商品記録を維持',true,unchanged('products.csv',['name','stock','fresh'],['stock']));break;
+    add('원본 상품 기록 유지','Keep original product records','元の商品記録を維持',true,unchanged('products.csv',['name','stock','fresh'],['stock']));
+    // A count of four cannot tell the shopkeeper which exclusion failed.
+    for(const name of ['milk','candy']){
+     cases.push({name:L(`${name} 진열 중`,`${name} on display`,`${name}を陳列中`,`${name}正在上架`),expected:false,actual:selected.includes(name)});
+    }
+    break;
    }
    case 'school-sort':{
     const c=json(files,'sort.json'),field=text(c.field,['score']),direction=text(c.direction,['asc','desc']),tie=text(c.tie,['name']);
     const compare=(a:Row,b:Row)=>{const difference=csvNumber(a[field])-csvNumber(b[field]);return (direction==='desc'?-difference:difference)||(a[tie]<b[tie]?-1:a[tie]>b[tie]?1:0);};
     const scores=csv(files,'scores.csv',['name','score']);scores.forEach(r=>csvNumber(r.score));const sorted=[...scores].sort(compare);
+    counter={kind:id,scores:sorted.slice(0,3).map(row=>csvNumber(row.score))};
     ['Mina','Jo','Ari'].forEach((name,i)=>add(`순위 ${i+1}`,`Rank ${i+1}`,`順位${i+1}`,name,sorted[i]?.name??'missing'));
     const tied=[{name:'Zed',score:'80'},{name:'Ari',score:'80'}].sort(compare);add('80점 동점 순서','Tie at 80','80点同点の順番','Ari,Zed',tied.map(r=>r.name).join(','));
     add('원본 이름과 점수 유지','Keep original names and scores','元の名前と点数を維持',true,unchanged('scores.csv',['name','score'],['score']));break;
@@ -208,10 +224,14 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     const c=json(files,'invoice.json'),minimum=integer(c.discountMin),discount=integer(c.discount),rate=numeric(c.taxRate,0,1),before=flag(c.discountBeforeTax);
     const subtotal=csv(files,'items.csv',['item','quantity','unit']).reduce((sum,r)=>sum+csvNumber(r.quantity)*csvNumber(r.unit),0);
     const reduction=(sum:number)=>sum>=minimum?Math.min(discount,sum):0;
-    const final=(sum:number)=>{const off=reduction(sum);return sum-off+Math.floor((before?sum-off:sum)*rate);};
-    add('상품 소계','Item subtotal','商品小計',17600,subtotal);add('할인 금액','Discount amount','割引額',2000,reduction(subtotal));add('최종 청구','Final invoice','最終請求',17160,final(subtotal));
-    add('15,000원 경계 청구','Invoice at 15,000 boundary','15,000境界の請求',14300,final(15000));add('0개 청구','Empty invoice','0個の請求',0,final(0));
-    add('14,999원 할인 없음','No discount at 14,999','14,999では割引なし',0,reduction(14999));
+    const receipts=[subtotal,15000,0,14999].map(sum=>{
+     const discount=reduction(sum),taxBase=before?sum-discount:sum,tax=Math.floor(taxBase*rate);
+     return {subtotal:sum,discount,taxBase,tax,total:sum-discount+tax};
+    });
+    counter={kind:id,receipts};
+    add('상품 소계','Item subtotal','商品小計',17600,subtotal);add('할인 금액','Discount amount','割引額',2000,receipts[0].discount);add('최종 청구','Final invoice','最終請求',17160,receipts[0].total);
+    add('15,000원 경계 청구','Invoice at 15,000 boundary','15,000境界の請求',14300,receipts[1].total);add('0개 청구','Empty invoice','0個の請求',0,receipts[2].total);
+    add('14,999원 할인 없음','No discount at 14,999','14,999では割引なし',0,receipts[3].discount);
     add('세율 10%','Tax rate 10%','税率10%',0.1,rate);
     add('원본 상품 수량과 단가 유지','Keep original quantities and unit prices','元の数量と単価を維持',true,unchanged('items.csv',['item','quantity','unit'],['quantity','unit']));break;
    }
@@ -239,6 +259,7 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
    case 'archive-backup':{
     const c=json(files,'retention.json'),max=integer(c.maxDays,0,3650),inclusive=flag(c.inclusive),rows=csv(files,'copies.csv',['name','daysOld','sizeMB']);
     const kept=rows.filter(r=>{const age=csvNumber(r.daysOld);csvNumber(r.sizeMB);return inclusive?age<=max:age<max;});
+    counter=archiveCounter(rows,kept.map(r=>r.name));
     add('오늘 사본 보관','Keep today copy','今日のコピー保管',true,kept.some(r=>r.name==='today'));add('7일 사본 보관','Keep seven-day copy','7日コピー保管',true,kept.some(r=>r.name==='weekly'));add('8일 사본 보관','Keep eight-day copy','8日コピー保管',false,kept.some(r=>r.name==='old'));
     add('보관 크기 MB','Retained size MB','保管サイズMB',39,kept.reduce((sum,r)=>sum+csvNumber(r.sizeMB),0));
     add('원본 사본 기록 유지','Keep original copy records','元のコピー記録を維持',true,unchanged('copies.csv',['name','daysOld','sizeMB'],['daysOld','sizeMB']));break;
@@ -252,12 +273,14 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     const c=json(files,'summary.json'),include=text(c.includeStatus,['paid','pending','refunded','all']),operation=text(c.operation,['add','multiply']),group=text(c.groupBy,['booth','status']);
     const rows=csv(files,'sales.csv',['booth','quantity','unit','status']);for(const r of rows){csvNumber(r.quantity);csvNumber(r.unit);text(r.status,['paid','pending','refunded']);}
     const selected=rows.filter(r=>include==='all'||r.status===include),totals:Record<string,number>=Object.create(null);for(const r of selected){const quantity=csvNumber(r.quantity),unit=csvNumber(r.unit),value=operation==='multiply'?quantity*unit:quantity+unit;totals[r[group]]=(totals[r[group]]??0)+value;}
+    counter=festivalCounter(rows);
     add('bread 받은 돈','bread money received','bread受取額',8000,totals.bread??0);add('craft 받은 돈','craft money received','craft受取額',10000,totals.craft??0);add('전체 받은 돈','Total money received','全受取額',18000,Object.values(totals).reduce((sum,n)=>sum+n,0));add('결제된 행 수','Paid row count','支払済行数',3,selected.length);
     add('환불·미결제 포함 원본 표 유지','Keep original table including refunds and pending','返金・未払いを含む元表を維持',true,unchanged('sales.csv',['booth','quantity','unit','status'],['quantity','unit']));break;
    }
    default:return bad('unsupported job');
   }
-  return proof(cases);
+  const evaluation=proof(cases);
+  return counter?{...evaluation,counter}:evaluation;
  }catch(error){return bad(error instanceof Error?error.message:'invalid source');}
 }
 /** Only call after an explicit player request to see an answer. Never used by evaluation. */

@@ -46,9 +46,9 @@ function TicketRail({result,lang,focus,onPick}:{result:ShiftResult;lang:Language
   <h3>{tr('접수 순서','Incoming tickets','受付順','接单顺序')} <small>{tr('주문 선택 · 분','Pick a ticket · min','注文を選択・分','选择一单 · 分钟')}</small></h3>
   <div className={styles.labels}>
    <span>{tr('손님','Stop','お届け先','顾客')}</span>
-   <span>cups<small>{tr('잔 수','cups','杯数','杯数')}</small></span>
-   <span>due<small>{tr('약속','due by','約束','期限')}</small></span>
-   <span>walk<small>{tr('배달','walk','配達','配送')}</small></span>
+   <span>cups<small>{tr('잔 수','to brew','杯数','杯数')}</small></span>
+   <span>due<small>{tr('약속','limit','約束','期限')}</small></span>
+   <span>walk<small>{tr('배달','on foot','配達','配送')}</small></span>
    <span>{tr('점수','Score','点数','分数')}</span>
   </div>
   {SHIFTS[result.id].tickets.map(ticket=>{

@@ -76,12 +76,18 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  const {exampleSolution}=await import(pathToFileURL(path.join(root,'lib/game/career-evaluation.ts')).href);
  const jobs=await active().locator('[data-testid^=career-job-]').evaluateAll(elements=>elements.map(el=>el.dataset.testid));
  assert.equal(jobs.length,18);
+ report.counters=[];
  for(let index=0;index<jobs.length;index++){
-  const w=active();if(!await w.getByTestId(jobs[index]).isVisible())await w.locator('.career-list-toggle').click();await w.getByTestId(jobs[index]).click();await w.getByTestId('career-accept').click();await w.getByTestId('career-inspect').click();assert.equal(await w.getByTestId('career-code-mode').getAttribute('aria-pressed'),'true','Direct Work must start in full code');
-  const answers=Object.entries(exampleSolution(jobs[index].slice('career-job-'.length)));
+  const w=active();if(!await w.getByTestId(jobs[index]).isVisible())await w.locator('.career-list-toggle').click();await w.getByTestId(jobs[index]).click();await w.getByTestId('career-accept').click();
+  const id=jobs[index].slice('career-job-'.length);
+  const checkCounter=await require('./client-counters-native.cjs')({id,page,w,read,until,out});
+  await w.getByTestId('career-inspect').click();assert.equal(await w.getByTestId('career-code-mode').getAttribute('aria-pressed'),'true','Direct Work must start in full code');
+  const answers=Object.entries(exampleSolution(id));
   for(const [filename,source] of answers){await w.locator('.career-file-tabs button').filter({has:page.getByText(filename,{exact:true})}).click();await w.locator('.career-code-input textarea').fill(source);}
+  if(checkCounter)report.counters.push(await checkCounter());
   await w.getByTestId('career-test').click();await w.getByTestId('career-reply-'+(index%2===0?'care':'craft')).check();await w.getByTestId('career-deliver').click();await until(async()=>(await read()).gameplay.career.completed.length,index+1);
  }
+ assert.equal(report.counters.length,8);
  await active().getByTestId('career-final-project').click();
  const release=active();await release.getByTestId('project-choice-website').click();await release.getByTestId('release-start').click();
  await release.getByTestId('project-file-index.html').click();await release.getByTestId('project-editor').locator('textarea').fill('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리 동네 산책</title><link rel="stylesheet" href="style.css"></head><body><main class="portal"><h1>우리 동네 산책</h1><p>내가 직접 걸으며 찾은 조용한 길과 가게를 소개합니다.</p></main></body></html>');

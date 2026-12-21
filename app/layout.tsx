@@ -9,6 +9,7 @@ import "./pc.css";
 import "./practice.css";
 import "./career.css";
 import "./career-playground.css";
+import "./neighborhood-counter.css";
 import './career-code.css';
 import "./game-art.css";
 import "./release.css";

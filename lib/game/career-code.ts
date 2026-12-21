@@ -1,4 +1,5 @@
 import {careerCheckCopy} from './career-check-copy.ts';
+import {archiveCounter,festivalCounter,type ClientCounter} from './career-counter.ts';
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
 import {runCode,type CodeValue,type CodeError,type CodeResult} from './code-lab-runtime.ts';
 import type {CareerCheck,CareerEvaluation} from './career-evaluation.ts';
@@ -211,6 +212,7 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
  if(!specs[id])throw Error('JavaScript mode is unavailable for this job');
  const source=files[CAREER_CODE_FILE];if(typeof source!=='string'||source.length>12000)throw Error('solution.js is required and limited to 12,000 characters');
  const checks:CareerCheck[]=[];
+ let counter:ClientCounter|undefined;
  // A scene check inherits the diagnosis of the run it summarizes; source-integrity checks pass null.
  let last:CareerCodeRun|null=null;
  const add=(ko:string,en:string,ja:string,want:unknown,actual:unknown,from:CareerCodeRun|null=last)=>{
@@ -231,6 +233,7 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
  }else if(id==='contacts-clean'){
   const rows=csv(files['contacts.csv'],['name','email']),original=csv(CAREER_JOBS.find(job=>job.id===id)!.files['contacts.csv'],['name','email']);
   const output=result({emails:rows.map(row=>row.email)}),emails=Array.isArray(output)?output:[];
+  counter={kind:id,to:Array.isArray(output)&&output.every(item=>typeof item==='string')?output:null};
   add('Luna 정리한 주소','Luna normalized address','Lunaの整理したアドレス','luna@example.test',typeof output==='string'?output:emails.find(email=>email==='luna@example.test')??'missing');
   add('Jun 정리한 주소','Jun normalized address','Junの整理したアドレス','jun@example.test',typeof output==='string'?output:emails.find(email=>email==='jun@example.test')??'missing');
   add('발송 대상 수','Recipient count','宛先数',2,typeof output==='string'?output:emails.length);add('빈 주소 포함','Contains blank address','空欄を含む',false,typeof output==='string'?output:emails.some(email=>typeof email!=='string'||!email.trim()));
@@ -274,6 +277,7 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   const week={copies,maxDays:7};if(!validInput(id,week))throw Error('Copy records are outside the documented contract');
   const output=result(week),report=record(output)?output:null,keep=report&&Array.isArray(report.keep)?report.keep:null;
   const kept=(name:string)=>typeof output==='string'?output:keep?keep.includes(name):'missing';
+  counter=archiveCounter(rows,keep);
   add('오늘 사본 보관','Keep today copy','今日のコピー保管',true,kept('today'));add('7일 사본 보관','Keep seven-day copy','7日コピー保管',true,kept('weekly'));add('8일 사본 보관','Keep eight-day copy','8日コピー保管',false,kept('old'));
   add('보관 크기 MB','Retained size MB','保管サイズMB',39,typeof output==='string'?output:report?.totalMB??'missing');
   add('원본 사본 기록 유지','Keep original copy records','元のコピー記録を維持',true,sameRows(rows,original,columns,['daysOld','sizeMB']),null);
@@ -290,6 +294,7 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   const sales=rows.map(row=>{if(!/^\d+(?:\.\d+)?$/.test(row.quantity)||!/^\d+(?:\.\d+)?$/.test(row.unit))throw Error('invalid numeric cell');return {...row,quantity:Number(row.quantity),unit:Number(row.unit)};});
   if(!validInput(id,{sales}))throw Error('Sales data is outside the documented contract');
   const output=result({sales}) as CodeValue,report=output&&typeof output==='object'&&!Array.isArray(output)?output as Record<string,CodeValue>:null,totals=report?.totals&&typeof report.totals==='object'&&!Array.isArray(report.totals)?report.totals as Record<string,CodeValue>:{};
+  counter=festivalCounter(rows);
   add('bread 받은 돈','bread money received','bread受取額',8000,typeof output==='string'?output:totals.bread??0);add('craft 받은 돈','craft money received','craft受取額',10000,typeof output==='string'?output:totals.craft??0);
   add('전체 받은 돈','Total money received','全受取額',18000,typeof output==='string'?output:Object.values(totals).reduce<number>((sum,n)=>typeof n==='number'?sum+n:NaN,0));add('결제된 행 수','Paid row count','支払済行数',3,typeof output==='string'?output:report?.paidCount??0);
   add('환불·미결제 포함 원본 표 유지','Keep original table including refunds and pending','返金・未払いを含む元表を維持',true,sameRows(rows,original,columns,['quantity','unit']),null);
@@ -304,5 +309,5 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   // One bounded failure is sufficient; avoid repeating a budget failure 32 times.
   if(row.error)break;
  }
- return {passed:checks.every(check=>check.passed),checks,preview:checks.map(check=>({label:check.name,value:check.actual}))};
+ return {...(counter?{counter}:{}),passed:checks.every(check=>check.passed),checks,preview:checks.map(check=>({label:check.name,value:check.actual}))};
 }

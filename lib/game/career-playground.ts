@@ -1,5 +1,5 @@
 import {L,type Localized} from './career-content.ts';
-import {evaluateCareer,type CareerCheck} from './career-evaluation.ts';
+import {evaluateCareer,type CareerCheck,type CareerEvaluation} from './career-evaluation.ts';
 
 type Scene='receipt'|'access'|'list'|'schedule'|'screen'|'network';
 type ScenarioSpec={scene:Scene;title:Localized;action:Localized;cases:number[]};
@@ -16,7 +16,7 @@ export const CAREER_SCENARIOS:Record<string,ScenarioSpec>={
  'bike-hours':{scene:'schedule',title:L('수리점 접수 시간','Repair shop hours','修理店の受付時間'),action:access,cases:[0,1,2,3]},
  'contacts-clean':{scene:'list',title:L('소식지 발송 목록','Newsletter recipients','お知らせの宛先'),action:list,cases:[0,1,2,3]},
  'clinic-form':{scene:'access',title:L('진료 예약 창구','Clinic booking','診療予約の窓口'),action:access,cases:[0,1,2]},
- 'market-filter':{scene:'list',title:L('오늘의 판매대','Today’s market stall','今日の売り場'),action:list,cases:[0,1,2,3]},
+ 'market-filter':{scene:'list',title:L('오늘의 판매대','Today’s market stall','今日の売り場'),action:list,cases:[0,1,2,3,5,6]},
  'school-sort':{scene:'list',title:L('학교 게시판','School noticeboard','学校の掲示板'),action:list,cases:[0,1,2,3]},
  'workshop-slots':{scene:'schedule',title:L('공방 수업 시간표','Workshop timetable','工房の時間割'),action:schedule,cases:[3,4,7,8]},
  'delivery-fees':{scene:'receipt',title:L('배달 주문 접수','Delivery orders','配達注文の受付'),action:receipt,cases:[0,1,2,4]},
@@ -29,10 +29,10 @@ export const CAREER_SCENARIOS:Record<string,ScenarioSpec>={
  'tutor-timezone':{scene:'schedule',title:L('온라인 수업 시계','Online lesson clock','オンライン授業の時計'),action:schedule,cases:[0,1,2]},
  'festival-report':{scene:'receipt',title:L('축제 정산대','Festival settlement','祭りの精算台'),action:receipt,cases:[0,1,2,3]},
 };
-export function careerScenarios(id:string,files:Record<string,string>){
+export function careerScenarios(id:string,files:Record<string,string>,current?:CareerEvaluation){
  const spec=CAREER_SCENARIOS[id];if(!spec)return null;
- const evaluation=evaluateCareer(id,files);
+ const evaluation=current??evaluateCareer(id,files);
  const unavailable=evaluation.checks[0]?.name.en==='File format';
  const cases:CareerCheck[]=unavailable?evaluation.checks.slice(0,1):spec.cases.flatMap(index=>evaluation.checks[index]?[evaluation.checks[index]]:[]);
- return {...spec,cases,unavailable};
+ return {...spec,cases,unavailable,counter:evaluation.counter};
 }
