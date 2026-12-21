@@ -44,6 +44,30 @@ def assert_phone_viewport(p, test_id, scaled=False):
     assert p.frame_locator(selector).locator('html').evaluate('() => window.innerWidth') == 360
 
 
+def assert_inspect_targets(p):
+    """Each marker must land on real content, including at the game's compact scale."""
+    for key in ['coach-inspect', 'coach-inspect-menu', 'phone-investigate-sign', 'phone-investigate-menu']:
+        expect(p.get_by_test_id(key)).to_be_in_viewport(ratio=0.98)
+    frame = p.get_by_test_id('coach-saved-preview').element_handle().content_frame()
+    for id, selector in [('sign', 'h1'), ('menu', '.menu-card h2')]:
+        box = frame.evaluate("""selector=>{
+            const r=document.querySelector(selector).getBoundingClientRect()
+            return {y:r.top+r.height/2}
+        }""", selector)
+        aligned = p.get_by_test_id('phone-investigate-'+id).evaluate("""(spot,inner)=>{
+            const frame = document.querySelector('[data-testid="coach-saved-preview"]')
+            const r = frame.getBoundingClientRect(), area = spot.getBoundingClientRect()
+            const y = r.top + inner.y * r.width / frame.clientWidth
+            const x = area.left + area.width / 2
+            return y >= area.top && y < area.bottom && spot.contains(document.elementFromPoint(x,y))
+        }""", box)
+        assert aligned, (id, box)
+    before = state(p)
+    for marker in ['sign', 'menu']:
+        p.get_by_test_id('phone-investigate-'+marker).hover()
+    assert state(p) == before and before['gameplay']['inspected'] == [] and not before['completed']
+
+
 def phone_control(p, frame, selector):
     """Measure inside the phone without installing a pointer listener in its script-free sandbox."""
     item = frame.evaluate("""selector => {
@@ -314,13 +338,25 @@ with sync_playwright() as pw:
             p.locator('.pc-shortcuts button').filter(has=p.locator('svg.lucide-message-circle')).click()
             p.locator('.message-body>.primary-button').click()
             assert_phone_viewport(p, 'customer-before-screen')
+            expect(p.get_by_test_id('coach-prepare')).to_be_in_viewport(ratio=0.98)
+            expect(p.get_by_test_id('coach-manual-setup')).to_be_in_viewport(ratio=0.98)
+            expect(p.get_by_test_id('coach-overflow-edge')).to_be_visible()
+            expect(p.get_by_test_id('phone-investigate-sign')).to_have_count(0)
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
             assert_phone_viewport(p, 'customer-before-screen', scaled=True)
             phone_scale.evaluate('(el)=>el.remove()')
             click(p, 'coach-prepare')
             assert_phone_viewport(p, 'coach-saved-preview')
-            click(p, 'coach-inspect-menu')
+            assert_inspect_targets(p)
+            p.screenshot(path=str(out / f'{lang}-choose-repair.png'), animations='disabled')
+            if lang == 'ja':
+                p.get_by_test_id('phone-investigate-menu').press('Enter')
+            else:
+                click(p, 'phone-investigate-menu' if lang in ('ko','zh') else 'coach-inspect-menu')
             assert_repair_target(p, 'style.css')
+            expect(source(p)).to_be_focused()
+            assert source(p).evaluate('(el)=>el.value.slice(el.selectionStart,el.selectionEnd)') == '960px'
+            assert state(p)['completed'] == [] and not state(p).get('tests')
             request = p.get_by_test_id('coach-request')
             first_request = request.inner_text()
             expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')

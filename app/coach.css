@@ -100,7 +100,7 @@
 .coach-client-brief li[data-done="true"] { color:#9ddcb3; }
 
 /* Keep the first editable lines within reach on short laptop screens. */
-.cafe-coach:is([data-stage="sign"], [data-stage="size"], [data-stage="rule"], [data-stage="route"], [data-stage="keep"]) {
+.cafe-coach:is([data-opening="true"], [data-stage="sign"], [data-stage="size"], [data-stage="rule"], [data-stage="route"], [data-stage="keep"]) {
  padding-top: 14px;
  & .coach-heading { gap: 8px; margin-bottom: 8px; }
  & .coach-heading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
@@ -123,6 +123,15 @@
 .menu-fit [data-ok=true]::before { content: '✓ '; }
 
 .coach-play .coach-phone { width: 372px; box-sizing: border-box; }
+.cafe-coach[data-opening=true] .coach-client-brief { margin-bottom: 16px; }
+.cafe-coach[data-opening=true] .coach-phone-viewport { height: clamp(305px, 48vh, 470px); }
+@container (min-width:700px) and (max-width:820px) {
+ .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(.coach-source-editor) {
+  grid-template-columns:minmax(247px,.9fr) minmax(0,1.45fr);
+  gap:12px;
+ }
+ .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(.coach-source-editor):not(:has(.counter-trial))>.coach-action { order:0; }
+}
 .coach-phone-viewport { height: clamp(320px, 47vh, 520px); overflow: hidden; }
 .coach-phone-viewport .coach-saved-preview {
  width: 360px; min-width: 360px; max-width: none;
@@ -145,7 +154,8 @@
 .cafe-coach .coach-receipt>p, .cafe-coach .coach-receipt>span { margin: 7px 0; }
 .cafe-coach .coach-receipt>strong { margin-top: 10px; padding-top: 10px; }
 .cafe-coach .coach-counter { margin-top: 12px; }
-.coach-code-lines [data-target=true] { background: #513c20; color: #ffdf9e; font-weight: bold; }
+.coach-code-field textarea::selection { background: #ab7027; color: #fff; }
+.coach-code-lines [data-target=true] { scroll-margin-block: 8px; background: #513c20; color: #ffdf9e; font-weight: bold; }
 .coach-layout:has(.coach-source-editor) { gap: 18px; }
 .coach-layout:has(.coach-source-editor) .coach-character { margin-bottom: 10px; }
 .cafe-coach:is([data-stage=rule],[data-stage=route],[data-stage=keep]) .coach-character { gap:8px; margin-bottom:6px; }

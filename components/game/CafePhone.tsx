@@ -9,7 +9,8 @@ import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
 /** Change the real viewport for an experiment. Shrinking the game window only scales the picture. */
-export function CafePhone({files,initial=false,draft=false,focusMenu=false,width=360,onWidth}:{
+export function CafePhone({files,initial=false,draft=false,focusMenu=false,width=360,onWidth,investigate}:{
+ investigate?:(part:'sign'|'size')=>void;
  files:Files;initial?:boolean;draft?:boolean;focusMenu?:boolean;width?:CafePhoneWidth;onWidth?:(width:CafePhoneWidth)=>void;
 }){
  const lang=useLanguage();
@@ -18,7 +19,10 @@ export function CafePhone({files,initial=false,draft=false,focusMenu=false,width
  const [drink,setDrink]=useState(0);
  const html=files['index.html']??'',css=files['style.css']??'';
  const content=useMemo(()=>previewDocument({'index.html':html,'style.css':css},lang,focusMenu?{drink}:undefined),[html,css,lang,focusMenu,drink]);
- const {fit,previousDrinks}=useMenuInspection(focusMenu?html:undefined,focusMenu?css:undefined,width);
+ const studying=initial||!!investigate;
+ const measure=focusMenu||studying;
+ const {fit,previousDrinks}=useMenuInspection(measure?html:undefined,measure?css:undefined,width);
+ const scaled=(px:number)=>'calc(var(--phone-scale,1) * '+Math.max(0,px)+'px)';
  const drinks=fit===undefined?previousDrinks:fit?.phone.boxes;
  const canBrowse=focusMenu&&drinks?.length===3&&drinks.every(box=>box.height>0);
  const target=canBrowse?drinks[drink]:undefined;
@@ -84,8 +88,17 @@ export function CafePhone({files,initial=false,draft=false,focusMenu=false,width
   </div>}
   <div className={'coach-phone-viewport '+styles.viewport} ref={screen} data-menu-focused={focusMenu&&!!fit}>
    <iframe key={focusMenu?drink:'page'} className={'coach-saved-preview '+(focusMenu?styles.focusedPreview:'')} data-testid={initial?'customer-before-screen':'coach-saved-preview'}
-    style={{width,minWidth:width}} data-draft={draft} title={label} sandbox="" srcDoc={content}/>
-   {focusMenu&&fit&&fit.overflow>0&&<div className={styles.edge} aria-hidden="true" data-testid="coach-overflow-edge"/>}
+    style={{width,minWidth:width}} inert={studying} data-draft={draft} title={label} sandbox="" srcDoc={content}/>
+   {fit&&fit.overflow>0&&(focusMenu||studying)&&<div className={styles.edge} aria-hidden="true" data-testid="coach-overflow-edge"
+    style={studying?{top:scaled(fit.phone.menuTop??0)}:undefined}/>}
+   {investigate&&fit?.phone.heading&&<button type="button" className={styles.spot} data-testid="phone-investigate-sign"
+    style={{top:scaled(fit.phone.heading.top-4),height:scaled(fit.phone.heading.height+8)}}
+    aria-label={tr('가게 이름 조사하기','Inspect the shop name','店名を調べる','检查店名')}
+    onClick={()=>investigate('sign')}><span>A</span></button>}
+   {investigate&&fit&&fit.phone.menuTop!==null&&<button type="button" className={styles.spot} data-testid="phone-investigate-menu"
+    style={{top:scaled(fit.phone.menuTop),height:scaled(fit.phone.boxes[0].height)}}
+    aria-label={tr('메뉴 가장자리 조사하기','Inspect the menu edge','メニューの端を調べる','检查菜单边缘')}
+    onClick={()=>investigate('size')}><span>B</span></button>}
   </div>
  </div>;
 }

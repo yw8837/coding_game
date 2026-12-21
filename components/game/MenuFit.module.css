@@ -29,6 +29,42 @@
 .effect.effect { margin: 5px 0 0; color: #e6dac4; font-size: 12px; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; }
 .phone.phone { position: relative; }
 .viewport.viewport { position:relative; scroll-margin-block-end:14px; }
+.spot {
+ position: absolute;
+ z-index: 2;
+ left: 4%;
+ right: 4%;
+ min-height: 34px;
+ max-height: 148px;
+ padding: 0;
+ background: transparent;
+ border: 2px dashed #975013;
+ border-radius: 8px;
+ cursor: pointer;
+}
+.spot span {
+ position: absolute;
+ top: 50%;
+ right: -9px;
+ transform: translateY(-50%);
+ border-radius: 50%;
+ display: grid;
+ place-items: center;
+ width: 26px;
+ height: 26px;
+ font: bold 14px var(--mono);
+ background: #ffda90;
+ color: #35220b;
+ box-shadow: 0 0 0 2px #73512e;
+}
+.spot:hover, .spot.spot:focus-visible,
+:global(.coach-layout):has([data-testid="coach-inspect"]:is(:hover,:focus-visible)) [data-testid="phone-investigate-sign"].spot,
+:global(.coach-layout):has([data-testid="coach-inspect-menu"]:is(:hover,:focus-visible)) [data-testid="phone-investigate-menu"].spot {
+ background: #efab3422;
+ border-style: solid;
+ outline: 2px solid #69401c;
+ outline-offset: 1px;
+}
 .phoneBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; padding:6px 9px; color:#31443d; background:#ede9dc; font-size:11px; }
 .phoneBar>div { display:flex; flex-wrap:wrap; gap:4px; }
 .phoneBar button { border:1px solid #b5c3b6; color:#2d4439; background:#fffdf5; font-size:11px; font-weight:600; border-radius:5px; min-height:30px; padding:3px 6px; font-variant-numeric:tabular-nums; }

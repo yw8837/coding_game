@@ -21,7 +21,7 @@ export function previewDocument(files:Files,language:Language='ko',trial?:{drink
 }
 
 export type MenuBox={left:number;top:number;width:number;height:number;name:string};
-type Measurement={room:MenuRoom|null;issue:MenuIssue;overflow:boolean;cards:number;visible:boolean;row:boolean;scrollWidth:number;title:boolean;colors:string[];width:number;menuTop:number|null;boxes:MenuBox[]};
+type Measurement={room:MenuRoom|null;issue:MenuIssue;overflow:boolean;cards:number;visible:boolean;row:boolean;scrollWidth:number;title:boolean;colors:string[];width:number;menuTop:number|null;heading:{top:number;height:number}|null;boxes:MenuBox[]};
 function measure(files:Files,width:number,language:Language):Promise<Measurement>{return new Promise((resolve,reject)=>{
  const frame=document.createElement('iframe');
  frame.setAttribute('sandbox','allow-same-origin');
@@ -34,10 +34,12 @@ function measure(files:Files,width:number,language:Language):Promise<Measurement
   const scrollWidth=Math.max(doc.documentElement.scrollWidth,doc.body.scrollWidth);
   const overflow=scrollWidth>width+1;
   const heading=doc.querySelector('h1');
+  const titleBox=heading?.getBoundingClientRect();
   const issue=menuIssue(cards,buttons,win,width,overflow);
   finish({
    width,overflow,scrollWidth,issue,room:menuRoom(doc.querySelector('.menu-grid'),win),
    menuTop:boxes.length?Math.min(...boxes.map(box=>box.top)):null,
+   heading:titleBox&&titleBox.height>0?{top:titleBox.top,height:titleBox.height}:null,
    boxes:boxes.map((box,index)=>({left:box.left,top:box.top,width:box.width,height:box.height,name:cards[index].querySelector('h2')?.textContent?.trim()??''})),
    colors:buttons.map(el=>win.getComputedStyle(el).backgroundColor),
    title:!!heading&&legible(heading,win,width)&&isCafeName(heading.textContent??''),

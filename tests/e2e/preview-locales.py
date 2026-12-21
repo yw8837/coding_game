@@ -21,6 +21,11 @@ with sync_playwright() as pw:
                 expect(doc.querySelector('.menu-card h2').textContent==='아메리카노',language+': preview preserves the saved menu text');
             }
             expect((await checkLayout(fixed)).every(c=>c.passed),'Authored Japanese heading and responsive width pass');
+            for(const title of ['Mono Café','ﾓﾉｶﾌｪ','Ｍｏｎｏ　Ｃａｆｅ']){
+                const files={...fixed,'index.html':fixed['index.html'].replace('モノカフェ',title)};
+                expect((await checkLayout(files))[0].passed,'A visible heading in the player’s keyboard form passes: '+title);
+                expect(previewDocument(files).includes(title),'The original characters are preserved: '+title);
+            }
             const localized={...fixed,'index.html':fixed['index.html'].replace('아메리카노','アメリカーノ').replace('카페 라테','カフェラテ').replace('바닐라 라테','バニララテ')};
             expect((await checkLayout(localized)).every(c=>c.passed),'Learner-authored Japanese menu labels pass');
             for(const [language,title] of [['en','Mono Cafe'],['ja','モノカフェ'],['zh','莫诺咖啡馆']]){
@@ -31,6 +36,10 @@ with sync_playwright() as pw:
             for(const lang of ['ko','en','ja','zh']){
                 const code=starterFiles(lang);
                 const html=code['index.html'];
+                const originalPhone=(await inspectMenu(html,code['style.css'],lang,360)).phone;
+                const h=originalPhone.heading, menu=originalPhone.boxes[0];
+                expect(h&&h.top>=0&&h.top+h.height<menu.top,lang+': heading and drink are separate targets');
+                expect(menu.top+menu.height/2<305&&originalPhone.overflow,lang+': clipped menu can be investigated before scrolling');
                 const css=code['style.css'].replace('width: 960px','width: 312px');
                 const customer=await inspectMenu(html,css,lang,360);
                 const smaller=await inspectMenu(html,css,lang,320);
