@@ -117,6 +117,16 @@ jobs:
           $results = $env:NATIVE_RESULTS.Split(',')
           if ($results.Count -ne 5 -or ($results | Where-Object { $_ -ne 'success' })) { throw "Native verification incomplete: $env:NATIVE_RESULTS" }
           node scripts/verify-native-evidence.mjs
+      - name: Play the guided café campaign from a fresh save in all four languages
+        timeout-minutes: 12
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python -m venv output/coach-tools
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          output/coach-tools/Scripts/python.exe -m pip install --disable-pip-version-check --only-binary=:all: playwright==1.62.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          output/coach-tools/Scripts/python.exe tests/e2e/coach-renderer.py
       - name: Package Steam candidate without uploading
         run: node desktop/scripts/package.mjs --steam
       - name: Archive candidate and record source
@@ -139,6 +149,12 @@ jobs:
           name: Windows-QA-evidence
           path: |
             output/quality-gate/
+            output/coach-qa/coach-report.json
+            output/coach-qa/coach-failure.*
+            output/coach-qa/ja-*.png
+            output/coach-qa/en-*.png
+            output/coach-qa/*-checkout-probe.png
+            output/coach-qa/*-kitchen-draft.png
             output/full-version-quality/*.json
             output/full-version-quality/fullscreen-settings.png
             output/context-menu-qa/*report.json
