@@ -1,7 +1,8 @@
 'use client';
 import {authoredDiagnostic} from '@/lib/game/authored-diagnostic';
+import {authoredRepairFile} from '@/lib/game/release-guidance';
 import {localizedCopy} from '@/lib/game/zh';
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useLanguage} from '@/lib/game/i18n';
 import {desktopBridge} from '@/lib/game/platform';
 import {evaluateRelease,releaseFiles,releaseFresh,releaseBuildFresh,releaseHash,releaseUnlocked,RELEASE_ROOT} from '@/lib/game/release';
@@ -18,8 +19,26 @@ import './authored-project.css';
 type Props={props:GameProps;mode:'release'|'studio';onBack:()=>void;onLetter?:()=>void;onStudio?:()=>void};
 const escapeAttribute=(value:string)=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
+type PreviewWidth=320|360|960;
+
+function ProjectViewport({width,html,title}:{width:PreviewWidth;html:string;title:string}){
+ const viewport=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const host=viewport.current;
+  if(!host)return;
+  const fit=()=>{if(host.clientWidth>0)host.style.setProperty('--project-scale',String(Math.min(1,host.clientWidth/width)));};
+  fit();
+  const observer=new ResizeObserver(fit);
+  observer.observe(host);
+  return ()=>observer.disconnect();
+ },[width]);
+ return <div ref={viewport} className="authored-preview-viewport" style={{width:width+2}}>
+  <iframe title={title} data-testid="project-preview" sandbox="allow-scripts allow-forms" srcDoc={html} style={{width,minWidth:width}}/>
+ </div>;
+}
+
 export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
- const {state,onAction}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string)=>localizedCopy(ko,en,ja)[lang];
+ const {state,onAction}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const studio=mode==='studio',release=state.gameplay.career.release,work=state.gameplay.career.studio;
  const files=useMemo(()=>studio&&work?studioFiles(state):releaseFiles(state),[studio,work,state]);
  const hash=useMemo(()=>releaseHash(files),[files]);
@@ -30,7 +49,9 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const fresh=useMemo(()=>studio?studioFresh(state):releaseFresh(state),[studio,state]),built=useMemo(()=>releaseBuildFresh(state),[state]);
  const [starter,setStarter]=useState<'custom'|'delivered'>('custom');
  const [choice,setChoice]=useState<AuthoredFormat>('website'),[file,setFile]=useState('index.html'),[hint,setHint]=useState(false),[images,setImages]=useState(false);
- const [phone,setPhone]=useState(true),[notice,setNotice]=useState(''),[exporting,setExporting]=useState(false),[restore,setRestore]=useState<number|null>(null);
+ const [width,setWidth]=useState<PreviewWidth>(360),[expanded,setExpanded]=useState(false);
+ const editorPane=useRef<HTMLElement>(null);
+ const [notice,setNotice]=useState(''),[exporting,setExporting]=useState(false),[restore,setRestore]=useState<number|null>(null);
  const smart=useRef<SmartCodeHandle>(null),busy=useRef(false);
  const preview=useMemo(()=>{
   if(!format)return '';
@@ -65,6 +86,29 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  };
  const currentHelp=help[file]??help['index.html'];
  const tabs=format==='website'?['index.html','style.css','project.json']:['index.html','style.css','project.json','server.json'];
+ const showRepair=(id:string)=>{
+  const name=authoredRepairFile(evaluation,id);
+  setExpanded(false);
+  setHint(false);
+  setFile(name==='assets.json'?'index.html':name);
+  setImages(name==='assets.json');
+  requestAnimationFrame(()=>{
+   const pane=editorPane.current;
+   if(!pane)return;
+   if(name==='assets.json'){
+    pane.querySelector<HTMLButtonElement>('[data-testid="project-images-toggle"]')?.focus({preventScroll:true});
+    pane.querySelector('.project-images')?.scrollIntoView({block:'nearest'});
+    return;
+   }
+   const source=files[name]??'';
+   const pattern=name==='index.html'?(id==='items'?/<main\b/i:/<h1\b/i)
+    :name==='style.css'?/\b(?:max-)?width\s*:/i
+    :name==='project.json'?/"(?:description|items)"/:id==='route'?/"route"/:/"saveRequests"/;
+   const start=Math.max(0,source.search(pattern));
+   smart.current?.select(start,start);
+   pane.querySelector('textarea')?.scrollIntoView({block:'nearest'});
+  });
+ };
  const checkFeedback=(id:string,passed:boolean,actual:string)=>{
   if(passed)return ['title','route'].includes(id)?actual:tr('확인됨','Verified','確認済み');
   if(id==='title')return !evaluation.preview.authored?.projectValid?tr('project.json 형식을 확인하세요. format·version·language는 유지하고 description에 목적을 적습니다.','Check project.json. Keep format, version and language; describe the purpose in description.','project.jsonの形式を確認してください。format・version・languageを維持し、descriptionに目的を書きます。'):tr('예시 제목을 내 제목으로 바꾸고, 소개나 사진을 담아 주세요.','Choose your own title and add some text or a photo.','自分のタイトルに変え、紹介や写真を入れてください。');
@@ -87,7 +131,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
   </div>:<>
    <div className="authored-flow" role="status">{published?tr('1.0.0 배포 완료 · 내 작품이 동네에 도착했어요.','Version 1.0.0 released · your project has reached the neighborhood.','1.0.0公開完了 · 作品がまちに届きました。'):tr('내용 작성 → 작은 화면에서도 확인 → 검사 → 버전 기록 → 배포','Write → preview on a small screen → check → build → release','内容を書く → 小さい画面でも確認 → 検査 → 版の記録 → 公開')}</div>
    {published&&<div className="project-actions"><button className="primary-button" data-testid="release-letter" onClick={onLetter}>{tr('동네의 반응 보기','See the neighborhood’s response','まちの反応を見る')}</button><button className="outline-button" data-testid="release-open-studio" onClick={onStudio}>{tr('계속 만들기','Keep building','作り続ける')}</button></div>}
-   <div className="authored-grid"><section className="authored-editor">
+   <div className="authored-grid" data-preview-expanded={expanded}><section className="authored-editor" ref={editorPane}>
     <nav className="career-file-tabs" aria-label={tr('작품 파일','Project files','作品のファイル')}>{tabs.map(name=><button key={name} aria-pressed={file===name} data-testid={'project-file-'+name} onClick={()=>{setFile(name);setHint(false);}}>{name}</button>)}</nav>
     <p className="authored-file-purpose">{file==='index.html'?tr('제목, 글과 이미지 배치를 직접 작성하세요.','Write your heading, text and image layout.','見出し、文章、画像の配置を書きます。'):file==='style.css'?tr('내 취향대로 색·글자·간격·배치를 바꾸세요.','Make the colors, type, spacing and layout your own.','色・文字・間隔・配置を自分好みに。'):file==='project.json'?purpose:tr('목록과 문의 보관을 연결하는 설정입니다.','Settings for the list and saved inquiries.','一覧と問い合わせ保存をつなぐ設定です。')}</p>
     {!published&&<div className="career-editor-tools"><button onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button><button onClick={()=>smart.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
@@ -95,8 +139,10 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     {!published&&<><button className="career-text-button" data-testid="project-hint" aria-expanded={hint} onClick={()=>setHint(!hint)}>{tr('작성 힌트와 예시 보기','View writing hints and an example','書き方のヒントと例を見る')}</button>{hint&&<div className="authored-help" data-testid="project-help"><p>{currentHelp.text}</p><pre>{currentHelp.example}</pre><p>{tr('예시는 참고용입니다. 내용과 디자인은 원하는 대로 작성하세요. 태그·괄호·따옴표의 짝이 맞는지 확인해 보세요.','Use the example as a reference. Choose your own content and design. Check matching tags, brackets and quotes.','例は参考です。内容とデザインは自由に書いてください。タグ・括弧・引用符の対応を確認しましょう。')}</p></div>}</>}
     <button className="outline-button" data-testid="project-images-toggle" aria-expanded={images} onClick={()=>setImages(!images)}>{tr('내 이미지','My images','自分の画像')}</button>
     {images&&<ProjectImageLibrary source={files['assets.json']} disabled={published} onChange={value=>edit('assets.json',value)} onInsert={(id,alt)=>{const tag='\n    <img src="asset:'+id+'" alt="'+escapeAttribute(alt)+'">\n',html=files['index.html']??'';edit('index.html',html.includes('</main>')?html.replace('</main>',tag+'</main>'):html.includes('</body>')?html.replace('</body>',tag+'</body>'):html+tag);setFile('index.html');}}/>}
-   </section><section className="authored-preview"><header><h3>{tr('내 코드 실행 화면','My code, on screen','自分のコードの画面')}</h3><div className="project-actions"><button className="outline-button" data-testid="project-phone" aria-pressed={phone} onClick={()=>setPhone(true)}>360px</button><button className="outline-button" data-testid="project-wide" aria-pressed={!phone} onClick={()=>setPhone(false)}>{tr('넓게','Wide','広く')}</button></div></header><p>{tr('이미지와 HTML·CSS는 내보낸 파일에도 그대로 반영됩니다.','Your images, HTML and CSS also appear in the exported file.','画像・HTML・CSSは書き出したファイルにも反映されます。')}</p><div className={'authored-preview-viewport '+(phone?'phone':'wide')}><iframe title={tr('내 작품 미리보기','My project preview','自分の作品のプレビュー')} data-testid="project-preview" sandbox="allow-scripts allow-forms" srcDoc={preview}/></div><small>{format==='webapp'?tr('게임 안의 미리보기 문의는 임시입니다. 내보낸 웹앱은 그 브라우저 안에 보관합니다.','Preview inquiries are temporary. The exported web app stores them in that browser.','ゲーム内プレビューの問い合わせは一時的です。書き出したアプリはそのブラウザに保存します。'):tr('웹사이트 · HTML + CSS','Website · HTML + CSS','ウェブサイト · HTML + CSS')}</small></section></div>
-   <section className="authored-checks"><header><h3>{tr('배포 전 확인','Before release','公開前の確認')}</h3><button className="primary-button" data-testid="project-test" disabled={published} onClick={test}>{tr('현재 파일 검사','Check current files','現在のファイルを検査')}</button></header><p data-testid="project-check-status">{checked?(fresh?tr('현재 파일 검사 통과','Current files passed','現在のファイルは合格'):tr('수정할 부분이 있어요','Some parts need work','修正する箇所があります')):tr('내용이나 이미지를 바꾸면 다시 검사하세요.','Check again after changing content or images.','内容や画像を変えたら再検査してください。')}</p>{checked&&<ul>{evaluation.checks.map(check=><li key={check.id} data-passed={check.passed}><strong>{check.passed?'✓':'!'} {check.title[lang]}</strong><span>{checkFeedback(check.id,check.passed,check.actual)}</span>{!check.passed&&<details><summary>{tr('기술 진단 보기','View technical diagnostic','技術的な診断を見る')}</summary><code>{check.id==='title'&&check.actual===evaluation.preview.title?check.actual:authoredDiagnostic(check.actual,lang)}</code></details>}</li>)}</ul>}<p>{tr('반응형 CSS 규칙을 검사합니다. 글자 잘림과 원하는 배치는 360px·넓은 미리보기에서 직접 확인하세요.','Checks cover responsive CSS rules. Inspect the 360px and wide previews for clipped text and the layout you want.','レスポンシブCSSの規則を検査します。文字の切れや配置は360pxと広いプレビューで確認してください。')}</p></section>
+   </section><section className="authored-preview"><header><h3>{tr('내 코드 실행 화면','My code, on screen','自分のコードの画面')}</h3><div className="project-actions">{([320,360,960] as const).map(value=><button type="button" key={value} className="outline-button" data-testid={value===360?'project-phone':value===960?'project-wide':'project-small'} aria-pressed={width===value} onClick={()=>setWidth(value)}>{value}px</button>)}
+    <button className="outline-button" type="button" aria-pressed={expanded} data-testid="project-expand" onClick={()=>setExpanded(!expanded)}>{expanded?tr('코드로 돌아가기','Back to code','コードに戻る','返回代码'):tr('크게 보기','Enlarge','拡大表示','放大预览')}</button>
+   </div></header><p>{tr('이미지와 HTML·CSS는 내보낸 파일에도 그대로 반영됩니다.','Your images, HTML and CSS also appear in the exported file.','画像・HTML・CSSは書き出したファイルにも反映されます。')}</p><ProjectViewport width={width} title={tr('내 작품 미리보기','My project preview','自分の作品のプレビュー')} html={preview}/><small>{format==='webapp'?tr('게임 안의 미리보기 문의는 임시입니다. 내보낸 웹앱은 그 브라우저 안에 보관합니다.','Preview inquiries are temporary. The exported web app stores them in that browser.','ゲーム内プレビューの問い合わせは一時的です。書き出したアプリはそのブラウザに保存します。'):tr('웹사이트 · HTML + CSS','Website · HTML + CSS','ウェブサイト · HTML + CSS')}</small></section></div>
+   <section className="authored-checks"><header><h3>{tr('배포 전 확인','Before release','公開前の確認')}</h3><button className="primary-button" data-testid="project-test" disabled={published} onClick={test}>{tr('현재 파일 검사','Check current files','現在のファイルを検査')}</button></header><p data-testid="project-check-status">{checked?(fresh?tr('현재 파일 검사 통과','Current files passed','現在のファイルは合格'):tr('수정할 부분이 있어요','Some parts need work','修正する箇所があります')):tr('내용이나 이미지를 바꾸면 다시 검사하세요.','Check again after changing content or images.','内容や画像を変えたら再検査してください。')}</p>{checked&&<ul>{evaluation.checks.map(check=><li key={check.id} data-passed={check.passed}><strong>{check.passed?'✓':'!'} {check.title[lang]}</strong><span>{checkFeedback(check.id,check.passed,check.actual)}</span>{!published&&!check.passed&&<button className="outline-button small" type="button" data-testid={'project-repair-'+check.id} onClick={()=>showRepair(check.id)}>{check.id==='assets'?tr('이미지 확인','Review images','画像を確認','检查图片'):authoredRepairFile(evaluation,check.id)+' · '+tr('수정하러 가기','Open to edit','修正に移る','前往修改')}</button>}{!check.passed&&<details><summary>{tr('기술 진단 보기','View technical diagnostic','技術的な診断を見る')}</summary><code>{check.id==='title'&&check.actual===evaluation.preview.title?check.actual:authoredDiagnostic(check.actual,lang)}</code></details>}</li>)}</ul>}<p>{tr('반응형 CSS 규칙을 검사합니다. 글자 잘림과 원하는 배치는 360px·넓은 미리보기에서 직접 확인하세요.','Checks cover responsive CSS rules. Inspect the 360px and wide previews for clipped text and the layout you want.','レスポンシブCSSの規則を検査します。文字の切れや配置は360pxと広いプレビューで確認してください。')}</p></section>
    {!studio&&!published&&<div className="project-actions authored-publish"><button className="outline-button" data-testid="release-build" disabled={!fresh||built} onClick={()=>onAction({type:'career-release-build'})}>{built?tr('1.0.0 기록됨','1.0.0 built','1.0.0記録済み'):tr('1.0.0 버전 기록','Build version 1.0.0','1.0.0を記録')}</button><button className="primary-button" data-testid="release-publish" disabled={!fresh||!built} onClick={()=>{onAction({type:'career-release-publish'});onLetter?.();}}>{tr('동네에 배포','Release to the neighborhood','まちに公開')}</button></div>}
    {studio&&work&&<section className="authored-history"><h3>{tr('내 버전 기록','My snapshots','自分の版の記録')}</h3><button className="outline-button" data-testid="studio-snapshot" disabled={!fresh||!studioHasUnsnapshottedChanges(state)} onClick={()=>{if(!canSnapshotStudio(state)){setNotice(tr('이 버전을 추가할 저장 공간이 부족해요. 더 작은 사진으로 바꾸거나 기존 버전을 복원할 수 있어요. 현재 초안은 그대로 저장돼 있습니다.','There is not enough save space for another snapshot. Use smaller photos or restore an existing version. Your current draft is still saved.','新しい版を記録する容量が足りません。小さい画像に変えるか、既存の版を復元できます。今の下書きは保存されています。'));return;}setNotice('');onAction({type:'career-studio-snapshot'});}}>{tr('현재 초안 기록','Snapshot this draft','下書きを記録')}</button><p>{tr('최근 5개 버전을 보관합니다.','Keeps the latest five snapshots.','最新5件の版を残します。')}</p>{work.snapshots.map(version=><div key={version.id} className="project-actions"><span>#{version.id}</span><button className="career-text-button" data-testid={'studio-restore-'+version.id} disabled={hash===version.hash} onClick={()=>setRestore(version.id)}>{tr('복원','Restore','復元')}</button>{restore===version.id&&<span role="group" aria-label={tr('복원 확인','Confirm restore','復元を確認')}><span>{tr('현재 초안을 바꾸시겠어요?','Replace the current draft?','今の下書きを置き換えますか？')}</span><button className="outline-button" onClick={()=>setRestore(null)}>{tr('계속 작성 (추천)','Keep editing (Recommended)','編集を続ける（おすすめ）')}</button><button className="outline-button" onClick={()=>{onAction({type:'career-studio-restore',id:version.id,confirmLoss:true});setRestore(null);}}>{tr('복원하기','Restore snapshot','版を復元')}</button></span>}</div>)}</section>}
    {(studio||published)&&<footer className="authored-export"><h3>{tr('내 작품 가져가기','Take your project with you','作品を持ち帰る')}</h3><p>{tr('사진을 포함한 HTML 파일로 저장합니다. 웹앱은 검색·분류·브라우저 안의 문의 보관을 포함하며 실제 온라인 서버는 포함하지 않습니다.','Save an HTML file with your photos included. Web apps include search, categories and browser-local inquiries; an online server is not included.','写真を含むHTMLで保存します。ウェブアプリは検索・分類・ブラウザ内の問い合わせ保存を含みます。オンラインサーバーは含みません。')}</p><button className="primary-button" data-testid="project-export" disabled={!fresh||exporting} onClick={()=>void exportHtml()}>{exporting?tr('저장 중…','Saving…','保存中…'):tr('HTML 내보내기','Export HTML','HTMLを書き出す')}</button></footer>}

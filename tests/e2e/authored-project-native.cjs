@@ -83,7 +83,19 @@ async function nativeAppWidgets(){
  await fillFile('index.html',current.html.replace('</main>','<p>Recreate the preview frame.</p></main>'));await fillFile('index.html',current.html);await page.getByTestId(contract.test).click();await until(()=>page.getByTestId('release-build').isEnabled());const reloaded=await frame();await reloaded.locator('[data-app="items"] input').waitFor();assert.equal(await reloaded.locator('[data-app="items"] li').count(),2);assert.equal(await reloaded.locator('[data-app="inquiry"] ol li').count(),0);current.nativeAppSearchCategoryAndTemporaryInquiry=true;
 }
 async function capturePreview(){
- await page.getByTestId(contract.phone).click();await page.getByTestId(contract.preview).scrollIntoViewIfNeeded();const preview=await frame();
+ for(const [id,width] of [['project-small',320],['project-wide',960],[contract.phone,360]]){
+  await page.getByTestId(id).click();
+  await until(async()=>(await frame()).evaluate(()=>innerWidth).then(px=>px===width));
+  if(width===960){
+   await page.getByTestId('project-expand').click();
+   assert.equal(await page.getByTestId(contract.editor).isVisible(),false);
+   assert.equal(await (await frame()).evaluate(()=>innerWidth),960);
+   await page.getByTestId('project-expand').click();
+   assert.ok(await page.getByTestId(contract.editor).isVisible());
+  }
+ }
+ current.viewports=[320,360,960];
+ await page.getByTestId(contract.preview).scrollIntoViewIfNeeded();const preview=await frame();
  await preview.waitForFunction(()=>document.readyState==='complete');
  try{await preview.locator('.authored-note').waitFor();}catch(error){
   current.previewFailure=await preview.evaluate(()=>({ready:document.readyState,html:document.documentElement.outerHTML,layout:['html','body','main','.authored-note'].map(selector=>{const node=document.querySelector(selector),style=node&&getComputedStyle(node);return {selector,rect:node?.getBoundingClientRect().toJSON(),display:style?.display,visibility:style?.visibility,contentVisibility:style?.contentVisibility};})}));throw error;
@@ -118,6 +130,18 @@ async function author(kind,language){
  await page.getByTestId('title-settings').click();await page.getByRole('combobox',{name:'Language'}).selectOption(language);await page.keyboard.press('Escape');await page.getByTestId('title-continue').click();
  await page.locator('.pc-shortcuts').getByRole('button',{name:names[language],exact:true}).click();await page.getByTestId('career-release-button').click();
  await page.getByTestId('project-choice-'+kind).click();await page.getByTestId('release-start').click();assert.equal(await page.getByTestId('project-help').count(),0);
+ await page.getByTestId(contract.test).click();
+ assert.ok(await page.getByTestId('release-build').isDisabled(),'untouched template cannot ship');
+ assert.equal(await page.locator('.authored-checks li').count(),kind==='webapp'?7:4);
+ if(kind==='webapp'){
+  await page.getByTestId('project-repair-items').click();
+  await until(()=>page.getByTestId('project-file-project.json').getAttribute('aria-pressed').then(v=>v==='true'));
+  assert.equal(await page.getByTestId(contract.editor).locator('textarea').inputValue(),(await moduleAt('release.ts')).releaseFiles(await state())['project.json']);
+ }
+ await page.getByTestId('project-repair-title').click();
+ await until(()=>page.getByTestId('project-file-index.html').getAttribute('aria-pressed').then(v=>v==='true'));
+ await until(()=>page.getByTestId(contract.editor).locator('textarea').evaluate(el=>document.activeElement===el));
+ current.untouchedBlockedAndFileJump=true;
  current.title={ko:'내 작은 기록과 사진',en:'My small stories and photos',ja:'私の小さな記録と写真',zh:'我的随笔与照片'}[language]+' · '+kind;
  current.note={ko:'내가 작성한 소개입니다. 친구들과 이 화면을 나눕니다.',en:'This is an introduction I wrote. I am sharing this page with friends.',ja:'自分で書いた紹介です。この画面を友人と共有します。',zh:'我想用自己做的网页跟朋友分享旅行见闻。'}[language];
  const html='<!doctype html>\n<html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+current.title+'</title><link rel="stylesheet" href="style.css"></head><body><main class="portal"><h1>'+current.title+'</h1><p class="authored-note">'+current.note+'</p><section class="qa-pixel"></section>'+ (kind==='webapp'?'<section data-app="items"></section><section data-app="inquiry"></section>':'')+'</main></body></html>\n';

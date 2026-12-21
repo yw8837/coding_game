@@ -10,7 +10,7 @@ export function parseReleaseProduct(source:string|undefined):{present:boolean;va
  if(source===undefined)return {present:false,valid:true,authored:true,product:fallback};
  let data;try{if(source.length>20000)throw Error();data=JSON.parse(source);}catch{return {present:true,valid:false,authored:false,product:fallback};}
  if(data&&typeof data==='object'&&!Array.isArray(data)&&['website','webapp'].includes(data.format)){
-  if(!exact(data,['kind','description','items','accent','layout','format','version','language'])||data.version!==1||!['ko','en','ja'].includes(String(data.language)))return {present:true,valid:false,authored:false,product:fallback};
+  if(!exact(data,['kind','description','items','accent','layout','format','version','language'])||data.version!==1||!['ko','en','ja','zh'].includes(String(data.language)))return {present:true,valid:false,authored:false,product:fallback};
   const {kind,description,items,accent,layout}=data;data={kind,description,items,accent,layout};
  }
  const valid=exact(data,['kind','description','items','accent','layout'])&&typeof data.kind==='string'&&['directory','events','portfolio'].includes(data.kind)&&text(data.description,240)&&typeof data.accent==='string'&&['sage','ocean','amber'].includes(data.accent)&&typeof data.layout==='string'&&['list','cards'].includes(data.layout)&&Array.isArray(data.items)&&data.items.length<=12&&data.items.every(item=>exact(item,['name','detail','category'])&&text(item.name,80)&&!!(item.name as string).trim()&&text(item.detail,160)&&text(item.category,32));

@@ -5,7 +5,8 @@ import {setupReadiness} from './setup.ts';
 import {MISSIONS} from './content.ts';
 import {careerCurrent,careerNext,careerFiles,careerHash,careerFresh} from './career.ts';
 import {careerRouteReady} from './career-progress.ts';
-import {releaseFiles,releaseHash,releaseFresh,releaseBuildFresh,releasePublishedFresh,RELEASE_START_FILES} from './release.ts';
+import {releaseHash,releaseReadiness,RELEASE_START_FILES} from './release.ts';
+import {failedProjectHint} from './release-guidance.ts';
 import type {Localized} from './career-content.ts';
 import {DEMO_SAMPLE_JOB,isDemoCafeComplete,isDemoComplete} from './edition.ts';
 
@@ -40,14 +41,17 @@ export function questProgress(s:GameState,edition:import('./edition.ts').GameEdi
  if(s.gameplay.openingCelebrated){
   const c=s.gameplay.career,job=careerCurrent(s);
   if(careerRouteReady(c.completed)&&(!job||c.completed.includes(job.id))){
-   const r=c.release,hash=releaseHash(releaseFiles(s)),outdated=(!!r.proof&&r.proof.hash!==hash)||r.started&&!releaseFresh(s)&&hash!==releaseHash(RELEASE_START_FILES);
+   const r=c.release,status=releaseReadiness(s);
+   const staleProof=!!r.proof&&r.proof.hash!==status.hash;
+   // Authored projects have several localized starters, including a personal portfolio.
+   const editedLegacy=!status.format&&r.started&&!r.proof&&status.hash!==releaseHash(RELEASE_START_FILES);
    return model('release',[
     step('start',L('최종 프로젝트 시작','Start final project','最後の作品を開始'),r.started),
-    step('check',L('현재 파일 검사','Check current files','現在のファイルを検査'),releaseFresh(s)),
-    step('build',L('1.0.0 버전 기록','Build version 1.0.0','1.0.0を記録'),releaseBuildFresh(s)),
-    step('publish',L('첫 버전 배포','Release first version','最初の版を公開'),releasePublishedFresh(s)),
+    step('check',L('현재 파일 검사','Check current files','現在のファイルを検査'),status.fresh),
+    step('build',L('1.0.0 버전 기록','Build version 1.0.0','1.0.0を記録'),status.built),
+    step('publish',L('첫 버전 배포','Release first version','最初の版を公開'),status.published),
     step('ending',L('마지막 편지','Final letter','最後の手紙'),!!c.ending),
-   ],null,outdated?stale:null);
+   ],status.checks,staleProof||editedLegacy?stale:failedProjectHint(status));
   }
   const active=job&&!c.completed.includes(job.id)?job:careerNext(s),id=active?.id;
   if(!id)return model('career',[]);

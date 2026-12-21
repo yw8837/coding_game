@@ -79,9 +79,22 @@ function evaluateAuthoredRelease(files:Record<string,string>,expectedFormat?:Aut
  return {passed:checks.every(c=>c.passed)&&parsed.valid,checks,preview:{title:parsed.title,width:'100%',style:{width:'100%',boxSizing:'border-box',padding:0},apiReady:request.status===200,storageReady:request.stored,product:parsed.product,personalized:true,productValid:parsed.projectValid,authored:parsed}};
 }
 
-export function releaseFresh(s:Host):boolean{const progress=s.gameplay.career.release,files=releaseFiles(s);return releaseUnlocked(s)&&progress.started&&!!progress.proof?.passed&&progress.proof.hash===releaseHash(files)&&evaluateRelease(files,progress.formatRevision===2,progress.authoredFormat).passed;}
-export function releaseBuildFresh(s:Host):boolean{const progress=s.gameplay.career.release;return releaseFresh(s)&&progress.build?.version==='1.0.0'&&progress.build.hash===releaseHash(releaseFiles(s));}
-export function releasePublishedFresh(s:Host):boolean{const progress=s.gameplay.career.release;return releaseBuildFresh(s)&&progress.published?.version==='1.0.0'&&progress.published.hash===releaseHash(releaseFiles(s));}
+/** Read one revision for the task, check counter and all three release gates.
+ * Editing invalidates proof. A current failed check is distinct from a stale one. */
+export function releaseReadiness(s:Host){
+ const progress=s.gameplay.career.release,files=releaseFiles(s);
+ const hash=releaseHash(files),format=progress.authoredFormat??authoredProjectFormat(files);
+ const current=releaseUnlocked(s)&&progress.started&&progress.proof?.hash===hash;
+ const evaluation=current?evaluateRelease(files,progress.formatRevision===2,progress.authoredFormat):null;
+ const fresh=!!progress.proof?.passed&&!!evaluation?.passed;
+ const built=fresh&&progress.build?.version==='1.0.0'&&progress.build.hash===hash;
+ const published=built&&progress.published?.version==='1.0.0'&&progress.published.hash===hash;
+ const checks=evaluation?{passed:evaluation.checks.filter(row=>row.passed).length,total:evaluation.checks.length}:null;
+ return {format,hash,evaluation,fresh,built,published,checks};
+}
+export function releaseFresh(s:Host):boolean{return releaseReadiness(s).fresh;}
+export function releaseBuildFresh(s:Host):boolean{return releaseReadiness(s).built;}
+export function releasePublishedFresh(s:Host):boolean{return releaseReadiness(s).published;}
 export function invalidateRelease(s:Host):void{const progress=s.gameplay.career.release;if(!progress.started||progress.published)return;const hash=releaseHash(releaseFiles(s));if(progress.proof&&progress.proof.hash!==hash)progress.proof=null;if(progress.build&&progress.build.hash!==hash)progress.build=null;}
 /** Mutates only the engine's cloned state. No capstone credit or XP reward. */
 export function applyRelease(s:Host,action:ReleaseAction):void{

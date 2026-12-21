@@ -7,7 +7,8 @@ import {setupReadiness} from './setup.ts';
 import {careerCurrent,careerFresh,careerNext,careerFiles} from './career.ts';
 import {careerCodeModeSafe} from './career-code.ts';
 import {careerRouteReady} from './career-progress.ts';
-import {releaseFresh,releaseBuildFresh} from './release.ts';
+import {releaseReadiness} from './release.ts';
+import {projectGoal,projectBuildGoal} from './release-guidance.ts';
 import type {Localized} from './career-content.ts';
 import {DEMO_SAMPLE_JOB,isDemoCafeComplete,isDemoComplete} from './edition.ts';
 
@@ -45,9 +46,10 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
    const release=c.release;
    if(!release.started)return career('release-start',0,l('최종 프로젝트 시작하기','Start your final project','最後の作品を始める'),l('각 구역에서 의뢰 4개를 마쳤어요. 내 프로젝트를 완성하고 1.0을 배포하세요. 남은 의뢰는 원할 때 이어 할 수 있어요.','Four jobs in each district are done. Build your own project and release version 1.0. The remaining jobs are optional.','各エリアで4件を終えました。自分の作品を完成させ、1.0を公開しましょう。残りの依頼は任意です。'));
    if(!release.published){
-    if(!releaseFresh(s))return career('release-check',2,l('내 프로젝트 수정하고 검사하기','Edit and check your project','自分の作品を修正・検査する'),l('제목, 화면 폭, 연결 주소, 문의 보관을 확인하세요. 직접 써 본 뒤 현재 파일 검사를 누르세요.','Check the title, page width, connection address and inquiry storage. Try the preview, then check current files.','タイトル、画面幅、接続先、問い合わせ保存を確認。試してから現在のファイルを検査します。'));
-    if(!releaseBuildFresh(s))return career('release-build',3,l('첫 1.0.0 버전 기록하기','Build your first version 1.0.0','最初の1.0.0を記録する'),l('네 조건을 통과했어요. 최종 프로젝트 아래에서 1.0.0 버전 기록을 누르세요.','All four checks passed. Choose Build version 1.0.0 below the final project.','4条件に合格しました。最後の作品の下で1.0.0を記録してください。'));
-    return career('release-publish',4,l('내 첫 버전 배포하기','Release your first version','最初の版を公開する'),l('검사한 파일로 버전을 만들었어요. 내 첫 버전 배포를 눌러 마지막 편지를 받으세요.','A version was built from your checked files. Release it to receive the final letter.','検査したファイルで版を作りました。公開して最後の手紙を受け取りましょう。'));
+    const status=releaseReadiness(s);
+    if(!status.fresh)return career('release-check',2,l('내 프로젝트 수정하고 검사하기','Edit and check your project','自分の作品を修正・検査する','编辑并检查自己的作品'),projectGoal(status));
+    if(!status.built)return career('release-build',3,l('첫 1.0.0 버전 기록하기','Build your first version 1.0.0','最初の1.0.0を記録する','构建首个 1.0.0 版本'),projectBuildGoal(status));
+    return career('release-publish',4,l('내 첫 버전 배포하기','Release your first version','最初の版を公開する','发布首个版本'),l('검사한 버전을 동네에 배포하고 마지막 편지를 받아 보세요.','Release your checked version to the neighborhood to receive the final letter.','検査した版をまちに公開し、最後の手紙を受け取ろう。','将已检查的版本发布到街区，收取最后一封信。'));
    }
    if(c.ending)return career('career-finished',5,l('첫 정식 배포 · 이야기 완료','First release · story complete','初の正式公開 · 物語クリア'),l('내 프로젝트 1.0과 마지막 편지가 남았어요. 배포한 프로그램을 써 보거나 동네의 작업 기록을 돌아보세요.','Your project 1.0 and final letter are saved. Try your released app or revisit the neighborhood records.','自分の作品1.0と最後の手紙が残りました。公開したアプリを試したり、まちの記録を振り返れます。'));
    return career('career-ending',5,l('마지막 편지 읽기','Read the final letter','最後の手紙を読む'),l('내 첫 프로젝트를 배포했어요. 지우와 민서가 보낸 편지로 이야기를 마무리하세요.','Your first project is released. Finish the story with the letter from Jiwoo and Minseo.','初めての作品を公開しました。ジウとミンソの手紙で物語を締めくくりましょう。'));
