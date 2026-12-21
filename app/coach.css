@@ -137,6 +137,13 @@
 .coach-source-actions .coach-text-button { margin: 0 0 0 auto; padding: 8px 0; }
 .coach-source-actions kbd { margin-left: 6px; font: 11px var(--mono); opacity: .83; }
 .coach-code-surface { height: clamp(210px, 31vh, 340px); }
+.cafe-coach[data-stage=trial] .coach-action>.primary-button { margin-top: 0; width: 100%; height: auto; white-space: normal; }
+.cafe-coach:is([data-stage=inspect],[data-stage=serve],[data-stage=trial],[data-stage=deliver]) .coach-receipt { padding: 15px 18px; }
+.cafe-coach .coach-receipt>svg { margin-bottom: 5px; }
+.cafe-coach .coach-receipt h2 { margin: 10px 0; }
+.cafe-coach .coach-receipt>p, .cafe-coach .coach-receipt>span { margin: 7px 0; }
+.cafe-coach .coach-receipt>strong { margin-top: 10px; padding-top: 10px; }
+.cafe-coach .coach-counter { margin-top: 12px; }
 .coach-code-lines [data-target=true] { background: #513c20; color: #ffdf9e; font-weight: bold; }
 .coach-layout:has(.coach-source-editor) { gap: 18px; }
 .coach-layout:has(.coach-source-editor) .coach-character { margin-bottom: 10px; }

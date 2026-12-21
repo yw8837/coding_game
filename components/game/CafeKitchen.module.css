@@ -46,6 +46,19 @@
 }
 .paper b { color: #346349; font: 700 14px var(--mono); }
 .paper span { flex: 1; min-width: 72px; }
+.walk { min-width: 0; padding: 5px 12px 12px; border: 0; margin: 4px 0 0; }
+.walk legend { color: #bdd4e1; font-size: 12px; padding: 0; font-weight: 600; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+.walk button { border-radius: 4px; min-height: 31px; padding: 4px; font-size: 12px; cursor: pointer; }
+.steps button { background: #203849; border: 1px solid #405a6e; }
+.steps button[aria-pressed=true] { background:#c4dcbb; color:#13352f; border-color:#c4dcbb; font-weight: 700; }
+.walk button:focus-visible { outline: 2px solid #f7dc9e; outline-offset: 2px; }
+.walk .jump { margin-top: 6px; display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: #0b1926; padding: 6px; color: #f2dfb4; }
+.jump small { color: #b4cdda; font: 12px var(--mono); }
+.jump code { min-width: 0; overflow-wrap: anywhere; font: 12px/1.55 var(--mono); }
+.jump span { margin-left: auto; }
+.jump:hover code { text-decoration: underline; }
+.kitchen .walk p { color: #dae6ed; margin: 4px 0 0; font-size: 13px; }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-game-reduced-motion=true])) .paper { animation: printOrder .26s ease-out; }
   @keyframes printOrder { from { opacity:.4; transform:translateY(-8px); } }

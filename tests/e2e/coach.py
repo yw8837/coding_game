@@ -463,6 +463,9 @@ with sync_playwright() as pw:
             assert state(p)['gameplay']['servedCustomers'] == 3
             assert state(p)['credits'] == credits_before
             assert state(p)['completed'] == [0]
+            expect(p.get_by_test_id('coach-total')).to_be_in_viewport(ratio=0.99)
+            expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
+            checkout_goal = p.get_by_test_id('coach-goal').inner_text()
             p.screenshot(path=str(out / f'{lang}-checkout.png'))
             finish(p)
 
@@ -477,6 +480,17 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-post')).to_have_text('201')
             expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
             p.screenshot(path=str(out / f'{lang}-kitchen-missing.png'))
+            for key, code in [('reply', 'return jsonify(order), 201'), ('request', 'order = request.get_json()'),
+                              ('store', 'if SAVE_ORDERS:'), ('reply', 'return jsonify(order), 201')]:
+                click(p, 'kitchen-step-'+key)
+                expect(p.get_by_test_id('kitchen-view-line')).to_contain_text(code)
+                click(p, 'kitchen-view-line')
+                expect(source(p)).to_be_focused()
+                assert source(p).evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)') == code
+                assert source(p).input_value() == server
+                assert not state(p)['orders'] and state(p)['apiEvidence'] == {'menu': False, 'order': False}
+            click(p, 'kitchen-step-store')
+            skipped = p.get_by_test_id('kitchen-explanation').inner_text()
             replace_after_deletion(p, '"/menu"', '"/api/menu"')
             expect(kitchen).to_have_attribute('data-mode', 'draft')
             expect(p.get_by_test_id('kitchen-get')).to_have_text('200')
@@ -486,12 +500,17 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-apply').is_disabled()
             replace_after_deletion(p, 'False', 'True')
             expect(p.get_by_test_id('kitchen-ticket')).to_be_visible()
+            click(p, 'kitchen-step-store')
+            expect(p.get_by_test_id('kitchen-explanation')).not_to_have_text(skipped)
+            click(p, 'kitchen-step-reply')
+            expect(p.get_by_test_id('kitchen-explanation')).to_contain_text('201')
             expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
             assert not state(p)['orders']
             assert state(p)['apiEvidence'] == {'menu': False, 'order': False}
             p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'))
             click(p, 'coach-apply')
             expect(kitchen).to_have_attribute('data-mode', 'connect')
+            expect(p.get_by_test_id('kitchen-walk')).to_have_count(0)
             expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
             click(p, 'coach-connect')
             expect(kitchen).to_have_attribute('data-mode', 'live')
@@ -501,7 +520,7 @@ with sync_playwright() as pw:
             assert menu.locator('li').count() == 1
             assert '4,500' in menu.inner_text() and '5,000' not in menu.inner_text()
             click(p, 'coach-order')
-            assert state(p)['orders']
+            assert len(state(p)['orders']) == 1
             assert state(p)['orders'][-1]['quantity'] == 3
             drink = {'ko': '아메리카노', 'en': 'Americano', 'ja': 'アメリカーノ', 'zh': '美式咖啡'}[lang]
             assert drink in menu.inner_text()
@@ -509,6 +528,8 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-ticket')).to_contain_text(drink)
             expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
             assert state(p)['apiEvidence'] == {'menu': True, 'order': True}
+            expect(p.get_by_test_id('coach-goal')).not_to_have_text(checkout_goal)
+            expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-order.png'))
             finish(p)
             p.locator('.pc-window[data-active=true] button').filter(has_text='OPEN').click()
@@ -571,6 +592,8 @@ with sync_playwright() as pw:
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
                 'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'alternateCssMeasured': True,
                 'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
+                'starterRetainsFault': True, 'counterOneVariableComparison': True,
+                'kitchenTraceHasNoSideEffects': True, 'kitchenSingleLiveTicket': True,
                 'counterDraftBrokenConstantAndCorrect': True, 'counterZeroCups': True, 'actionableCalculationErrors': True,
                 'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
                 'constantAnswerRejected': True, 'hintsManualOnly': True,

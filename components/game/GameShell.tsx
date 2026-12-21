@@ -47,6 +47,7 @@ import '@/app/feedback-settings.css';
 import {RepairDesk} from './RepairDesk';
 import {CafeCoach} from './CafeCoach';
 import {assist,type AssistAction} from '@/lib/game/assisted';
+import {setupReadiness} from '@/lib/game/setup';
 import {ApiView,ServerView} from './Network';
 import {checkLayout} from '@/lib/game/preview';
 import {SAVE_KEY,readSave,writeSave} from '@/lib/game/save';
@@ -124,9 +125,9 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  useEffect(()=>{if(ready.current&&platform?.steamAvailable&&steamAchievements)void desktopBridge()?.unlockAchievements(steamAchievements.split(',')).catch(()=>{});},[steamAchievements,platform]);
  const showProgress=useCallback((before:GameState,next:GameState)=>{const event=progressMoment(before,next);if(event){const lang=getLanguage();setMoment({id:Date.now(),title:event.title[lang],detail:event.detail[lang],label:event.label[lang],tier:event.tier,credits:event.credits,xp:event.xp});}else setMoment(previous=>previous?.tier==='check'?null:previous);return event;},[]);
  // A chapter handoff replaces the check banner and carries the payout itself.
- const recordAction=useCallback((before:GameState,next:GameState)=>{
+ const recordAction=useCallback((before:GameState,next:GameState,inline=false)=>{
   const delivered=next.completed.length>before.completed.length;
-  update(next,delivered?'inline':'toast');
+  update(next,delivered||inline?'inline':'toast');
   celebrate(before,next);
   if(delivered){
    setMoment(null);
@@ -145,11 +146,11 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  const onAssist=useCallback((action:AssistAction)=>{
   try{
    const before=current.current,next=assist(before,action,edition,getLanguage());
-   const delivered=recordAction(before,next);
+   const delivered=recordAction(before,next,guided&&action==='prepare'&&setupReadiness(next).ready);
    feedback(delivered?'reward':'click');
    return next;
   }catch(error){toast.error(String(error instanceof Error?error.message:error));return null;}
- },[recordAction,feedback,edition]);
+ },[recordAction,feedback,edition,guided]);
  const onCommand=useCallback((command:string)=>{
   if(command.length>3000){toast.error('명령어는 3,000자까지 입력할 수 있어요.');return;}
   const previous=current.current,before=previous.testRequest,task=currentTask(previous,edition).id;

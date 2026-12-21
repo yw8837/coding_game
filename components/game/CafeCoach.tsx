@@ -55,6 +55,21 @@ function jiwooRequest({sign,size,trial}:ReturnType<typeof lessonFacts>){
   '我们是莫诺咖啡馆。顾客得能在手机上看到全部三款饮品。');
 }
 
+const customerChecksByChapter=[
+ {
+  goal:localizedCopy('휴대폰에서도 세 음료를 주문할 수 있고, PC에선 한 줄에 보이나요?','Can a customer order all three drinks on a phone and see one row on a computer?','スマホで全3品を注文できて、PCでは横一列に見えるかな？','手机上三款饮品都能下单，电脑上能排成一行吗？'),
+  action:localizedCopy('휴대폰과 PC에서 확인','Check phone and desktop','スマホとPCで確認','检查手机和电脑'),
+ },
+ {
+  goal:localizedCopy('마지막 한 잔을 취소하면 0원이어야 해요. 새 가격과 잔 수로 계산대를 확인해 봐요.','Cancel the last cup and the bill should drop to zero. Test new prices and quantities too.','最後の1杯を取り消したら合計は0。違う値段や杯数でも試そう。','取消最后一杯后总额应归零。再试试不同的单价和杯数。'),
+  action:localizedCopy('다른 주문으로 계산대 검사','Test more orders','別の注文でレジを確認','用其他订单测试收银台'),
+ },
+ {
+  goal:localizedCopy('손님 폰에 메뉴가 돌아오고, 카페에 주문서가 남았는지 서버 기록과 대조해요.','Check the server log for both the menu response and the ticket in the kitchen.','スマホにメニューが届き、厨房に注文票が残ったかサーバーの記録で確かめよう。','对照服务器记录，确认手机收到了菜单，后厨也留下了订单。'),
+  action:localizedCopy('메뉴와 주문 기록 확인','Check menu and order records','メニューと注文記録を確認','检查菜单和订单记录'),
+ },
+];
+
 export function CafeCoach(props:GameProps){
  const {state,onAction,onAssist,onTest,testing}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const fs=projectFiles(state),facts=lessonFacts(state);
@@ -150,7 +165,8 @@ export function CafeCoach(props:GameProps){
   setError('');
  };
  const inspect=()=>{onAction({type:'inspect-preview',mobile:true,quantity});if(state.mission===1&&quantity!==CAFE_TICKET.quantity)setError(tr('세 잔 주문이에요. +로 세 잔을 준비한 뒤 주문을 보내 보세요.','This order is for three cups. Prepare three with +, then send the order.','3杯の注文です。+で3杯用意して注文しましょう。'));};
- const goal=repair?tr(...repair.goal):stage==='serve'?(reviewingCustomers?tr('첫 주문을 받았어요. 고친 코드로 다른 주문도 계산했어요. 영수증을 비교해 보세요.','You served an order. Your repaired code calculated the other orders too. Compare the receipts.','最初の注文を渡しました。直したコードで別の注文も計算しました。レシートを比べましょう。','已完成第一单。修好的代码也计算了其他订单。请对照小票。'):tr('주문서의 잔 수와 목표 금액은 고정이에요. +와 −로 준비한 잔 수를 맞추고 음료를 건네 주세요.','The order count and target total stay fixed. Prepare the requested cups with + and −, then serve.','注文の杯数と目標金額は固定です。+と−で杯数をそろえて渡しましょう。','订单杯数和目标金额固定。用 + 和 − 备好所需杯数，再把饮品递给顾客。')):stage==='prepare'&&state.mission===0?tr('지우예요. 손님 폰에 가게 이름이 잘못 나오고 메뉴가 옆으로 잘려요. 카페가 열기 전에 봐 줄래요?','It’s Jiwoo. Our name is wrong on a customer’s phone, and the menu runs off the edge. Can you take a look before we open?','ジウです。お客さんのスマホで店名が違って、メニューも端で切れています。開店前に見てもらえますか？','我是智友。顾客手机上的店名错了，菜单也超出了屏幕。能在开店前帮我看看吗？'):stage==='prepare'?tr('먼저 카페 파일을 열어요. 준비가 끝나면 실제 코드를 고쳐 손님의 문제를 해결합니다.','Open the café files first. Then repair the source to solve the customer’s problem.','まずカフェのファイルを開き、実際のコードを直してお客さんの問題を解決します。'):tr('내 파일로 나온 화면과 손님의 부탁을 비교하며 확인해요.','Compare the output from your files with the customer request.','自分のファイルの結果とお客さんの依頼を比べて確かめましょう。');
+ const trial=customerChecksByChapter[state.mission];
+ const goal=stage==='trial'?trial.goal[lang]:repair?tr(...repair.goal):stage==='serve'?(reviewingCustomers?tr('첫 주문을 받았어요. 고친 코드로 다른 주문도 계산했어요. 영수증을 비교해 보세요.','You served an order. Your repaired code calculated the other orders too. Compare the receipts.','最初の注文を渡しました。直したコードで別の注文も計算しました。レシートを比べましょう。','已完成第一单。修好的代码也计算了其他订单。请对照小票。'):tr('주문서의 잔 수와 목표 금액은 고정이에요. +와 −로 준비한 잔 수를 맞추고 음료를 건네 주세요.','The order count and target total stay fixed. Prepare the requested cups with + and −, then serve.','注文の杯数と目標金額は固定です。+と−で杯数をそろえて渡しましょう。','订单杯数和目标金额固定。用 + 和 − 备好所需杯数，再把饮品递给顾客。')):stage==='prepare'&&state.mission===0?tr('지우예요. 손님 폰에 가게 이름이 잘못 나오고 메뉴가 옆으로 잘려요. 카페가 열기 전에 봐 줄래요?','It’s Jiwoo. Our name is wrong on a customer’s phone, and the menu runs off the edge. Can you take a look before we open?','ジウです。お客さんのスマホで店名が違って、メニューも端で切れています。開店前に見てもらえますか？','我是智友。顾客手机上的店名错了，菜单也超出了屏幕。能在开店前帮我看看吗？'):stage==='prepare'?tr('먼저 카페 파일을 열어요. 준비가 끝나면 실제 코드를 고쳐 손님의 문제를 해결합니다.','Open the café files first. Then repair the source to solve the customer’s problem.','まずカフェのファイルを開き、実際のコードを直してお客さんの問題を解決します。'):tr('내 파일로 나온 화면과 손님의 부탁을 비교하며 확인해요.','Compare the output from your files with the customer request.','自分のファイルの結果とお客さんの依頼を比べて確かめましょう。');
  const networkError=(status:number)=>status===0?tr('카페 서버에 연결할 수 없어요. 서버를 켠 뒤 다시 요청해 주세요.','The cafe server is unreachable. Start it and send the request again.','カフェのサーバーにつながりません。起動してから再送してください。'):status===404?tr('메뉴 주소를 찾지 못했어요. 손님 주소와 저장한 카페 주소를 비교해 주세요.','The menu address was not found. Compare the customer address with your saved cafe address.','メニューのアドレスが見つかりません。お客さんと保存したカフェのアドレスを比べてください。'):tr('요청을 처리하지 못했어요. 현재 서버 설정과 검사 결과를 확인해 주세요.','The request could not be processed. Check the current server settings and test results.','リクエストを処理できませんでした。現在のサーバー設定と検査結果を確認してください。')+' ('+status+')';
  return <article ref={pane} onFocusCapture={()=>{hadFocus.current=true;}} onBlurCapture={event=>{if(event.relatedTarget&&!event.currentTarget.contains(event.relatedTarget))hadFocus.current=false;}} data-stage={stage} className="cafe-coach" data-testid="cafe-coach" data-no-translate>
   <header className="coach-heading"><div><small>{tr('모노 카페','MONO CAFE','モノカフェ')} · {state.mission+1}/3</small><h1 ref={heading} tabIndex={-1}>{title}</h1></div><button className="coach-code-link" onClick={()=>repair?props.openFile(repair.file):props.onOpen('editor')}><Code2 size={15}/>{tr('전체 코드 보기','View full code','コード全体を見る')}</button></header>
@@ -168,6 +184,7 @@ export function CafeCoach(props:GameProps){
     :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''}/>
     :state.mission===1?<div className="coach-receipt"><Coffee size={30}/><small>{tr('카페 계산대','CAFE CHECKOUT','カフェのレジ')}</small><h2>{reviewingCustomers?tr('내가 건넨 첫 주문','Your first served order','渡した最初の注文','你完成的第一单'):stage==='serve'&&customer?tr(`손님 ${state.gameplay.servedCustomers+1}: ${customer.quantity}잔 부탁해요.`,`Customer ${state.gameplay.servedCustomers+1}: ${customer.quantity} cups, please.`,`お客さん${state.gameplay.servedCustomers+1}：${customer.quantity}杯ください。`,`顾客${state.gameplay.servedCustomers+1}：请给我${customer.quantity}杯。`):tr('커피 세 잔 주세요.','Three coffees, please.','コーヒーを3杯ください。')}</h2><p>{receipt.price.toLocaleString()} × {receipt.prepared}</p><span data-testid="coach-order-target">{tr('주문서 목표 금액','Order target total','注文の目標金額')}: {receipt.total.toLocaleString()}</span><strong data-testid="coach-total">{total===null?'—':total.toLocaleString()}</strong><span>{tr('현재 파일로 계산한 합계','Total calculated by your current file','現在のファイルで計算した合計')}</span>{((stage==='serve'&&!reviewingCustomers)||stage==='inspect')&&<div className="coach-counter"><button aria-label={tr('한 잔 빼기','Remove one cup','1杯減らす')} onClick={()=>{setQuantity(q=>Math.max(0,q-1));setError('');}}><Minus/></button><b>{quantity}</b><button aria-label={tr('한 잔 더하기','Add one cup','1杯増やす')} data-testid="coach-add-cup" onClick={()=>{setQuantity(q=>Math.min(9,q+1));setError('');}}><Plus/></button></div>}</div>:<CafeKitchen
       source={previewDraft??serverSource}
+      onViewLine={(line,code)=>sourceEditor.current?.viewLine(line,code)}
       mode={repair?(previewDraft===null?'saved':'draft'):stage==='connect'?'connect':'live'}
       menu={menuResponse} orders={state.orders} menuSeen={state.apiEvidence.menu} orderSeen={state.apiEvidence.order}/>}
    {state.mission!==2&&stage!=='rule'&&<small className="coach-live-note">{livePhone
@@ -175,7 +192,7 @@ export function CafeCoach(props:GameProps){
     :tr('저장한 파일의 결과예요.','This is the result of your saved code.','保存済みのコードの結果です。','这是已保存代码的运行结果。')}</small>}
   </section>}<section className="coach-action" aria-label={tr('지금 해 볼 일','Try this now','今やってみること')}>
    {!reviewingCustomers&&currentReview&&!dirty&&!facts.fresh&&(!repair||currentReview.file===repair.file)&&<aside className="coach-discovery" role="status"><Check size={20}/><strong>{tr('내가 저장한 변경','Your saved change','保存した変更')}</strong><pre>{currentReview.code}</pre><p>{currentReview.why}</p></aside>}
-   {!repair&&!reviewingCustomers&&stage!=='deliver'&&<><small>{tr('직접 고치고 손님처럼 확인해요','REPAIR IT, THEN TRY IT AS A CUSTOMER','自分で直し、お客さんとして確かめよう')}</small><h2>{title}</h2></>}
+   {!repair&&!reviewingCustomers&&stage!=='deliver'&&stage!=='trial'&&<><small>{tr('직접 고치고 손님처럼 확인해요','REPAIR IT, THEN TRY IT AS A CUSTOMER','自分で直し、お客さんとして確かめよう')}</small><h2>{title}</h2></>}
    {firstBrief&&!manualSetup&&<>
     <button className="primary-button" data-testid="coach-prepare" onClick={()=>onAssist?.('prepare')}>{tr('민서와 카페 파일 열기','Open the cafe files with Minseo','ミンソとカフェのファイルを開く','和敏序一起打开咖啡店文件')}</button>
     <button className="coach-text-button" data-testid="coach-manual-setup" onClick={()=>setManualSetup(true)}>{tr('터미널로 직접 준비하기','Set up in the terminal myself','ターミナルで自分で準備する','自己在终端中准备')}</button>
@@ -215,7 +232,7 @@ export function CafeCoach(props:GameProps){
    {stage==='connect'&&<><p>{tr('내 PC를 꺼도 주문을 받을 컴퓨터가 필요해요. 민서와 카페 서버를 켜 볼까요?','The cafe needs a computer that takes orders even when yours is off. Start it with Minseo.','自分のPCを消しても注文を受けるコンピューターが必要です。ミンソと起動しましょう。')}</p><button className="primary-button" data-testid="coach-connect" onClick={()=>onAssist?.('trial')}>{tr('카페 서버 켜기','Start the cafe server','カフェのサーバーを起動')}</button></>}
    {stage==='menu'&&<><p>{tr('손님이 메뉴를 찾습니다. 실제 응답이 오는지 눌러 보세요.','The customer asks for the menu. Send the request and check the response.','お客さんがメニューを探しています。送って応答を確かめましょう。')}</p><button className="primary-button" data-testid="coach-menu" onClick={()=>{const r=props.onRequest('GET','http://mono-server:8000/api/menu','');if(r.status===200){setMenuResponse(menuFromResponse(r.data));setReview({mission:state.mission,file:'server.py',content:serverSource,code:'GET /api/menu → 200 OK',why:tr('손님이 부탁하고 카페가 메뉴를 돌려줬어요. 이 주고받기를 요청과 응답이라고 해요.','The customer asked; the cafe returned a menu. This exchange is a request and response.','お客さんが頼み、お店がメニューを返しました。これがリクエストとレスポンスです。')});}else {setMenuResponse([]);setError(networkError(r.status));}}}>{tr('손님에게 메뉴 보내기','Send the menu','メニューを届ける')}</button></>}
    {stage==='order'&&<><p>{tr('계산을 마친 아메리카노 세 잔을 주방에 다시 보내고 주문표를 확인해요.','Resend the three Americanos from checkout. Look for their ticket in the kitchen.','会計を済ませたアメリカーノ3杯を厨房に再送し、注文票を確認しましょう。','把已结账的三杯美式重新发送到后厨，确认订单。')}</p><button className="primary-button" data-testid="coach-order" onClick={()=>{const r=props.onRequest('POST','http://mono-server:8000/api/orders',JSON.stringify({item:menuResponse[0]?.name??cafeService(serverSource).drink,quantity:CAFE_TICKET.quantity}));if(r.status===201&&r.data&&typeof r.data==='object'&&'stored' in r.data&&r.data.stored===true)setReview({mission:state.mission,file:'server.py',content:serverSource,code:'POST /api/orders → 201 Created',why:tr('보낸 주문이 카페에 남았어요. 화면, 연결, 저장이 함께 작동한 거예요.','Your order stayed at the cafe. The screen, connection and storage worked together.','送った注文がお店に残りました。画面・接続・保存が一緒に動きました。')});else setError(networkError(r.status));}}>{tr('세 잔 주문 다시 보내기','Resend three cups','3杯の注文を再送','重新发送三杯订单')}</button></>}
-   {stage==='trial'&&<><p>{tr('다른 화면 크기와 주문에서도 잘 될까요? 손님 테스트로 확인해 봐요.','Will it work for other sizes and orders? Try the customer checks.','別の画面サイズや注文でも動くかな？お客さんテストで確かめましょう。')}</p><button className="primary-button" data-testid="coach-test" disabled={testing} onClick={onTest}>{testing?tr('확인 중…','Checking…','確認中…'):tr('손님 불러 보기','Invite test customers','お客さんを呼んでみる')}</button>{!facts.trial&&failures.length>0&&<section className="coach-check-feedback" data-testid="coach-check-feedback" role="alert"><h3>{tr('의뢰 검사 결과','Job test results','依頼の検査結果')}</h3><ul>{failures.map(c=><li key={c.index}><strong>{t(c.name)}</strong>{c.detail&&<p>{t(c.detail)}</p>}<button type="button" className="outline-button small" data-testid={'coach-repair-check-'+c.index} onClick={()=>props.openFile(c.file)}><Code2 size={14}/>{c.file} · {tr('고칠 파일 열기','Open file to repair','修正するファイルを開く')}</button></li>)}</ul></section>}</>}
+   {stage==='trial'&&<><button className="primary-button" data-testid="coach-test" disabled={testing} onClick={onTest}>{testing?tr('확인 중…','Checking…','確認中…','正在检查…'):trial.action[lang]}</button>{!facts.trial&&failures.length>0&&<section className="coach-check-feedback" data-testid="coach-check-feedback" role="alert"><h3>{tr('의뢰 검사 결과','Job test results','依頼の検査結果')}</h3><ul>{failures.map(c=><li key={c.index}><strong>{t(c.name)}</strong>{c.detail&&<p>{t(c.detail)}</p>}<button type="button" className="outline-button small" data-testid={'coach-repair-check-'+c.index} onClick={()=>props.openFile(c.file)}><Code2 size={14}/>{c.file} · {tr('고칠 파일 열기','Open file to repair','修正するファイルを開く')}</button></li>)}</ul></section>}</>}
    {stage==='deliver'&&<div className="coach-ship-summary" data-testid="coach-ship-summary">
     <p>{tr('손님이 쓰게 될 버전이에요.','This is the version customers will use.','お客さんが使うバージョンです。','这是顾客将要使用的版本。')}</p>
     <details><summary>{tr('전달 과정 보기','How delivery works','納品の手順を見る','查看交付流程')}</summary>
@@ -229,7 +246,7 @@ export function CafeCoach(props:GameProps){
  </article>;
 }
 
-type CafeSourceHandle={locate:()=>void};
+type CafeSourceHandle={locate:()=>void;viewLine:(line:number,code:string)=>void};
 function CafeSourceEditor({repairRef,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
@@ -242,22 +259,32 @@ function CafeSourceEditor({repairRef,starter,html,stage,file,source,hints,onPrev
  const locateLabel=selection&&selection[0]===selection[1]
   ?tr('빈칸 찾기','Find the blank','空欄を探す','定位空白处')
   :tr('고칠 부분 찾기','Locate the faulty part','直す場所を探す');
- // This editor is keyed by repair stage. Frame the line once, without taking focus or selecting an answer.
+ // Reframe after a check without moving an active editor or revealing an answer.
  useLayoutEffect(()=>{
+  if(testing)return;
   const input=surface.current?.querySelector('textarea');
+  if(input===document.activeElement)return;
   const gutter=lines.current;
   const target=gutter?.querySelector<HTMLElement>('[data-target="true"]');
   if(!input||!gutter||!target)return;
   input.scrollTop=Math.max(0,target.offsetTop-2*target.offsetHeight);
   gutter.scrollTop=input.scrollTop;
- },[]);
+ },[testing]);
  const locate=()=>{
   if(selection)smart.current?.select(...selection);
   else surface.current?.querySelector('textarea')?.focus();
   // The text field and the task window scroll independently.
   surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
- useImperativeHandle(repairRef,()=>({locate}));
+ const viewLine=(number:number,code:string)=>{
+  // A deferred preview can be one input behind the editor. Never select stale text.
+  const rows=draft.split('\n'),row=rows[number-1];
+  if(!row?.trimStart().startsWith(code))return;
+  const start=rows.slice(0,number-1).reduce((sum,item)=>sum+item.length+1,0)+row.indexOf(code);
+  smart.current?.select(start,start+code.length);
+  surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
+ };
+ useImperativeHandle(repairRef,()=>({locate,viewLine}));
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Accept a saved or externally changed source only when no local draft would be lost.
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
