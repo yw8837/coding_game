@@ -73,7 +73,7 @@ function CareerEditor({job,files,file,onFile,onEdit,onTest,readOnly,text,localiz
 }
 
 export type CareerFileTarget={jobId:string;file:string;requestId?:number};
-export function CareerView(props:GameProps&{careerFileTarget?:CareerFileTarget|null;focusRequest?:number;toolsRequest?:number}){
+export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;muted?:boolean;careerFileTarget?:CareerFileTarget|null;focusRequest?:number;toolsRequest?:number}){
  const {state,onAction}=props,language:Language=useLanguage();
  const text:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[language];
  const localize:Localize=value=>value[language];
@@ -112,6 +112,12 @@ export function CareerView(props:GameProps&{careerFileTarget?:CareerFileTarget|n
  useEffect(()=>{if(main.current)main.current.scrollTop=0;},[view,selectedId]);
  const job=jobs.find(item=>item.id===selectedId)??current??jobs[0];
  const safeView=demo?'job':view;
+ const {onRushFocus}=props;
+ useEffect(()=>{
+  if(safeView!=='rush'||!onRushFocus)return;
+  onRushFocus(true);
+  return ()=>onRushFocus(false);
+ },[safeView,onRushFocus]);
  const returnAvailable=useMemo(()=>!demo&&view==='job'&&career.completed.includes(selectedId)&&['bakery-price','library-loans'].includes(selectedId)&&cafeReturns(state).some(item=>item.job.id===selectedId),[demo,view,career.completed,selectedId,state]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- A parent focus request selects the edition's active contract once.
  useEffect(()=>{if(!props.focusRequest){appliedFocus.current=undefined;return;}if(appliedFocus.current===props.focusRequest)return;appliedFocus.current=props.focusRequest;const progress=state.gameplay.career;const target=demo?jobs[0]:careerCurrent(state);const remaining=demo?jobs[0]:careerNext(state);setView(demo?'job':careerRouteReady(progress.completed)&&(!target||progress.completed.includes(target.id))?(progress.release.published?'ending':'release'):'job');if(target&&!progress.completed.includes(target.id))setSelectedId(target.id);else if(remaining)setSelectedId(remaining.id);setListOpen(false);},[props.focusRequest,state,demo,jobs]);
@@ -124,6 +130,11 @@ export function CareerView(props:GameProps&{careerFileTarget?:CareerFileTarget|n
  },[targetJobId,targetFile,targetRequestId,demo]);
  if(!job)return <div className="career-app career-empty" data-no-translate><p>{text('불러올 의뢰가 없어요.','There are no jobs to load.','読み込める依頼がありません。')}</p></div>;
 
+ if(safeView==='rush')return <div className="career-app" data-no-translate>
+  <main className="rush-workspace" ref={main}>
+   <CafeRush state={state} onAction={onAction} muted={props.muted} onBack={()=>setView('map')}/>
+  </main>
+ </div>;
  const files=careerFiles(state,job.id),file=selectedFiles[job.id]??Object.keys(job.files)[0]??'';
  const codeMode=demo||(codeModes[job.id]??(props.guided===false));
  const javascript=allowedCareerFile(job.id,'solution.js')&&careerCodeModeSafe(files)==='javascript',unsaved=javascript&&!!codeDrafts[job.id];
@@ -163,7 +174,7 @@ export function CareerView(props:GameProps&{careerFileTarget?:CareerFileTarget|n
     {!demo&&<div className="career-list-footer"><button type="button" data-testid="career-map-button" aria-pressed={view==='map'} onClick={()=>{setView('map');setListOpen(false);}}>{text('동네 지도','Neighborhood map','まちの地図')}</button><button type="button" data-testid="career-portfolio-button" aria-pressed={view==='portfolio'} onClick={()=>{setView('portfolio');setListOpen(false);}}>{text('전달한 작업','Delivered work','提出した仕事')} <span>{career.completed.length}</span></button><button type="button" data-testid="career-tools-button" aria-pressed={view==='tools'} onClick={()=>{setView('tools');setListOpen(false);}}>{text('작업실 도구','Studio tools','作業場の道具')}</button><button type="button" data-testid="career-record-button" aria-pressed={view==='ending'} onClick={()=>{setView('ending');setListOpen(false);}}>{text('경력 기록','Career record','仕事の記録')}{allDone&&!career.ending&&<span>{text('새 이야기','New chapter','新しい物語')}</span>}</button></div>}
    </nav>
    <main className="career-main" ref={main}>
-    {safeView==='rush'?<CafeRush state={state} onAction={onAction} onBack={()=>setView('map')}/>:safeView==='cafe'?<CafeReturn state={state} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onSelect={selectJob} onRush={()=>setView('rush')} onCafe={()=>setView('cafe')} onRelease={()=>setView(career.release.published?'ending':'release')}/>:safeView==='tools'?<section className="career-shop"><StudioScene upgrades={career.upgrades}/><span className="career-section-label">{text('작업실','Studio','作業場')}</span><h2>{text('필요한 도구를 골라 준비하세요.','Choose tools for your workspace.','作業場に必要な道具を選びましょう。')}</h2><p>{text('의뢰로 모은 게임 크레딧을 사용합니다. 구입한 도구는 계속 사용할 수 있어요.','Use game credits earned from jobs. Purchased tools remain available.','依頼で得たゲーム内クレジットを使います。購入した道具は使い続けられます。')}</p><strong className="career-balance">{text('보유','Available','所持')} {state.credits.toLocaleString()} cr</strong><div className="career-upgrades">{CAREER_UPGRADES.map(item=>{
+    {safeView==='cafe'?<CafeReturn state={state} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onSelect={selectJob} onRush={()=>setView('rush')} onCafe={()=>setView('cafe')} onRelease={()=>setView(career.release.published?'ending':'release')}/>:safeView==='tools'?<section className="career-shop"><StudioScene upgrades={career.upgrades}/><span className="career-section-label">{text('작업실','Studio','作業場')}</span><h2>{text('필요한 도구를 골라 준비하세요.','Choose tools for your workspace.','作業場に必要な道具を選びましょう。')}</h2><p>{text('의뢰로 모은 게임 크레딧을 사용합니다. 구입한 도구는 계속 사용할 수 있어요.','Use game credits earned from jobs. Purchased tools remain available.','依頼で得たゲーム内クレジットを使います。購入した道具は使い続けられます。')}</p><strong className="career-balance">{text('보유','Available','所持')} {state.credits.toLocaleString()} cr</strong><div className="career-upgrades">{CAREER_UPGRADES.map(item=>{
      const owned=career.upgrades.includes(item.id),affordable=state.credits>=item.price;
      return <article key={item.id}><div><h3>{localize(item.name)}</h3><p>{localize(item.detail)}</p></div><button type="button" className="outline-button" data-testid={'career-upgrade-'+item.id} disabled={owned||!affordable||!state.gameplay.openingCelebrated} onClick={()=>onAction({type:'career-upgrade',id:item.id})}>{owned?text('사용 중','Owned','購入済み'):affordable?`${item.price} cr · ${text('구입','Buy','購入')}`:`${item.price} cr · ${text('크레딧 부족','Not enough credits','クレジット不足')}`}</button></article>;
     })}</div><button type="button" className="career-text-button" onClick={()=>setView('job')}>{text('선택한 의뢰로 돌아가기','Return to the selected job','選択した依頼に戻る')}</button></section>:safeView==='ending'?<CareerConclusion props={props} autoPlayStory={!!career.release.published&&!career.ending} onMap={()=>setView('map')} onRelease={()=>{setStudioRequest(0);setView('release');}} onStudio={()=>{setStudioRequest(n=>n+1);setView('release');}}/>:<>

@@ -20,7 +20,10 @@
 .game button { cursor:pointer; color:inherit; font:inherit; }
 .game button:disabled { cursor:default; opacity:.58; }
 .game button:focus-visible,.game summary:focus-visible,.invite:focus-visible { outline:2px solid #ffd594; outline-offset:3px; }
-.title { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.title { display:flex; gap:6px 14px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+.game .record { display:inline-flex; align-items:center; gap:6px; margin-inline-start:auto; padding:5px 9px; border-radius:16px; border:1px solid #977854; color:#f2d6a4; background:#332c25; font-size:12px; }
+.game .record:hover:enabled { color:#fff1d4; border-color:#ffdd98; }
+.game .record:disabled { opacity:1; color:#b6e4cd; background:transparent; border-color:#487964; }
 .title h2 { margin:0; font-size:clamp(18px,3cqi,24px); letter-spacing:-.02em; }
 .title>span { display:flex; align-items:center; gap:7px; margin-inline-start:auto; color:#e7c194; font:12px var(--mono); letter-spacing:.1em; }
 .back,.shifts button,.summary button { display:flex; align-items:center; justify-content:center; gap:6px; background:transparent; border:1px solid var(--line); padding:6px 12px; border-radius:5px; }
@@ -29,7 +32,9 @@
 .shifts button svg { color:#f6d091; flex-shrink:0; }
 .shifts button:hover:enabled,.back:hover,.summary button:hover { background:#243d46; }
 .game .shifts [aria-pressed=true],.game .summary [aria-pressed=true] { border-color:#96c5ad; background:#23463f; color:#ebfff0; }
-.game .brief { color:#dde5e3; margin:12px 0; line-height:1.5; }
+.game .brief { color:#dde5e3; margin:9px 0; line-height:1.5; }
+.brief small { color:var(--steam); }
+.result>small { color:#ffe7ac; }
 .station { position:relative; border:1px solid var(--line); border-radius:8px; padding:12px 15px; background:#0e1c29; }
 .station label { color:#e5f2f2; font-weight:600; display:block; margin-bottom:7px; font-size:14px; }
 .station form,.expression,.station form button,.tools,.result,.result>* { display:flex; gap:8px; align-items:center; }
@@ -72,7 +77,7 @@
 .ticket { border-bottom:1px dashed #bcaa8b; }
 .ticket span,.labels>span:first-child,.served>div:first-child { display:flex; gap:6px; align-items:center; text-align:left; }
 .ticket span svg { color:#805339; flex-shrink:0; }
-.ticket strong { font:600 13px var(--mono); color:#145744; }
+.ticket strong { font:600 13px var(--mono); color:#145744; overflow-wrap:anywhere; }
 .ticket b,.served strong { font:13px var(--mono); }
 .pickup { background:#183432; color:#eeefdc; }
 .legend { min-height:40px; display:flex; align-items:center; gap:4px 11px; flex-wrap:wrap; border-bottom:1px solid #66817a; }
@@ -92,6 +97,21 @@
 @keyframes serveTicket { from { opacity:.3; transform:translateX(-9px); } to { opacity:1; transform:translateX(0); } }
 .foot { display:flex; flex-wrap:wrap; justify-content:space-between; color:#b4c6d1; font-size:12px; gap:6px 18px; margin-top:9px; }
 .foot>span:last-child:not(:only-child) { color:#e3cea1; }
+@container (min-width: 790px) {
+ .station { display:grid; grid-template-columns:1fr auto; gap:0 12px; padding-block:10px; }
+ .station form,.station label { grid-column:1/-1; }
+ .tools { min-width:0; }
+ .hints { align-self:end; }
+ .hints[open] { grid-column:1/-1; }
+ .hints summary { padding-bottom:6px; }
+}
+@media (max-height:820px) {
+ .served,.ticket { min-height:30px; padding-block:2px; }
+ .rail,.pickup { padding:9px 12px; }
+ .result { min-height:38px; margin-top:4px; }
+ .game .note { margin-bottom:7px; }
+ .game .brief { margin:6px 0; }
+}
 @container (max-width: 650px) {
  .counter { grid-template-columns:1fr; }
  .rail { border-right:0; border-bottom:2px dashed #8b7556; }

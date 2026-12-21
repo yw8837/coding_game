@@ -18,7 +18,7 @@ export function ProfileView(props:GameProps){
  const {state,onAction,onOpen}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang],uid=useId();
  const info=levelInfo(state.xp),max=info.next===null,pct=Math.round(info.progress*100),nextTitle=LEVELS[info.level]?.title[lang];
  const stages=curriculum(state),stagesDone=stages.filter(s=>s.status==='done').length,currentStage=stages.find(s=>s.status==='active')?.id;
- const loadout=effectiveLoadout(state),earned=new Set(earnedAchievements(state)),earnedCount=ACHIEVEMENTS.filter(a=>earned.has(a.id)).length;
+ const loadout=effectiveLoadout(state,props.edition),earned=new Set(earnedAchievements(state)),earnedCount=ACHIEVEMENTS.filter(a=>earned.has(a.id)).length;
  const status={locked:tr('잠김','Locked','ロック中'),active:tr('진행 중','In progress','進行中'),done:tr('완료','Complete','完了')};
  const xpText=max
   ?tr(`최고 레벨 달성 · 누적 ${n(state.xp)} XP`,`Max level reached · ${n(state.xp)} XP total`,`最高レベル到達 · 累計 ${n(state.xp)} XP`,`已达最高等级 · 累计${n(state.xp)} XP`)
@@ -69,16 +69,16 @@ export function ProfileView(props:GameProps){
 
   <section className="prog-section" aria-labelledby={uid+'-loadout'}>
    <header className="prog-section-head"><h2 id={uid+'-loadout'}><Sparkles size={18} aria-hidden="true"/>{tr('장착','Loadout','装備')}</h2></header>
-   <p className="prog-section-lead">{tr('레벨을 올려 얻은 테마·스킨·사운드를 골라 장착하세요. 잠긴 아이템은 표시된 레벨에 열려요.','Equip the themes, skins and sounds you earn by leveling up. Locked items open at the level shown.','レベルアップで手に入れたテーマ・スキン・サウンドを装備しましょう。ロック中のアイテムは表示のレベルで解放されます。')}</p>
+   <p className="prog-section-lead">{tr('테마와 소리를 골라 보세요. 잠긴 항목에 해금 조건이 표시돼요.','Pick a theme or sound. Each locked item tells you how to earn it.','テーマやサウンドを選ぼう。ロック中のアイテムには解放条件が表示されます。','选择主题或声音。锁定的物品会显示解锁条件。')}</p>
    <div className="prog-equipped" role="group" aria-label={tr('현재 장착','Currently equipped','現在の装備')}>{LOADOUT_SLOTS.map(slot=>{const Icon=SLOT_ICONS[slot];return <span key={slot}><Icon size={14} aria-hidden="true"/><small>{SLOT_NAMES[slot][lang]}</small><b>{loadoutItem(slot,loadout[slot])?.name[lang]}</b></span>;})}</div>
    <div className="prog-slots">{LOADOUT_SLOTS.map(slot=>{const Icon=SLOT_ICONS[slot];return <fieldset key={slot} className="prog-slot" data-slot={slot}>
     <legend><Icon size={15} aria-hidden="true"/>{SLOT_NAMES[slot][lang]}</legend>
-    <div className="prog-slot-items">{LOADOUT_ITEMS.filter(item=>item.slot===slot).map(item=>{
-     const unlocked=itemUnlocked(state.xp,item),equipped=loadout[slot]===item.id;
+    <div className="prog-slot-items">{LOADOUT_ITEMS.filter(item=>item.slot===slot&&(!item.rushReward||props.edition!=='demo')).map(item=>{
+     const unlocked=itemUnlocked(state.xp,item,state.gameplay.career.rush),equipped=loadout[slot]===item.id;
      return <button key={item.id} type="button" className="prog-item" data-slot={slot} data-item={item.id} aria-pressed={equipped} disabled={!unlocked} onClick={()=>{if(!equipped)onAction({type:'equip-loadout',slot,id:item.id});}}>
       <span className="prog-item-swatch" aria-hidden="true"><Icon size={17}/></span>
       <span className="prog-item-copy"><strong>{item.name[lang]}</strong><small>{item.detail[lang]}</small></span>
-      <span className="prog-item-state">{equipped?<><Check size={13} aria-hidden="true"/>{tr('장착 중','Equipped','装備中')}</>:unlocked?tr('장착','Equip','装備'):<><Lock size={12} aria-hidden="true"/>{tr(`Lv.${item.level}에 해금`,`Lv.${item.level} unlock`,`Lv.${item.level}で解放`,`等级${item.level}解锁`)}</>}</span>
+      <span className="prog-item-state">{equipped?<><Check size={13} aria-hidden="true"/>{tr('장착 중','Equipped','装備中')}</>:unlocked?tr('장착','Equip','装備'):<><Lock size={12} aria-hidden="true"/>{item.rushReward?tr('피크타임','Rush hour','ピークタイム','高峰时段'):tr(`Lv.${item.level}에 해금`,`Lv.${item.level} unlock`,`Lv.${item.level}で解放`,`等级${item.level}解锁`)}</>}</span>
      </button>;
     })}</div>
    </fieldset>;})}</div>

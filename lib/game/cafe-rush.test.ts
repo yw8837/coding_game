@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,createGame} from './engine.ts';
+import {effectiveLoadout} from './progression.ts';
 import {readSave,writeSave} from './save.ts';
 import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
 
@@ -105,4 +106,40 @@ test('opening, full-edition and save boundaries protect the main story and rewar
  assert.throws(()=>readSave(JSON.stringify(corrupt)));
  corrupt.gameplay.career.rush={bogus:{last:'0'}};
  assert.throws(()=>readSave(JSON.stringify(corrupt)));
+});
+
+test('the two optional records require real solutions and never replace a chosen track or leak into the demo',()=>{
+ const game=createGame();
+ game.completed=[0,1,2];game.mission=2;game.xp=10000;
+ const song=(id:string)=>({type:'equip-loadout' as const,slot:'bgm' as const,id});
+ const rush=(id:RushId,source='due - walk')=>({type:'career-rush' as const,id,source});
+ let s=act(act(game,{type:'celebrate-opening'}),song('synthwave'));
+ const track=()=>effectiveLoadout(s).bgm;
+ assert.equal(track(),'synthwave');
+ s=act(act(s,rush('bus','0')),song('window-seat'));
+ assert.equal(track(),'synthwave');
+ s=act(s,rush('rain'));
+ assert.equal(track(),'synthwave');
+ assert.equal(effectiveLoadout(act(s,song('window-seat'),'demo')).bgm,'synthwave');
+ s=act(s,song('window-seat'));
+ assert.equal(track(),'window-seat');
+ assert.equal(effectiveLoadout(s,'demo').bgm,'lofi');
+ s=act(s,song('last-stop'));
+ assert.equal(track(),'window-seat');
+ s=act(act(s,rush('bus')),rush('festival'));
+ s=act(s,song('last-stop'));
+ assert.equal(track(),'window-seat');
+ s=act(act(s,rush('day')),song('last-stop'));
+ assert.equal(track(),'last-stop');
+ s=act(s,rush('day','0'));
+ let raw='';
+ writeSave({setItem:(_key,value)=>{raw=value;}},s);
+ s=readSave(raw);
+ assert.equal(track(),'last-stop');
+ s.gameplay.career.rush!.day!.best='0';
+ assert.equal(track(),'lofi','score flags or bad saved expressions grant no music');
+ s.gameplay.career.rush!.day!.best=gold;
+ assert.equal(track(),'last-stop');
+ delete s.gameplay.career.rush!.rain;
+ assert.equal(track(),'lofi','one forged day cannot skip its prerequisite shifts');
 });

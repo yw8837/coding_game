@@ -96,7 +96,7 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
  if(action.type.startsWith('lab-'))return applyLab(s,action as LabAction);
  if(action.type.startsWith('ops-'))return applyOps(s,action as OpsAction);
  if(action.type.startsWith('finale-'))return applyFinale(s,action as FinaleAction);
- if(action.type==='equip-loadout'){const item=LOADOUT_SLOTS.includes(action.slot)?loadoutItem(action.slot,action.id):undefined;if(item&&itemUnlocked(s.xp,item))s.gameplay.loadout={...s.gameplay.loadout,[item.slot]:item.id};return s;}
+ if(action.type==='equip-loadout'){const item=LOADOUT_SLOTS.includes(action.slot)?loadoutItem(action.slot,action.id):undefined;if(item&&itemUnlocked(s.xp,item,edition==='full'?s.gameplay.career.rush:undefined))s.gameplay.loadout={...s.gameplay.loadout,[item.slot]:item.id};return s;}
  if(action.type==='file-hint-seen'){s.gameplay.fileHintSeen=true;return s;}
  if(action.type==='practice-submit'||action.type==='practice-draft'){
   const job=practiceJob(action.id);

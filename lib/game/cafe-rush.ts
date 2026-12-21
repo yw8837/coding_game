@@ -85,8 +85,22 @@ export function rushBest(book:RushBook|undefined,id:RushId):RushRun|null{
  return result?.passed?result:null;
 }
 
+/** The player can change themes while typing. Cache only one immutable verdict per shift,
+ * keyed on its exact saved expression, so typing does not replay thirteen orders per render. */
+const verdicts=new Map<RushId,{source:string;passed:boolean}>();
+export function stampEarned(book:RushBook|undefined,id:RushId):boolean{
+ const source=book?.[id]?.best;
+ if(!source||source.length>RUSH_RULE_LIMIT)return false;
+ if(id==='day'&&!rushOpen(book,id))return false;
+ const previous=verdicts.get(id);
+ if(previous?.source===source)return previous.passed;
+ const passed=!!rushBest(book,id);
+ verdicts.set(id,{source,passed});
+ return passed;
+}
+
 export function rushOpen(book:RushBook|undefined,id:RushId):boolean{
- return id!=='day'||shiftIds('day').every(key=>!!rushBest(book,key));
+ return id!=='day'||shiftIds('day').every(key=>stampEarned(book,key));
 }
 
 /** Keep the tested rule separately from the best so a retry can never erase a record.

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BGM_BPM,BGM_LOOKAHEAD,BGM_LOOP_STEPS,BGM_MASTER_DB,BGM_MOODS,BGM_PROGRESSION,BGM_STEPS_PER_BAR,SYNTHWAVE_BPM,SYNTHWAVE_GATES,SYNTHWAVE_LOOP_STEPS,SYNTHWAVE_PROGRESSION,bgmLevel,bgmMood,bgmStep,createBgmPlayer,synthwaveStep} from './bgm.ts';
 import {dbGain} from './audio-feedback.ts';
+import {musicChoice,createMusicPlayer} from './cafe-music.ts';
 import {DEFAULT_FEEDBACK_PREFERENCES,feedbackVolumeGain} from './feedback-preferences.ts';
 
 function fakeContext(){
@@ -132,4 +133,50 @@ test('mood changes apply at once while stopped, cancel when reselected, and land
  assert.ok(audio.log.every(e=>e.type!=='square'),'only lofi was scheduled');
  player.setMood('synthwave');player.stop();assert.equal(player.mood,'synthwave','a pending switch lands when the music stops');
  player.dispose();
+});
+
+test('café albums only load on play, pause in place and ignore late failures after a change',async()=>{
+ const audio=fakeContext();
+ Object.assign(audio.ctx,{createMediaElementSource:()=>({connect(){},disconnect(){}})});
+ const rejects:((e:Error)=>void)[]=[];
+ let starts=0,pauses=0,disposed=0;
+ const make=()=>({
+  src:'',loop:false,onerror:null,
+  play:()=>{starts++;return new Promise<void>((_,reject)=>rejects.push(reject));},
+  pause:()=>{pauses++;},removeAttribute:()=>{},load:()=>{disposed++;},
+ });
+ const records:ReturnType<typeof make>[]=[];
+ const player=createMusicPlayer(audio.ctx,'window-seat',()=>{
+  const node=make();records.push(node);return node as unknown as HTMLAudioElement;
+ });
+ assert.equal(musicChoice('../external'),'lofi');
+ player.setLevel(.09);
+ assert.equal(records.length,0);
+ player.start();player.start();
+ assert.equal(starts,1);
+ assert.equal(records[0].src,'./audio/window-seat.ogg');
+ assert.equal(records[0].loop,true);
+ assert.equal(audio.started.length,0);
+ player.duck(-5);
+ assert.deepEqual(audio.gains.at(-1)?.gain.events.slice(-2),[['target',dbGain(-5)],['target',1]]);
+ player.stop();player.start();
+ assert.equal(pauses,1);
+ assert.equal(records.length,1);
+ rejects[0](new Error('paused'));
+ await Promise.resolve();
+ assert.equal(disposed,0);
+ player.setMood('last-stop');
+ assert.equal(records[1].src,'./audio/last-stop.ogg');
+ assert.equal(disposed,1);
+ rejects[1](new Error('old file'));
+ await Promise.resolve();
+ assert.equal(audio.started.length,0);
+ rejects[2](new Error('decoder unavailable'));
+ await Promise.resolve();
+ try{
+  assert.equal(disposed,2);
+  assert.ok(audio.started.length>0,'the original synth can still play');
+ }finally{player.dispose();}
+ player.setMood('window-seat');player.start();
+ assert.equal(records.length,2);
 });
