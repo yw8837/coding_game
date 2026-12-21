@@ -2,7 +2,32 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const {CSP, ENTRY, ORIGIN, resolveAsset, isAppURL, isTrustedSender} = require('../security.cjs');
+const {CSP, ENTRY, ORIGIN, audioResponse, resolveAsset, isAppURL, isTrustedSender} = require('../security.cjs');
+
+test('offline records support initial loads, end probes and loop seeks without widening CSP', async () => {
+ const content = Buffer.from('OggSabcdef');
+ for (const [range, body, part] of [
+   [null, 'OggSabcdef', null],
+   ['bytes=0-', 'OggSabcdef', 'bytes 0-9/10'],
+   ['bytes=-2', 'ef', 'bytes 8-9/10'],
+   ['bytes=4-6', 'abc', 'bytes 4-6/10'],
+   ['bytes=8-80', 'ef', 'bytes 8-9/10'],
+ ]) {
+   const response = audioResponse(content, range);
+   assert.equal(response.status, part ? 206 : 200);
+   assert.equal(response.headers.get('content-type'), 'audio/ogg');
+   assert.equal(response.headers.get('content-security-policy'), CSP);
+   assert.equal(response.headers.get('content-range'), part);
+   assert.equal(response.headers.get('content-length'), String(body.length));
+   assert.equal(await response.text(), body);
+ }
+ for (const range of ['bytes=-', 'bytes=10-', 'bytes=-0', 'bytes=6-4', 'bytes=1-2,4-6']) {
+   const response = audioResponse(content, range);
+   assert.equal(response.status, 416);
+   assert.equal(response.headers.get('content-range'), 'bytes */10');
+   assert.equal(await response.text(), '');
+ }
+});
 
 test('desktop CSP permits only the exact trusted authored preview runtime beside packaged scripts', () => {
  const {createHash} = require('node:crypto');

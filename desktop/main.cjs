@@ -8,7 +8,7 @@ const {writeBackup} = require('./export-backup.cjs');
 const {exportAppDocument, exportArchiveDocument, exportName} = require('./export-app.cjs');
 const {nativeLanguage, messages} = require('./native-i18n.cjs');
 const {createSteam, readConfig} = require('./steam.cjs');
-const {ENTRY, CSP, MIME, isAppURL, resolveAsset, isTrustedSender} = require('./security.cjs');
+const {ENTRY, CSP, MIME, audioResponse, isAppURL, resolveAsset, isTrustedSender} = require('./security.cjs');
 const {selectProfile, prepareProfile} = require('./profile.cjs');
 const qaBuild = require('./qa-build.cjs');
 const {createTextClipboard} = require('./clipboard.cjs');
@@ -30,7 +30,7 @@ const launchProbe = createLaunchProbe({
   exit: code => app.exit(code),
 });
 protocol.registerSchemesAsPrivileged([{scheme: 'codeshift', privileges: {
-  standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
+  standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true,
 }}]);
 const renderer = path.join(__dirname, 'renderer');
 let window = null;
@@ -100,7 +100,9 @@ async function boot() {
       const file = resolveAsset(renderer, request.url);
       const mime = MIME[path.extname(file).toLowerCase()];
       if (!mime) return new Response(null, {status: 404});
-      return new Response(await fs.readFile(file), {headers: {
+      const content = await fs.readFile(file);
+      if (mime === 'audio/ogg') return audioResponse(content, request.headers.get('range'));
+      return new Response(content, {headers: {
         'Content-Type': mime, 'Content-Security-Policy': CSP,
         'X-Content-Type-Options': 'nosniff',
       }});

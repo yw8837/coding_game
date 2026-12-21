@@ -40,7 +40,7 @@ module.exports=async function cafeRush({page,w,read,until,out}){
    const last=window.rushRecords.at(-1);
    if(!last)return false;
    const {audio,probe}=last;
-   if(audio.error)throw Error(String(audio.error.code)+' '+audio.error.message);
+   if(audio.error)throw Error([audio.error.code,audio.error.message,audio.currentSrc,audio.canPlayType('audio/ogg; codecs="vorbis"')].join(' '));
    const samples=new Float32Array(probe.fftSize);
    probe.getFloatTimeDomainData(samples);
    return audio.currentSrc.endsWith('/audio/'+name+'.ogg')&&audio.loop&&!audio.paused&&audio.currentTime>0&&samples.some(n=>Math.abs(n)>.001);
@@ -51,6 +51,14 @@ module.exports=async function cafeRush({page,w,read,until,out}){
   }));
   assert.equal(records.at(-1).active,1);
   assert.ok(records.at(-1).duration>120&&records.at(-1).duration<145);
+  await page.evaluate(()=>{
+   const {audio}=window.rushRecords.at(-1);
+   audio.currentTime=audio.duration-.25;
+  });
+  await page.waitForFunction(()=>{
+   const {audio}=window.rushRecords.at(-1);
+   return !audio.seeking&&!audio.paused&&audio.currentTime>.03&&audio.currentTime<3;
+  });
  }
  const run=async(source,passed)=>{
   if(source!==null)await by('rule').fill(source);
