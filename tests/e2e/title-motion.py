@@ -37,14 +37,14 @@ with sync_playwright() as pw:
   assert page.locator('.title-rain line').first.evaluate('(e)=>getComputedStyle(e).animationPlayState')=='paused'
   page.keyboard.press('Escape')
   page.reload(wait_until='networkidle');expect(title).to_have_attribute('data-motion','animated')
-  for language in ['ko','en','ja']:
+  for language in ['ko','en','ja','zh']:
    page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option(language)
    expect(page.get_by_test_id('title-motion')).to_have_count(0);page.keyboard.press('Escape')
   before=code.text_content();page.wait_for_function('(v)=>document.querySelector(".title-editor-code code").textContent!==v',arg=before)
   page.emulate_media(reduced_motion='no-preference');expect(title).to_have_attribute('data-motion','animated')
   assert page.evaluate("localStorage.getItem('codeshift-intro-demo-v1')") is None
   assert not report['errors'],report['errors']
-  report.update({'dialogPauseAndResume':True,'automaticOnReload':True,'threeLanguages':True,'gameSaveUntouched':True,'passed':True})
+  report.update({'dialogPauseAndResume':True,'automaticOnReload':True,'fourLanguages':True,'gameSaveUntouched':True,'passed':True})
  finally:
   context.close();browser.close();(OUT/'web-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(report,ensure_ascii=False))

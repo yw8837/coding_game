@@ -60,13 +60,12 @@ export function CafePhone({files,initial=false,draft=false,focusMenu=false,width
      aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客様 ','顾客 '):''}{size}px</button>)}
    </div>
   </div>:<span>{label} · {width}px</span>}
-  {focusMenu&&!fit&&<p className={styles.edgeCaption} aria-busy={fit===undefined}>
-   {fit===null?tr('미리보기를 확인할 수 없어요.','Preview unavailable.','プレビューを表示できません。','无法显示预览。')
-    :tr('메뉴 크기 확인 중…','Measuring the menu…','メニューの幅を確認中…','正在检查菜单宽度…')}
-  </p>}
-  {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>
+  {focusMenu&&<p className={styles.edgeCaption} aria-busy={fit===undefined}
+   data-testid={fit?'coach-phone-fit':undefined} data-ok={fit?!fit.overflow&&fit.visible:undefined}>
    {width!==360&&<strong data-testid="phone-experiment">{tr('연습용 · 360px로 검사','Trial · Graded at 360px','練習用・判定は360px','试验 · 按 360px 检查')}</strong>}
-   {fit.overflow?tr(`여기가 화면 끝 → 오른쪽 ${fit.overflow}px의 메뉴가 잘려요.`,`Screen edge → ${fit.overflow}px of the menu is clipped on the right.`,`ここが画面の端 → 右側の${fit.overflow}pxが見切れています。`,`屏幕边缘 → 右侧 ${fit.overflow}px 的菜单被截断。`)
+   {fit===null?tr('미리보기를 확인할 수 없어요.','Preview unavailable.','プレビューを表示できません。','无法显示预览。')
+    :fit===undefined?tr('메뉴 크기 확인 중…','Measuring the menu…','メニューの幅を確認中…','正在检查菜单宽度…')
+   :fit.overflow?tr(`여기가 화면 끝 → 오른쪽 ${fit.overflow}px의 메뉴가 잘려요.`,`Screen edge → ${fit.overflow}px of the menu is clipped on the right.`,`ここが画面の端 → 右側の${fit.overflow}pxが見切れています。`,`屏幕边缘 → 右侧 ${fit.overflow}px 的菜单被截断。`)
     :fit.visible?tr('메뉴 이름과 주문 버튼이 화면 안에 들어왔어요.','Drink names and order buttons now fit the screen.','商品名と注文ボタンが画面に収まりました。','饮品名称和下单按钮已完整显示。')
     :tr('화면 끝까지 음료 이름과 주문 버튼을 확인해요.','Check every drink name and order button at the edge.','端まで商品名と注文ボタンを確認しよう。','请检查屏幕边缘的饮品名称和下单按钮。')}
   </p>}

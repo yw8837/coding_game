@@ -31,7 +31,7 @@ for (const name of matching) {
 assert.deepEqual(read('renderer/favicon.svg'), await readFile(path.join(root, 'public/favicon.svg')));
 assert.match(read('renderer/index.html').toString(), /href="\/favicon\.svg"/);
 const art = [];
-for (const name of ['studio-evening.png', 'neighborhood.png', 'mono-cafe.png', 'portraits.png', 'wallpaper-blue.png', 'wallpaper-coast.png', 'wallpaper-garden.png', 'wallpaper-loft.png', 'ending-neighbors.png', 'ending-celebration.png', 'ending-home.png']) {
+for (const name of ['localhost-hero.png', 'studio-evening.png', 'neighborhood.png', 'mono-cafe.png', 'portraits.png', 'wallpaper-blue.png', 'wallpaper-coast.png', 'wallpaper-garden.png', 'wallpaper-loft.png', 'ending-neighbors.png', 'ending-celebration.png', 'ending-home.png']) {
   const packed = read('renderer/game-art/' + name);
   assert.deepEqual(packed, await readFile(path.join(root, 'public/game-art', name)), `Art mismatch: ${name}`);
   art.push({file: name, bytes: packed.length, sha256: createHash('sha256').update(packed).digest('hex')});

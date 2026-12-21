@@ -114,7 +114,11 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
  const action=task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):task.app==='career'?tr('의뢰 센터 열기','Open Contracts','依頼センターを開く'):tr('해당 앱 열기','Open app','アプリを開く');
  const chapter=task.id==='demo-complete'?tr('데모 이야기 완료','Demo story complete','デモの物語クリア'):task.localized?tr('독립 작업실','Independent studio','独立した作業場'):CHAPTERS[state.mission].title;
- const goal=task.cue??task.localized?.objective?.[lang]??(task.id==='career-finished'?tr(
+ const handoff=task.id==='complete'?(task.next
+  ?tr('전달을 마쳤어요. 지우의 새 메시지를 열어 다음 문제를 확인하세요.','Delivered. Read Jiwoo’s new message for your next job.','提出できました。ジウの新着メッセージで次の依頼を確認しましょう。','已交付。打开智友的新消息，查看下一个委托。')
+  :tr('성취 창에서 가게 문에 걸린 OPEN 간판을 켜세요. 첫 주문이 주방에 도착해요.','In Achievements, light the OPEN sign on the café door to take your first order.','実績の画面でカフェの入口にある OPEN の看板を点けて、最初の注文を受けましょう。','在成就窗口点亮店门上的 OPEN 招牌，接收第一笔订单。')
+ ):undefined;
+ const goal=handoff??task.cue??task.localized?.objective?.[lang]??(task.id==='career-finished'?tr(
   '첫 배포본은 안전하게 보관했어요. 작업실에서 이웃의 부탁을 골라 새 버전을 기록하거나 남은 의뢰를 돌아보세요.',
   'Your first release is safe. Try a neighbor’s request in the studio, save a new snapshot or revisit the remaining jobs.',
   '最初の公開版は保存済みです。工房でお願いを選び、版を記録するか、残りの依頼に挑戦しましょう。',
@@ -134,12 +138,12 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
    <strong>{title}</strong>
    <TaskTarget task={task} target={target}/>
    {showAction&&<button className="primary-button" data-testid={task.localized?'quest-open-app':'quest-task-action'} onClick={onFollow}>{action}<ArrowRight size={16}/></button>}
-   <p className="quest-goal" data-testid={task.cue?'quest-cue':undefined}>{goal}</p>
+   <p className="quest-goal" data-testid={handoff?'quest-handoff':task.cue?'quest-cue':undefined}>{goal}</p>
    <WorkDetails task={task} detail={detail}/>
   </section>
   <div className="quest-chapter">{chapter} · {chapterCount}</div>
   <ProgressTrail progress={progress}/>
-  {task.id!=='demo-complete'&&(!task.localized||reward)&&<div className="sidebar-reward">
+  {!handoff&&task.id!=='demo-complete'&&(!task.localized||reward)&&<div className="sidebar-reward">
    <Coins size={18}/><b>+{reward?.credits??MISSIONS[state.mission].reward} cr</b><span>+{reward?.xp??MISSIONS[state.mission].xp} XP</span>
   </div>}
   <CampaignSummary state={state} edition={props.edition}/>

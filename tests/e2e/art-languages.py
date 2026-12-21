@@ -9,8 +9,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome', headless=True)
     try:
         for lang, locale, app, heading in [
-            ('en', 'en-US', 'Contracts', 'The neighborhood you repair'),
-            ('ja', 'ja-JP', '依頼センター', 'あなたが直すまち'),
+            ('en', 'en-US', 'Contracts', 'Who needs a hand?'),
+            ('ja', 'ja-JP', '依頼センター', '誰を手伝いますか？'),
         ]:
             context = browser.new_context(viewport={'width': 1600, 'height': 1000}, locale=locale)
             page = context.new_page()

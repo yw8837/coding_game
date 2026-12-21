@@ -577,7 +577,26 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
             expect(request).to_have_text(first_request)
             write(p, menu_original)
+            # Measure inside the browser so even a fast check records its pending frame.
+            fit = p.get_by_test_id('menu-fit')
+            expect(fit).to_have_attribute('aria-busy', 'false')
+            samples = fit.evaluate_handle("""el => {
+                const states = [];
+                const record = () => states.push([el.ariaBusy, el.getBoundingClientRect().height]);
+                const observer = new MutationObserver(record);
+                observer.observe(el, {attributes: true, attributeFilter: ['aria-busy']});
+                record();
+                return () => { observer.disconnect(); return states; };
+            }""")
             replace_after_deletion(p, '960px', '100%')
+            expect(fit.get_by_test_id('menu-fit-ready')).to_be_visible()
+            sizes = samples.evaluate('collect => collect()')
+            samples.dispose()
+            assert {busy for busy, _ in sizes} == {'false', 'true'}, sizes
+            heights = [height for _, height in sizes]
+            assert max(heights) - min(heights) <= 1, sizes
+            expect(source(p)).to_be_focused()
+            expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
             expect(request).to_have_text(first_request)
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
@@ -912,7 +931,31 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-order.png'))
             finish(p)
-            p.locator('.pc-window[data-active=true] button').filter(has_text='OPEN').click()
+            # The automation must not silently scroll to a hidden handoff.
+            sign = p.get_by_test_id('cafe-open-sign')
+            expect(sign).to_have_count(1)
+            expect(sign).to_contain_text('OPEN')
+            expect(p.get_by_test_id('quest-handoff')).to_contain_text('OPEN')
+            expect(p.locator('#mission-sidebar .sidebar-reward')).to_have_count(0)
+            expect(sign).to_be_in_viewport(ratio=0.99)
+            expect(p.get_by_test_id('opening-first-client')).to_have_count(0)
+            initial = state(p)['orders']
+            for width, height in [(960, 640), (1280, 720), (1536, 864), (1366, 768)]:
+                p.set_viewport_size({'width': width, 'height': height})
+                expect(sign).to_be_in_viewport(ratio=0.99)
+            p.screenshot(path=str(out / f'{lang}-cafe-opening.png'), animations='disabled')
+            sign.click()
+            expect(p.get_by_test_id('opening-first-client')).to_be_in_viewport(ratio=0.99)
+            expect(sign).to_have_count(0)
+            expect(p.get_by_test_id('opening-receipt')).to_contain_text(drink+' × 2')
+            expect(p.get_by_test_id('opening-receipt')).to_contain_text('₩9,000')
+            expect(p.get_by_test_id('opening-receipt')).to_be_in_viewport(ratio=0.99)
+            assert state(p)['orders'] == initial
+            expect(p.locator('.opening-ending [data-testid=campaign-goal]')).to_have_count(0 if demo else 1)
+            for width, height in [(960, 640), (1280, 720), (1536, 864), (1366, 768)]:
+                p.set_viewport_size({'width': width, 'height': height})
+                expect(p.get_by_test_id('opening-first-client')).to_be_in_viewport(ratio=0.99)
+            p.screenshot(path=str(out / f'{lang}-cafe-opened.png'), animations='disabled')
             assert state(p)['gameplay']['openingCelebrated']
             assert state(p)['completed'] == [0, 1, 2]
             (out / f'{lang}-cafe-save.json').write_text(json.dumps(state(p), ensure_ascii=False), encoding='utf-8')
@@ -949,6 +992,7 @@ with sync_playwright() as pw:
                 assert state(p)['credits'] > credits_before
                 expect(p.get_by_test_id('demo-complete')).to_be_visible()
                 expect(p.get_by_test_id('demo-next-case')).to_be_visible()
+                expect(p.get_by_test_id('demo-next-case')).to_contain_text({'ko':'정식판에서 고를','en':'you can choose','ja':'製品版で選べる','zh':'正式版可选'}[lang])
                 check_demo_links(p.get_by_test_id('demo-complete'), lang)
                 p.screenshot(path=str(out / f'{lang}-demo-complete.png'), animations='disabled')
                 p.get_by_test_id('demo-complete').locator('.primary-button').click()
@@ -966,6 +1010,18 @@ with sync_playwright() as pw:
                 expect(p.get_by_test_id('demo-steam')).to_have_count(0)
                 click(p, 'opening-first-client')
                 expect(p.get_by_test_id('neighborhood-map')).to_be_visible()
+                expect(p.locator('.neighborhood-view > header h2')).to_be_in_viewport(ratio=0.99)
+                expect(p.get_by_test_id('map-open-request')).to_be_in_viewport(ratio=0.99)
+                expect(p.get_by_test_id('map-client-count')).to_contain_text('0 / 18')
+                p.locator('.map-canvas > img').evaluate('img => img.decode()')
+                expect(p.locator('.map-pin')).to_have_count(6)
+                for pin in p.locator('.map-pin').all():
+                    expect(pin).to_be_in_viewport(ratio=0.99)
+                    assert pin.evaluate("""el => {
+                        const r = el.getBoundingClientRect();
+                        return el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+                    }"""), (lang, pin.get_attribute('data-testid'))
+                p.screenshot(path=str(out / f'{lang}-first-map.png'), animations='disabled')
                 expect(p.get_by_test_id('career-accept')).to_have_count(0)
                 expect(p.locator('#mission-sidebar .sidebar-reward')).to_have_count(0)
                 expect(p.locator('#mission-sidebar .quest-goal')).to_contain_text('4')

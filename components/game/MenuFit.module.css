@@ -2,6 +2,8 @@
  display: block; position: relative; margin: 0 12px 8px; padding: 7px 9px;
  border: 1px solid #647e91; border-radius: 6px; background: #102432;
  color: #dce7ed; min-width: 0; line-height: 1.4;
+ /* Reserve the two-line measurement while checking the next keystroke. */
+ min-height: 116px;
 }
 .heading, .dimensions { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .heading strong { color: #f5ead3; font-size: 12px; }
@@ -13,7 +15,7 @@
 .screenHeading span { min-height: 0; font-size: 11px; overflow-wrap: anywhere; }
 .screenHeading span[data-ok=false] { color: #ffd097; }
 .screenHeading span[data-ok=true] { color: #a4e6c4; }
-.comparison[aria-busy=true] { min-height: 106px; display: grid; align-items: center; font-size: 12px; color: #c2d1df; }
+.comparison[aria-busy=true] { display: grid; align-items: center; font-size: 12px; color: #c2d1df; }
 .ready { color: #bae5d1; }
 .cause { display: block; color: #ffc58d; }
 .effect b { color: #fff2cf; font: 600 11px var(--mono); white-space: nowrap; }
@@ -27,7 +29,7 @@
 .boundary span { position: absolute; right: 3px; bottom: 2px; padding: 0 3px; background: #102432; color: #ffe6b9; font: 9px var(--mono); white-space: nowrap; }
 
 .effect.effect { margin: 5px 0 0; color: #e6dac4; font-size: 12px; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; }
-.phone.phone { position: relative; }
+.phone.phone { position: relative; container-type: inline-size; }
 .viewport.viewport { position:relative; scroll-margin-block-end:14px; }
 .spot {
  position: absolute;
@@ -102,7 +104,11 @@
 .edge { pointer-events: none; position: absolute; z-index: 1; inset: 0 0 0 auto; width: 18px; border-left: 2px dashed #fff0c4; background: repeating-linear-gradient(135deg,#ed9d59a6 0 5px,#883b286e 5px 10px); box-shadow: -3px 0 10px #29160e55; }
 .phone .edgeCaption { display: block; margin: 0; padding: 8px 12px; border-bottom: 1px solid #886b44; background: #fff0d2; color: #5b331d; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .phone .edgeCaption strong { display: block; font-weight: 700; }
+@container (max-width: 310px) {
+ .phone .edgeCaption { min-height: calc(17px + 2lh); }
+ .phone .edgeCaption:has(strong) { min-height: calc(17px + 3lh); }
+}
 .phone .edgeCaption[data-ok=true] { color: #254c37; border-color: #76967d; background: #e5eddb; }
-@container(max-width: 430px) { .screens { grid-template-columns: 1fr; gap: 10px; } .screenHeading { grid-template-columns: auto minmax(0,1fr); gap: 8px; } .screenHeading span { min-height: 0; }  }
-@media(max-width: 480px) { .screens { grid-template-columns: 1fr; } .screenHeading span { min-height: 0; } }
+@container(max-width: 430px) { .comparison.comparison { min-height: 152px; } .screens { grid-template-columns: 1fr; gap: 10px; } .screenHeading { grid-template-columns: auto minmax(0,1fr); gap: 8px; } .screenHeading span { min-height: 0; }  }
+@media(max-width: 480px) { .comparison.comparison { min-height: 152px; } .screens { grid-template-columns: 1fr; } .screenHeading span { min-height: 0; } }
 @media(prefers-reduced-motion: reduce) { .viewport.viewport .focusedPreview { transition: none; animation: none; } }

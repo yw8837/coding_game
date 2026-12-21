@@ -12,6 +12,11 @@
 .seals i { width:19px; height:19px; display:grid; place-items:center; border:1px dashed #afc7ae; border-radius:50%; }
 .seals i[data-earned=true] { border-style:solid; background:#f1d8a5; color:#1b4436; }
 .invite>b { font:12px var(--mono); white-space:nowrap; }
+@container neighborhood (min-width:585px) and (max-width:970px) {
+ .invite { padding:9px 10px; gap:8px; }
+ .invite .seals { display:none; }
+ .invite small { line-height:1.5; word-break:keep-all; overflow-wrap:anywhere; }
+}
 .game {
  container-type:inline-size; width:100%; max-width:1010px; margin:0 auto; box-sizing:border-box;
  color:#eeeadf; font-size:14px; line-height:1.48; overflow-wrap:anywhere;

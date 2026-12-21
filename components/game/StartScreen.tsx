@@ -4,6 +4,7 @@ import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import {ArrowRight,Film,Play,RotateCcw,Settings2} from 'lucide-react';
 import {DemoStoreLink} from './DemoStoreLink';
 import {type Language} from '@/lib/game/i18n';
+import Image from 'next/image';
 import {TitleWorkspace} from './TitleWorkspace';
 import '@/app/title-screen.css';
 export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNew,loading=false,unavailable=false,paused=false}:{demo?:boolean;hasSave:boolean;language:Language;onStart:()=>void;onSettings:()=>void;onNew:()=>void;loading?:boolean;unavailable?:boolean;paused?:boolean}){
@@ -42,10 +43,12 @@ export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNe
  }} onPointerLeave={()=>moveRoom(0,0)}>
   <div ref={room} className="title-room"><TitleWorkspace paused={paused||!animate}/></div>
   <div className="title-home-content">
-   <h1 className="title-home-logo" aria-label="Localhost Hero"><span className="logo-line-1">Localhost</span><em className="logo-line-2">Hero</em></h1>
+   <h1 className="title-home-logo" aria-label="Localhost Hero">
+    <Image unoptimized src="/game-art/localhost-hero.png" width={1280} height={636} alt="Localhost Hero" loading="eager" fetchPriority="high"/>
+   </h1>
    <p className="title-home-description">{demo
     ?tr('카페가 곧 문을 열어요. 손님이 첫 주문을 넣을 수 있게 메뉴판과 계산대를 고쳐 주세요.','The café opens soon. Fix the menu and the checkout before the first order comes in.','もうすぐカフェが開店。最初の注文に間に合うようにメニューとレジを直そう。','咖啡馆快开门了。在第一笔订单到来前，修好菜单和收银台。')
-    :tr('첫 의뢰는 동네 카페의 고장 난 메뉴판. 이웃의 문제를 하나씩 풀고 내 손으로 만든 사이트를 동네에 공개하세요.','Your first job is a broken café menu. Help your neighbors, then launch a site of your own.','最初の依頼はカフェのメニュー修理。ご近所の困りごとを解決して、いつか自分のサイトを街に公開しよう。','第一份委托是修好咖啡馆的菜单。帮邻居们解决难题，最后在街区发布自己的网站。')
+    :tr('첫 의뢰는 동네 카페의 고장 난 메뉴판. 이웃의 문제를 하나씩 풀고 내 손으로 만든 사이트를 동네에 공개하세요.','Fix a café’s broken menu. Take on jobs around town, then launch your own site.','最初の依頼はカフェのメニュー修理。ご近所の困りごとを解決して、いつか自分のサイトを街に公開しよう。','第一份委托是修好咖啡馆的菜单。帮邻居们解决难题，最后在街区发布自己的网站。')
    }</p>
    <nav className="title-home-menu" aria-label={tr('메인 메뉴','Main menu','メインメニュー')} onKeyDown={navigate}>
     <button type="button" ref={start} data-testid="title-new" className={!hasSave?'pc-play':undefined} disabled={blocked} onClick={onNew}><Play aria-hidden="true"/><span>{tr('새로 시작','New game','はじめから')}</span>{!hasSave&&<ArrowRight aria-hidden="true"/>}</button>

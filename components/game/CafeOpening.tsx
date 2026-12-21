@@ -38,8 +38,8 @@ export function CafeOpening({files,initial,request,onSetup,onManual,onInvestigat
     </p>
     <button type="button" className={styles.start} data-testid="coach-prepare" onClick={onSetup}>
      <FolderOpen aria-hidden="true"/><span>
-      <b>{tr('민서와 파일 열기','Open files with Minseo','ミンソとファイルを開く','和敏序一起打开文件')}</b>
-      <small>{tr('준비만 맡기고 수정은 내가 할게요.','Minseo handles setup. You fix the site.','準備はお任せ。修正は自分の手で。','让敏序准备环境，网站由我来修。')}</small>
+      <b>{tr('민서와 파일 열기','Open files with Minseo','ミンソとファイルを開く','和敏瑞一起打开文件')}</b>
+      <small>{tr('준비만 맡기고 수정은 내가 할게요.','Minseo handles setup. You fix the site.','準備はお任せ。修正は自分の手で。','让敏瑞准备环境，网站由我来修。')}</small>
      </span><ArrowRight aria-hidden="true"/>
     </button>
     <button type="button" data-testid="coach-manual-setup" onClick={onManual}>

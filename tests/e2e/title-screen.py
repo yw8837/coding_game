@@ -11,8 +11,8 @@ results = []
 with sync_playwright() as pw:
  browser = pw.chromium.launch(channel='chrome', headless=True)
  try:
-  for lang in ['ko', 'en', 'ja']:
-   context = browser.new_context(viewport={'width':1440,'height':900},locale={'ko':'ko-KR','en':'en-US','ja':'ja-JP'}[lang])
+  for lang in ['ko', 'en', 'ja', 'zh']:
+   context = browser.new_context(viewport={'width':1440,'height':900},locale={'ko':'ko-KR','en':'en-US','ja':'ja-JP','zh':'zh-CN'}[lang])
    page = context.new_page()
    errors = []
    page.on('pageerror', lambda error: errors.append(str(error)))
@@ -22,6 +22,9 @@ with sync_playwright() as pw:
    settings = page.get_by_test_id('title-settings')
    expect(new).to_be_enabled();expect(new).to_be_focused();expect(resume).to_be_disabled()
    expect(page.locator('.title-home-menu button')).to_have_count(3)
+   logo=page.locator('.title-home-logo img')
+   expect(logo).to_have_attribute('alt','Localhost Hero')
+   assert logo.evaluate('e=>e.naturalWidth===1280 && e.naturalHeight===636')
    expect(page.locator('.title-goal-card, .pc-title-screen>header, .pc-title-screen>footer')).to_have_count(0)
    expect(page.get_by_role('combobox',name='Language')).to_have_count(0)
    page.keyboard.press('ArrowDown');expect(settings).to_be_focused()
@@ -39,7 +42,7 @@ with sync_playwright() as pw:
    for width,height in [(1920,1080),(2560,1080),(1280,720),(844,390),(390,844),(320,640)]:
     page.set_viewport_size({'width':width,'height':height})
     assert page.locator('.title-home').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1'), f'Overflow at {width}'
-    for button in [new,resume,settings]:
+    for button in [logo,new,resume,settings]:
      b=button.bounding_box();assert b['x']>=0 and b['x']+b['width']<=width+1
     if width==390: page.screenshot(path=str(OUT/f'{lang}-title-mobile.png'),animations='disabled')
    page.set_viewport_size({'width':1440,'height':900})
@@ -55,7 +58,7 @@ with sync_playwright() as pw:
    page.reload(wait_until='networkidle');expect(new).to_be_enabled();expect(resume).to_be_disabled()
    expect(page.locator('.title-home-edition')).to_have_count(0)
    new.click()
-   page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'터미널','en':'Terminal','ja':'ターミナル'}[lang],exact=True).click()
+   page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'터미널','en':'Terminal','ja':'ターミナル','zh':'终端'}[lang],exact=True).click()
    command=page.locator('.pc-window[data-active=true] .terminal-form input')
    command.fill('pwd');command.press('Enter')
    page.wait_for_function("(key)=>JSON.parse(localStorage.getItem(key)).history.at(-1)?.command==='pwd'",arg=KEY)
