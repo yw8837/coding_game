@@ -52,14 +52,14 @@ export function LevelUpOverlay({level,onClose,onEquip}:{level:LevelUp;onClose:()
  </div>;
 }
 
-/** Steam/Xbox-style toast. Calls onDone after ~4.2s; render with key={achievement.id} for queued toasts. */
+/** Use the workspace label slot so a queued achievement never covers the current task. */
 export function AchievementToast({achievement,onDone}:{achievement:Achievement;onDone:()=>void}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang],done=useRef(onDone);
  useEffect(()=>{done.current=onDone;});
  useEffect(()=>{const timer=window.setTimeout(()=>done.current(),4200);return()=>window.clearTimeout(timer);},[achievement.id]);
- return <div className="prog-ach-toast" role="status" data-testid="achievement-toast" data-no-translate>
-  <span className="prog-ach-toast-icon" aria-hidden="true"><Trophy size={26}/></span>
-  <span className="prog-ach-toast-copy"><small>{tr('업적 달성','Achievement unlocked','実績解除')}</small><strong lang="en">{achievement.title}</strong><span>{achievement.description[lang]}</span></span>
+ return <span className="prog-ach-toast" role="status" aria-atomic="true" data-testid="achievement-toast" data-no-translate>
+  <span className="prog-ach-toast-icon" aria-hidden="true"><Trophy size={15}/></span>
+  <span className="prog-ach-toast-copy"><small>{tr('업적 달성','Achievement unlocked','実績解除','解锁成就')}</small><strong lang="en">{achievement.title}</strong><span>{achievement.description[lang]}</span></span>
   <i aria-hidden="true"/>
- </div>;
+ </span>;
 }

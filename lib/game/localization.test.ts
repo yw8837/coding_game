@@ -5,6 +5,22 @@ import {CHAPTERS,CAMPAIGN_GOAL} from './story.ts';
 import {LEARNING_NOTES} from './learning-notes.ts';
 import {gameMessages} from './gameplay.ts';
 import {createGame} from './engine.ts';
+import {MISSIONS} from './content.ts';
+
+test('CatHub and request letters localize the problem without giving away the edit',()=>{
+ for(const mission of MISSIONS){
+  const {title,subtitle,client,subject,body,skills,checkNames,badge}=mission;
+  for(const language of ['ko','en','ja','zh'] as const){
+   const brief=translate(body,language);
+   assert.match(brief,[/모노 카페|Mono Cafe|モノカフェ|莫诺咖啡馆/,/4,503/,/주방|kitchen|厨房|后厨/][mission.id]);
+   assert.doesNotMatch(brief,/960px|100%|width:|return |MENU_PATH|SAVE_ORDERS|\/api\/menu|price\s*\*/);
+   if(language==='ko')continue;
+   for(const part of [title,subtitle,client,subject,body,...skills,...checkNames,badge]){
+    assert.doesNotMatch(translate(part,language),/[가-힣]/,language+' · '+part);
+   }
+  }
+ }
+});
 
 test('English and Japanese cover the story, choices, hints and all NPC messages',()=>{
  const s=createGame();s.mission=2;s.completed=[0,1,2];s.accepted=true;

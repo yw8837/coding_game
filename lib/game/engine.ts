@@ -38,7 +38,7 @@ export type CommandResult={state:GameState;output:string;error:boolean;openFile?
 function machine():Machine{return {cwd:HOME,tools:['git'],updated:false,files:{[HOME+'/welcome.txt']:'CODE:SHIFT 작업실에 오신 것을 환영합니다.\nhelp로 지원 명령을 확인하세요.\n'},dirs:['/','/home',HOME],dependencies:[],pythonDeps:[],processes:{frontend:false,backend:false},frontendRoot:null,backendRoot:null,backendSource:null,cloned:false};}
 export function createGame():GameState{return {gameplay:createGameplay(),version:1,mission:0,accepted:false,credits:120,xp:0,completed:[],badges:[],machine:'local',machines:{local:machine(),server:{...machine(),tools:[]}},serverReady:false,discovered:{search:false,repo:false,preview:false},repo:null,tests:null,testRequest:0,orders:[],localOrders:[],apiEvidence:{menu:false,order:false},notice:'',logs:['[system] 워크스테이션이 시작되었습니다.'],history:[]};}
 import {starterFiles} from './starter-files.ts';
-import {cafeService,parseBackend} from './cafe-backend.ts';
+import {cafeService,kitchenPreview,parseBackend} from './cafe-backend.ts';
 import type {Language} from './translations.ts';
 
 export function clone<T>(data:T):T{return JSON.parse(JSON.stringify(data));}
@@ -79,6 +79,14 @@ export function calculateTotal(code:string,price:number,quantity:number):number{
  if(statements.length>20)throw new Error('이 실습에서는 20개 이하의 문장을 지원합니다.');
  for(const st of statements){if(returned)throw new Error('return 다음 문장은 이 실습에서 지원하지 않습니다.');const decl=st.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+)$/);if(decl){if(Object.hasOwn(vars,decl[1]))throw new Error('이미 선언한 변수입니다.');vars[decl[1]]=expr(decl[2]);continue;}const ret=st.match(/^return\b[ \t]*(\S[\s\S]*)$/);if(ret){result=expr(ret[1]);returned=true;continue;}throw new Error('지원 범위: const/let 변수 선언과 return 산술식.');}
  if(!returned)throw new Error('return으로 합계를 돌려주세요.');return result;
+}
+
+/** Match the same changing orders in the editor, client guide and progress inspector. */
+export function checkoutWorks(source:string):boolean{
+ try{
+  return CAFE_CALCULATION_CASES.every(group=>group.every(([price,quantity])=>
+   calculateTotal(source,price,quantity)===price*quantity));
+ }catch{return false;}
 }
 
 export {parseBackend};
@@ -314,18 +322,25 @@ export function missionSteps(s:GameState):{label:string;done:boolean;app:string;
   {label:'저장소를 내 PC로 복제',done:!!r,app:'terminal',hint:'CatHub의 복제 주소를 git clone 뒤에 입력하세요. 복제 후 cd menu-site로 이동해요.'},
   {label:'Node.js · npm 준비',done:s.machines.local.tools.includes('npm'),app:'terminal',hint:'npm을 찾지 못한다면 sudo apt update 후 sudo apt install nodejs npm을 실행하세요.'},
   {label:'의존성 설치 · 사이트 실행',done:!!r&&s.machines.local.dependencies.includes(r.root)&&isProjectServerRunning(s),app:'terminal',hint:'프로젝트 폴더에서 npm install, npm run dev를 순서대로 실행해 보세요.'},
-  {label:'HTML · CSS 두 곳 수정 · 검사',done:tested,app:'editor',hint:'index.html의 h1 제목에 모노 카페를 넣고, style.css의 width: 960px을 width: 100%로 바꿔 보세요.'},
+  {label:'HTML · CSS 두 곳 수정 · 검사',done:tested,app:'editor',hint:'index.html의 제목을 확인하고, style.css에서 메뉴가 휴대폰과 PC 양쪽에 맞게 배치되는지 검사하세요.'},
   {label:'커밋 · CatHub로 push',done:!!r&&r.remote.hash===sourceHash(files)&&r.remote.id!=='c0000',app:'terminal',hint:'git add . → git commit -m "Fix mobile menu" → git push. 세 단계는 서로 다른 상태를 저장해요.'},
   {label:'PR 검토 · 병합 · 배포',done:s.completed.includes(0),app:'browser',hint:'CatHub의 Pull requests에서 PR 검토를 요청하고, 통과하면 병합 후 배포하세요.'},
  ];
+ // The clone may use any language. Chapter two deliberately restores a bug,
+ // so a correct fix can be byte-for-byte equal to the very first commit.
+ const kitchen=s.mission===2?kitchenPreview(files['server.py']??''):null;
+ const fixed=s.mission===1?checkoutWorks(files['app.js']??''):kitchen?.kind==='ready'&&kitchen.get===200&&kitchen.stored;
+ const pushed=fixed&&r?.remote.files['server.py']===files['server.py'];
+ const server=s.machines.server;
+ const online=pushed&&s.serverReady&&server.processes.backend&&server.backendSource===files['server.py'];
  return [
-  {label:s.mission===1?'합계 함수 수정':'Python API 설정 수정',done:!!r&&files[MISSIONS[s.mission].file]!==INITIAL_FILES[MISSIONS[s.mission].file],app:'editor',hint:s.mission===1?'price와 quantity를 더하면 4,503이 돼요. 여러 잔의 가격을 구하는 연산은 무엇일까요?':'server.py에서 MENU_PATH와 SAVE_ORDERS를 읽어 보세요. 문서에 두 설정의 역할이 나와 있어요.'},
+  {label:s.mission===1?'합계 함수 수정':'Python API 설정 수정',done:fixed,app:'editor',hint:s.mission===1?'price와 quantity를 더하면 4,503이 돼요. 여러 잔의 가격을 구하는 연산은 무엇일까요?':'server.py에서 MENU_PATH와 SAVE_ORDERS를 읽어 보세요. 문서에 두 설정의 역할이 나와 있어요.'},
   ...(s.mission===2?[
-   {label:'변경을 원격 저장소로 push',done:!!r&&r.remote.files['server.py']===files['server.py']&&files['server.py']!==INITIAL_FILES['server.py'],app:'terminal',hint:'서버는 CatHub의 원격 파일을 가져와요. 먼저 내 PC에서 변경을 커밋하고 push하세요.'},
-   {label:'Ubuntu 서버 준비 · API 실행',done:s.serverReady&&s.machines.server.processes.backend,app:'server',hint:'서버 앱에서 Ubuntu를 준비한 다음, COOCLE 서버 문서의 설치·실행 순서를 따라가 보세요.'},
-   {label:'API 조회 · 주문 전송',done:s.apiEvidence.menu&&s.apiEvidence.order,app:'api',hint:'GET /api/menu와 POST /api/orders를 보내 보세요. JSON의 quantity는 숫자여야 합니다.'},
+   {label:'변경을 원격 저장소로 push',done:pushed,app:'terminal',hint:'서버는 CatHub의 원격 파일을 가져와요. 먼저 내 PC에서 변경을 커밋하고 push하세요.'},
+   {label:'Ubuntu 서버 준비 · API 실행',done:online,app:'server',hint:'서버 앱에서 Ubuntu를 준비한 다음, COOCLE 서버 문서의 설치·실행 순서를 따라가 보세요.'},
+   {label:'API 조회 · 주문 전송',done:online&&s.apiEvidence.menu&&s.apiEvidence.order&&s.orders.length>0,app:'api',hint:'GET /api/menu와 POST /api/orders를 보내 보세요. JSON의 quantity는 숫자여야 합니다.'},
   ]:[]),
-  {label:'요구사항 검사 통과',done:tested,app:'editor',hint:'저장한 최신 파일로 검사를 실행하세요. 실패 항목의 실제 결과를 읽어 보세요.'},
+  {label:'요구사항 검사 통과',done:tested&&fixed&&(s.mission!==2||online&&s.apiEvidence.menu&&s.apiEvidence.order&&s.orders.length>0),app:'editor',hint:'저장한 최신 파일로 검사를 실행하세요. 실패 항목의 실제 결과를 읽어 보세요.'},
   {label:'커밋 · push · PR 검토',done:!!r&&r.pr?.status==='merged'&&r.pr.commit.hash===sourceHash(files),app:'browser',hint:'최신 통과 버전을 add, commit, push한 다음 CatHub에서 검토를 요청하고 병합하세요.'},
   {label:'서비스 배포',done:s.completed.includes(s.mission),app:'browser',hint:'CatHub의 검토한 커밋을 배포하면 의뢰 보상을 받을 수 있어요.'},
  ];

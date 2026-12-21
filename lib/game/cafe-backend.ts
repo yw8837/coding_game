@@ -62,6 +62,13 @@ export function cafeService(source:string):CafeService{
  return {route,save,drink:match.drink};
 }
 
+/** Only active inline literals take priority over settings in the editor. */
+export function inlineBackendTarget(stage:string|undefined,source:string){
+ const inline=stage==='route'?/^(@app\.(?:get|route)\(\s*)(["'][^"'\r\n]*["'])/m
+  :stage==='keep'?/^([ \t]+if\s+)(True|False)\b/m:null;
+ return inline?.exec(source);
+}
+
 /** Keep the original public contract for save validation and the terminal. */
 export function parseBackend(source:string):Pick<CafeService,'route'|'save'>{
  const {route,save}=cafeService(source);

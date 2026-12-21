@@ -4,6 +4,25 @@ import {translateZh} from './zh.ts';
 export type Language='ko'|'en'|'ja'|'zh';
 // Each row is Korean ¦ English ¦ Japanese. Source/code and commands are never translated.
 const rows=String.raw`
+휴대폰과 PC에서 메뉴가 보이게 만들기¦A menu for phones and desktops¦スマホでもパソコンでも読めるメニュー
+손님이 다른 카페인 줄 알고 나갔대요. 모노 카페 이름이 보이고, 작은 휴대폰에서도 옆으로 밀지 않고 음료 세 가지를 모두 주문할 수 있게 해 주세요. PC에서는 세 가지를 한 줄에 보고 싶어요.¦A customer left because they thought this was another café. Can you put Mono Cafe on the sign and make all three drinks orderable without scrolling sideways on a phone? On a computer I’d like them in one row.¦別の店だと思って帰ったお客さんがいたんです。看板をモノカフェに直して、スマホで横にスクロールしなくても3種類のドリンクを注文できるようにしてください。パソコンでは3つを横に並べたいです。
+영수증에 찍힌 4,503원¦The 4,503 won receipt¦レシートの4,503ウォン
+첫 손님이 남긴 버그 제보¦A bug report from our first customer¦最初のお客さんからの不具合報告
+메뉴가 잘 보여서 첫 주문이 들어왔어요! 그런데 한 잔에 4,500원인 커피를 세 잔 담았더니 4,503원이래요. 다른 가격이나 수량도 확인해 주세요. 마지막 한 잔까지 빼면 결제할 돈도 없어야 해요.¦We got our first order! A coffee is 4,500 won, but the till charged 4,503 for three. Can you check other prices and quantities too? Take out the last cup and the bill should drop to zero.¦初めての注文が入りました！ 1杯4,500ウォンのコーヒーが3杯で4,503ウォンになっています。値段や杯数が変わっても正しく計算できるか、最後の1杯を取り消すと0になるかも確かめてください。
+주방에 오지 않은 주문¦The missing ticket¦厨房に届かない注文票
+메뉴와 주문을 API로 연결하기¦Connect the menu and the kitchen¦メニューと厨房をつなぐ
+손님 휴대폰에서는 메뉴를 찾을 수 없대요. 주문은 성공했다고 나오는데 주방 주문함이 비어 있어요. 메뉴와 주문서가 각각 어디까지 오는지 확인해 주실래요? 수리가 끝나면 카페 서버로 직접 주문을 보내 주세요.¦The phone can’t find the menu. It says the order went through, but our kitchen inbox is empty. Can you trace where the menu and ticket go missing? Please send a real test order to the café server after the repair.¦スマホでメニューが見つからないそうです。注文は完了したのに、厨房の注文箱は空っぽです。メニューと注文票がどこで途切れたのか調べてもらえますか？ 直ったら、お店のサーバーに注文を送ってみてください。
+터미널 첫걸음¦Terminal basics¦ターミナル入門
+HTML 제목¦HTML headings¦HTMLの見出し
+CSS 너비¦CSS width¦CSSの幅
+첫 커밋¦First commit¦最初のコミット
+함수 · 연산¦Functions and arithmetic¦関数と計算
+테스트¦Tests¦テスト
+변경 기록¦Change history¦変更履歴
+Python 설정¦Python settings¦Pythonの設定
+서버 로그¦Server logs¦サーバーログ
+지우가 등록한 의뢰¦Issue opened by Jiwoo¦ジウからの依頼
+계산대가 다양한 주문의 합계를 정확히 계산한다¦Fixed the till for different orders¦いろいろな注文の合計を正しく計算できるようにした
 PC에서 카드가 너무 좁아요. 한 줄에 세 장, 카드마다 너비가 150px 이상 필요해요.¦The desktop cards are too narrow. Fit three in one row, each at least 150px wide.¦PCのカードが細すぎます。1枚の幅を150px以上にして、3枚を横一列に並べましょう。
 음료 이름이나 주문 버튼이 서로 겹쳐요. 세 음료를 따로 주문할 수 있게 배치해 보세요.¦Drink names or buttons overlap. Space them out so each drink can be ordered separately.¦商品名や注文ボタンが重なっています。3品を別々に注文できるように間隔を空けましょう。
 세 주문 버튼을 모두 누를 수 있게 해 주세요. 각 버튼의 너비와 높이는 44px 이상이어야 해요.¦Make all three order buttons clickable. Each must be at least 44px wide and 44px tall.¦3つの注文ボタンをすべて押せるようにしましょう。幅と高さはそれぞれ44px以上必要です。

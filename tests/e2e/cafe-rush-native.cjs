@@ -90,9 +90,17 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  await by('late').waitFor();
  const geometry=await shift.evaluate(el=>{
   const box=id=>el.querySelector('[data-testid=rush-'+id+']').getBoundingClientRect();
-  return {rail:box('rail').right,pickup:box('pickup').left,width:el.clientWidth,overflow:el.scrollWidth-el.clientWidth};
+  const toast=document.querySelector('[data-testid=achievement-toast]')?.getBoundingClientRect();
+  const bar=document.querySelector('.pc-topbar').getBoundingClientRect();
+  const status=document.querySelector('.pc-topbar>div').getBoundingClientRect();
+  return {rail:box('rail').right,pickup:box('pickup').left,width:el.clientWidth,overflow:el.scrollWidth-el.clientWidth,
+   achievement:toast?{bottom:toast.bottom,bar:bar.bottom,right:toast.right,status:status.left}:null};
  });
  assert.ok(geometry.overflow<=1,JSON.stringify(geometry));
+ if(geometry.achievement){
+  const {bottom,bar,right,status}=geometry.achievement;
+  assert.ok(bottom<=bar+1&&right<=status+1,JSON.stringify(geometry));
+ }
  if(geometry.width>650)assert.ok(geometry.rail<=geometry.pickup,JSON.stringify(geometry));
  await page.screenshot({path:path.join(out,'rush-rain-counterexample.png')});
  await run('due - walk',true);
