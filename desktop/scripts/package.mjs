@@ -34,7 +34,7 @@ const outputs = await packager({
   dir: desktop, name, executableName: 'CODE-SHIFT',
   platform: target.platform, arch: target.arch, electronVersion: manifest.devDependencies.electron,
   appVersion: mac ? manifest.version.split('-')[0] : manifest.version,
-  buildVersion: mac ? manifest.version.split('-')[0] : '0.14.0.0', appCopyright: 'Localhost Hero',
+  buildVersion: mac ? manifest.version.split('-')[0] : `${manifest.version.split('-')[0]}.0`, appCopyright: 'Localhost Hero',
   ...(mac ? {appBundleId: qaBuild ? 'com.studioyeolmae.localhosthero.qa' : 'com.studioyeolmae.localhosthero',
     appCategoryType: 'public.app-category.games', darwinDarkModeSupport: true} : {}),
   out: path.join(desktop, 'release'), overwrite: true, prune: true,

@@ -242,6 +242,40 @@ def check_map_cards(p, lang):
             fields.every((rect, i) => i === 0 || rect.top >= fields[i - 1].bottom);
     })"""), lang
     p.screenshot(path=str(out / f'{lang}-map-cards.png'), animations='disabled')
+    # Selecting a card used to clip the client name and hide adjacent map pins.
+    for chapter in range(3):
+        p.locator('.map-chapters button').nth(chapter).click()
+        for index in range(6):
+            card = cards.nth(index)
+            card.press('Enter')
+            expect(card).to_have_attribute('aria-pressed', 'true')
+            expect(p.locator('.map-pin').nth(index)).to_have_attribute('aria-pressed', 'true')
+            expect(p.locator('.map-location b')).to_have_text(card.locator('small').inner_text())
+            assert p.locator('.map-viewport').evaluate("""frame => {
+                const canvas = frame.querySelector('.map-canvas');
+                const scroll = frame.querySelector('.map-scroll');
+                const area = scroll.getBoundingClientRect();
+                const pin = frame.querySelector('.map-pin[aria-pressed=true]').getBoundingClientRect();
+                const names = frame.querySelector('.map-location');
+                const label = names.getBoundingClientRect();
+                const clear = Array.from(frame.querySelectorAll('.map-pin > span')).every(x => {
+                    const rect = x.getBoundingClientRect();
+                    return rect.bottom <= label.top || rect.top >= label.bottom ||
+                           rect.right <= label.left || rect.left >= label.right;
+                });
+                return clear && label.left >= area.left && label.right <= area.right &&
+                    label.top >= area.top && label.bottom <= area.bottom &&
+                    pin.left >= area.left - 1 && pin.right <= area.right + 1 &&
+                    names.scrollWidth <= names.clientWidth + 1 && scroll.scrollWidth <= canvas.clientWidth + 1;
+            }"""), (lang, chapter, index)
+            # A pinned brief can cover a visible marker after scrolling the narrow map.
+            pin = p.locator('.map-pin').nth(index)
+            pin.scroll_into_view_if_needed()
+            assert pin.evaluate("""button => {
+                const r = button.getBoundingClientRect();
+                return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+            }"""), ('blocked marker', lang, chapter, index)
+    p.locator('.map-chapters button').first.click()
     cards.nth(1).click()
     expect(cards.nth(1)).to_have_attribute('aria-pressed', 'true')
     expect(p.locator('.map-pin').nth(1)).to_have_attribute('aria-pressed', 'true')

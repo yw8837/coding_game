@@ -1,6 +1,6 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import Image from 'next/image';
 import {Check,Lock,ArrowRight,MapPin,Trophy} from 'lucide-react';
 import {useLanguage,type Language} from '@/lib/game/i18n';
@@ -9,6 +9,29 @@ import {careerRouteReady,careerRouteCount} from '@/lib/game/career-progress';
 import {careerFiles,careerNext,careerUnlocked} from '@/lib/game/career';
 import {CAREER_TRACK_LABELS,careerExperience,careerSolvedWithCode,careerTags} from '@/lib/game/career-tags';
 import type {GameState} from '@/lib/game/engine';
+
+// Only pan the map's own horizontal scroller. scrollIntoView here also moves the job brief.
+function useVisiblePin(selected:string){
+ const active=useRef<HTMLButtonElement>(null);
+ const frame=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const pin=active.current,scroller=frame.current;
+  if(!pin||!scroller)return;
+  const keepVisible=()=>{
+   const {left,right}=pin.getBoundingClientRect();
+   const bounds=scroller.getBoundingClientRect();
+   const gap=6;
+   if(left<bounds.left+gap)scroller.scrollLeft+=Math.floor(left-bounds.left-gap);
+   else if(right>bounds.right-gap)scroller.scrollLeft+=Math.ceil(right-bounds.right+gap);
+  };
+  keepVisible();
+  const resize=new ResizeObserver(keepVisible);
+  resize.observe(scroller);
+  if(pin.parentElement)resize.observe(pin.parentElement);
+  return ()=>resize.disconnect();
+ },[selected]);
+ return {active,frame};
+}
 
 // Positions refer to the authored neighborhood illustration, in percentages.
 const PLACES=[[8,53],[36,61],[16,57],[25,59],[45,68],[58,74],
@@ -32,6 +55,7 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
  const lang:Language=useLanguage(),tr:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
  const suggested=careerNext(state)??CAREER_JOBS[0];
  const [act,setAct]=useState(suggested.act),[selected,setSelected]=useState(suggested.id);
+ const {active,frame}=useVisiblePin(selected);
  const request=useRef<HTMLElement>(null);
  const preview=(id:string)=>{
   setSelected(id);
@@ -65,11 +89,30 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
   <nav className="map-chapters" aria-label={tr('의뢰 지도 장 선택','Map chapter','マップの章を選択')}>
    {([1,2,3] as const).map(value=>{const count=CAREER_JOBS.filter(item=>item.act===value&&career.completed.includes(item.id)).length;return <button key={value} type="button" aria-pressed={act===value} onClick={()=>{setAct(value);setSelected((CAREER_JOBS.find(item=>item.act===value&&!career.completed.includes(item.id))??CAREER_JOBS.find(item=>item.act===value))!.id);}}><span>{count>=4?<Check size={16}/>:value}</span><b>{titles[value-1]}</b><small>{count}/6 · {tr('4개로 다음 구역','4 to advance','4件で次へ')}</small></button>;})}
   </nav>
-  <div className="map-board"><div className="map-scroll" tabIndex={0} aria-label={tr('동네 지도 · 작은 화면에서는 옆으로 이동','Neighborhood map · scroll sideways on small screens','まちの地図 · 小さい画面では横にスクロール')}>
-   <div className="map-canvas"><Image unoptimized src="/game-art/neighborhood.png" alt="" width={1672} height={941} loading="eager" draggable={false}/>
-    {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item);return <button type="button" key={item.id} data-testid={'map-pin-'+item.id} className={'map-pin '+(delivered?'delivered':available?'available':'locked')} style={{left:PLACES[index][0]+'%',top:PLACES[index][1]+'%'}} aria-pressed={selected===item.id} aria-label={`${item.client[lang]} · ${delivered?tr('전달 완료','Delivered','提出済み'):available?tr('의뢰 보기','View request','依頼を見る'):tr('아직 잠김','Locked','未解放')}`} onClick={()=>preview(item.id)}><span>{delivered?<Check size={20}/>:available?String(index+1).padStart(2,'0'):<Lock size={17}/>}</span>{selected===item.id&&<b>{item.client[lang]}</b>}</button>;})}
+  <div className="map-board">
+   <div className="map-viewport">
+    <div className="map-scroll" ref={frame} tabIndex={0} aria-label={tr('동네 지도 · 작은 화면에서는 옆으로 이동','Neighborhood map · scroll sideways on small screens','まちの地図 · 小さい画面では横にスクロール')}>
+     <div className="map-canvas">
+      <Image unoptimized src="/game-art/neighborhood.png" alt="" width={1672} height={941} loading="eager" draggable={false}/>
+      {CAREER_JOBS.map((item,index)=>{
+       if(item.act!==act)return null;
+       const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item);
+       const current=selected===item.id;
+       const status=delivered?tr('전달 완료','Delivered','提出済み'):available?tr('의뢰 보기','View request','依頼を見る'):tr('아직 잠김','Locked','未解放');
+       return <button type="button" key={item.id} ref={current?active:null}
+        data-testid={'map-pin-'+item.id} className={'map-pin '+(delivered?'delivered':available?'available':'locked')}
+        style={{left:PLACES[index][0]+'%',top:PLACES[index][1]+'%'}}
+        aria-pressed={current} aria-label={item.client[lang]+' · '+status} onClick={()=>preview(item.id)}>
+        <span>{delivered?<Check size={20}/>:available?String(index+1).padStart(2,'0'):<Lock size={17}/>}</span>
+       </button>;
+      })}
+     </div>
+    </div>
+    <div className="map-location" data-district={act} aria-hidden="true">
+     <span><MapPin size={14}/>{String(CAREER_JOBS.indexOf(job)+1).padStart(2,'0')}</span>
+     <b>{job.client[lang]}</b>
+    </div>
    </div>
-  </div>
   <article ref={request} className={'map-request '+(done?'delivered':'')} aria-live="polite"><div className="map-request-icon">{done?<Check/>:unlocked?<MapPin/>:<Lock/>}</div><div><small>{job.client[lang]} · {done?tr('전달 완료','Delivered','提出済み'):`+${job.credits} cr · +${job.xp} XP`}</small><h3>{job.title[lang]}</h3><ul className="map-tags" aria-label={tr('의뢰 태그','Job tags','依頼のタグ')}>{selectedBadges.list.map(badge=><li key={badge.key}><MapTag badge={badge}/></li>)}</ul><p>{unlocked?job.request[lang]:tr(`앞선 각 구역에서 4개씩 골라 전달하면 열립니다.`,`Choose and deliver four jobs in each earlier district to unlock.`,`前の各エリアで4件ずつ選んで提出すると解放されます。`)}</p></div><button type="button" className="primary-button" disabled={!unlocked} data-testid="map-open-request" onClick={()=>onSelect(job.id)}>{done?tr('작업 기록 보기','View your work','仕事の記録を見る'):tr('의뢰 열기','Open request','依頼を開く')}<ArrowRight size={17}/></button></article>
   </div>
   {lab&&onLab&&<div className="map-lab-invite" data-testid="map-lab-invite">
