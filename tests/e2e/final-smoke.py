@@ -2,6 +2,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 import json, os
 
+base=os.environ.get('CODESHIFT_QA_BASE','http://127.0.0.1:5173').rstrip('/')
 out=Path(os.environ.get('CODESHIFT_QA_DIR','output/pc-qa'));out.mkdir(parents=True,exist_ok=True);results=[];errors=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',headless=True)
@@ -10,7 +11,7 @@ with sync_playwright() as pw:
             context=browser.new_context(viewport={'width':1440,'height':900})
             page=context.new_page();page.set_default_timeout(10000)
             page.on('pageerror',lambda e:errors.append(str(e)))
-            response=page.goto('http://127.0.0.1:5173'+route,wait_until='networkidle')
+            response=page.goto(base+route,wait_until='networkidle')
             assert response.status==200
             video=page.locator('video')
             poster=video.evaluate("""async v => {
@@ -31,22 +32,23 @@ with sync_playwright() as pw:
             expect(video).to_have_accessible_name(page.locator('#trailer-title').inner_text())
             expect(page.locator('#trailer-title')).to_contain_text('Localhost Hero')
             expect(page.locator('#trailer-summary')).to_contain_text('4,503')
-            expect(page.locator('a[href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025"]')).to_be_visible()
-            credit=page.request.get('http://127.0.0.1:5173/media/ATTRIBUTION.txt')
-            assert credit.ok and 'Voxel Revolution' in credit.text() and 'Original tempo retained' in credit.text()
+            expect(page.locator('#trailer-credit a')).to_have_attribute('href','/media/ATTRIBUTION.txt')
+            expect(page.locator('#trailer-credit')).to_contain_text('Last Stop')
+            credit=page.request.get(base+'/media/ATTRIBUTION.txt')
+            assert credit.ok and '"Last Stop"' in credit.text() and 'ACE-Step v1.5 XL' in credit.text()
+            assert 'Voxel Revolution' in credit.text() and 'Original tempo retained' in credit.text()
             video.evaluate('(v)=>{v.muted=true;v.load();return v.play()}')
             page.wait_for_function("document.querySelector('video').currentTime>0.3")
             media=video.evaluate('(v)=>({width:v.videoWidth,height:v.videoHeight,duration:v.duration,error:v.error,currentTime:v.currentTime})')
-            assert media['width']==1920 and media['height']==1080 and abs(media['duration']-28)<.1 and media['error'] is None
+            assert media['width']==1920 and media['height']==1080 and abs(media['duration']-36)<.1 and media['error'] is None
             video.evaluate('(v)=>{v.pause();v.currentTime=16}')
             page.wait_for_function("!document.querySelector('video').seeking")
             page.screenshot(path=str(out/f'about-video-{lang}.png'),animations='disabled')
-            results.append({'language':lang,'poster':poster,'credit':'Voxel Revolution / CC BY 4.0','video':media,'metadata':page.locator('link[rel="canonical"]').get_attribute('href')})
-            page.goto('http://127.0.0.1:5173/',wait_until='networkidle')
+            results.append({'language':lang,'poster':poster,'credit':'Last Stop / ACE Music','video':media,'metadata':page.locator('link[rel="canonical"]').get_attribute('href')})
+            page.goto(base+'/?lang='+lang,wait_until='networkidle')
             assert page.locator('meta[property="og:image"]').get_attribute('content')==expected_image
             assert page.locator('meta[name="twitter:image"]').get_attribute('content')==expected_image
-            page.evaluate('(lang)=>localStorage.setItem("codeshift-language",lang)',lang)
-            page.reload(wait_until='networkidle');page.locator('.pc-play').click()
+            page.get_by_test_id('title-new').click()
             assert page.locator('.pc-window:visible').count()==0
             page.locator('.pc-shortcuts').get_by_role('button',name={'ko':'터미널','en':'Terminal','ja':'ターミナル','zh':'终端'}[lang],exact=True).click()
             field=page.locator('.pc-window[data-active="true"] .terminal-form input')

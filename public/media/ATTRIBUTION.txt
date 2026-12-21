@@ -1,4 +1,11 @@
-Localhost Hero — 28-second gameplay trailers (localhost-hero-{ko,en,ja,zh}.mp4)
+Localhost Hero — 36-second gameplay trailers (localhost-hero-{ko,en,ja,zh}.mp4)
+"Last Stop" from the Localhost Hero soundtrack, produced with ACE Music (ACE-Step v1.5 XL).
+Generated from a text prompt without a reference recording. Edited for the trailer by Studio Yeolmae.
+Tempo adjusted from 108 to 120 BPM. Mixed with in-game sounds and editorial effects.
+ACE Music terms, section 4.2, effective November 1, 2026 — https://acemusic.ai/terms/
+Gameplay captured in English with automated input. Includes cutaways, speed changes and scenes from the full Windows game.
+
+Previous 28-second trailers, for archival attribution only
 "Voxel Revolution" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons Attribution 4.0
 https://creativecommons.org/licenses/by/4.0/

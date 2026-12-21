@@ -161,8 +161,12 @@ with sync_playwright() as pw:
    page.wait_for_function('()=>{const v=document.querySelector("video");return v.error || v.currentTime>0.2}', timeout=30000)
    media=video.evaluate('(v)=>{v.pause();return {error:v.error?.code,seconds:v.duration,width:v.videoWidth,height:v.videoHeight,src:new URL(v.currentSrc).pathname}}')
    assert not media.get('error') and media['src']==f'/media/localhost-hero-{lang}.mp4',media
-   assert (media['width'],media['height'])==(1920,1080) and 20<=media['seconds']<=60,media
+   assert (media['width'],media['height'])==(1920,1080) and abs(media['seconds']-36)<.1,media
    expect(page.locator('#trailer-title')).to_contain_text(str(round(media['seconds'])))
+   expect(page.locator('#trailer-credit a')).to_contain_text('Last Stop')
+   expect(page.locator('#trailer-credit a')).to_have_attribute('href','/media/ATTRIBUTION.txt')
+   expect(page.locator('#requests li')).to_have_count(4)
+   expect(page.locator('#questions')).to_contain_text('18')
    assert 'My First Release' not in page.locator('video').evaluate('(v)=>v.outerHTML')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),route
    page.screenshot(path=str(OUT/f'about-{lang}-mobile.png'),full_page=True)

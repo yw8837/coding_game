@@ -17,6 +17,9 @@ test('the web demo contains the four distinct localized trailers', () => {
     const name = 'media/localhost-hero-' + language + '.mp4';
     const trailer = builtAsset(name);
     assert.equal(trailer.toString('ascii', 4, 8), 'ftyp', name + ' is not an MP4');
+    assert.ok(trailer.length < 25_000_000, name + ' exceeds the site media budget');
+    const header = trailer.indexOf('moov');
+    assert.ok(header > 0 && header < trailer.indexOf('mdat'), name + ' requires downloading the whole file to start');
     digests.add(createHash('sha256').update(trailer).digest('hex'));
   }
   assert.equal(digests.size, 4, 'Two or more languages have the same trailer');
@@ -31,6 +34,11 @@ test('the receipt poster is a full HD PNG', () => {
 
 test('the package includes the trailer music credit and license', () => {
   const credits = builtAsset('media/ATTRIBUTION.txt').toString('utf8');
+  const current = credits.split('Previous 28-second trailers')[0];
+  assert.match(current, /36-second gameplay trailers/);
+  assert.match(current, /"Last Stop"/);
+  assert.match(current, /ACE-Step v1\.5 XL/);
+  assert.ok(current.includes('https://acemusic.ai/terms/'));
   assert.match(credits, /Voxel Revolution/);
   assert.match(credits, /Kevin MacLeod/);
   assert.ok(credits.includes('https://creativecommons.org/licenses/by/4.0/'));

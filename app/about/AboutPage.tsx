@@ -60,7 +60,7 @@ export default function AboutPage({ language }: { language: AboutLanguage }) {
             </video>
             <p id="trailer-summary">{trailer.summary}</p>
             <p>{trailer.capture}</p>
-            <p lang="en">Music: “Voxel Revolution” — Kevin MacLeod (<a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000025">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Edited excerpt with fades and volume adjustments.</p>
+            <p id="trailer-credit"><a href="/media/ATTRIBUTION.txt" hrefLang="en">{trailer.credit}</a></p>
           </section>
         </div>
 
