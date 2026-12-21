@@ -110,7 +110,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
  const [replies,setReplies]=useState<Record<string,string>>({}),[session,setSession]=useState(0);
  const [message,setMessage]=useState<'checkpoint'|'restore'|'length'|null>(null);
  const [impactEvent,setImpactEvent]=useState<CareerImpactEvent|null>(null);
- const appliedFocus=useRef<number|undefined>(undefined);
+ const [appliedFocus,setAppliedFocus]=useState(0);
  const targetJobId=props.careerFileTarget?.jobId,targetFile=props.careerFileTarget?.file,targetRequestId=props.careerFileTarget?.requestId;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- A parent tools request selects the permitted view once.
  useEffect(()=>{if(props.toolsRequest){setView(demo?'job':'tools');setListOpen(false);}},[props.toolsRequest,demo]);
@@ -124,8 +124,6 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
   return ()=>onRushFocus(false);
  },[safeView,onRushFocus]);
  const returnAvailable=useMemo(()=>!demo&&view==='job'&&career.completed.includes(selectedId)&&['bakery-price','library-loans'].includes(selectedId)&&cafeReturns(state).some(item=>item.job.id===selectedId),[demo,view,career.completed,selectedId,state]);
- // eslint-disable-next-line react-hooks/set-state-in-effect -- A parent focus request selects the edition's active contract once.
- useEffect(()=>{if(!props.focusRequest){appliedFocus.current=undefined;return;}if(appliedFocus.current===props.focusRequest)return;appliedFocus.current=props.focusRequest;const progress=state.gameplay.career;const target=demo?jobs[0]:careerCurrent(state);const remaining=demo?jobs[0]:careerNext(state);setView(demo?'job':careerRouteReady(progress.completed)&&(!target||progress.completed.includes(target.id))?(progress.release.published?'ending':'release'):'job');if(target&&!progress.completed.includes(target.id))setSelectedId(target.id);else if(remaining)setSelectedId(remaining.id);setListOpen(false);},[props.focusRequest,state,demo,jobs]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- External accepted-contract changes update the local selection.
  useEffect(()=>{if(current?.id)setSelectedId(current.id);},[current?.id]);
  useEffect(()=>{
@@ -133,6 +131,24 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- A validated parent file-open request selects its contract and file atomically.
   setSelectedId(targetJobId);setSelectedFiles(previous=>({...previous,[targetJobId]:targetFile}));setCodeModes(previous=>({...previous,[targetJobId]:true}));setView('job');setTab('files');setListOpen(false);setMessage(null);setFocusTarget(previous=>({file:targetFile,jobId:targetJobId,request:(previous?.request??0)+1}));
  },[targetJobId,targetFile,targetRequestId,demo]);
+ // A new Follow request changes the destination once, before we paint a stale job.
+ // A later file or tools request resets the counter without navigating.
+ const requestedFocus=props.focusRequest??0;
+ if(appliedFocus!==requestedFocus){
+  setAppliedFocus(requestedFocus);
+  if(requestedFocus){
+   if(demo){
+    setSelectedId(DEMO_SAMPLE_JOB);setView('job');
+   }else if(current&&!career.completed.includes(current.id)){
+    setSelectedId(current.id);setView('job');
+   }else if(careerRouteReady(career.completed)){
+    setView(career.release.published?'ending':'release');
+   }else{
+    setView('map');
+   }
+   setListOpen(false);
+  }
+ }
  if(!job)return <div className="career-app career-empty" data-no-translate><p>{text('불러올 의뢰가 없어요.','There are no jobs to load.','読み込める依頼がありません。')}</p></div>;
 
  if(safeView==='rush')return <div className="career-app" data-no-translate>

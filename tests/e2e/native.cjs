@@ -71,6 +71,9 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  }
  await until(async()=>(await read()).gameplay.openingCelebrated,true);report.nativeCafeUI=3;
  await page.getByTestId('opening-first-client').click();
+ await active().getByTestId('neighborhood-map').waitFor();
+ assert.equal(await active().locator('.map-job-card').count(),6);
+ assert.deepEqual((await read()).gameplay.career.accepted,[]);
  await active().getByRole('button',{name:'창 최대화 또는 복원',exact:true}).click();
  report.rush=await require('./cafe-rush-native.cjs')({page,w:active(),read,until,out});
  const {exampleSolution}=await import(pathToFileURL(path.join(root,'lib/game/career-evaluation.ts')).href);

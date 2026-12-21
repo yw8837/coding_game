@@ -6,16 +6,38 @@ import {PROJECT,REPO_URL,MISSIONS} from './content.ts';
 import {setupReadiness} from './setup.ts';
 import {careerCurrent,careerFresh,careerNext,careerFiles} from './career.ts';
 import {careerCodeModeSafe} from './career-code.ts';
-import {careerRouteReady} from './career-progress.ts';
+import {careerRouteReady,careerActCount,CAREER_ACT_TARGET} from './career-progress.ts';
 import {releaseReadiness} from './release.ts';
 import {projectGoal,projectBuildGoal} from './release-guidance.ts';
 import type {Localized} from './career-content.ts';
 import {DEMO_SAMPLE_JOB,isDemoCafeComplete,isDemoComplete} from './edition.ts';
 
-export type Task={id:string;phase:number;title:string;detail:string;app:'career'|'messages'|'browser'|'computer'|'editor'|'terminal'|'server'|'api'|'achievements';command?:string;url?:string;file?:string;find?:string;discover?:boolean;next?:boolean;localized?:{title:Localized;detail:Localized}};
+export type Task={id:string;phase:number;title:string;detail:string;app:'career'|'messages'|'browser'|'computer'|'editor'|'terminal'|'server'|'api'|'achievements';command?:string;url?:string;file?:string;find?:string;discover?:boolean;next?:boolean;localized?:{title:Localized;detail:Localized;objective?:Localized}};
 export const PHASES=['의뢰 읽기','작업 준비','문제 고치기','결과 확인','의뢰 전달'];
 const step=(id:string,phase:number,title:string,detail:string,app:Task['app'],extra:Partial<Task>={}):Task=>({id,phase,title,detail,app,...extra});
 const shell=(id:string,phase:number,title:string,detail:string,command:string)=>step(id,phase,title,detail,'terminal',{command});
+/** The map is a choice, so a suggested client is never an active contract. */
+function chooseClient(completed:readonly string[],district:number):Task{
+ const remaining=CAREER_ACT_TARGET-careerActCount(completed,district);
+ const title=localizedCopy(
+  `${district}구역에서 고객 고르기`,`Choose a client in District ${district}`,
+  `エリア${district}で依頼を選ぶ`,`在第 ${district} 区选择委托`
+ );
+ const objective=localizedCopy(
+  `이 구역에서 ${remaining}건을 더 해결하면 ${district===3?'내 프로젝트를 시작할 수 있어요.':'다음 구역이 열려요.'} 어떤 가게부터 도울지는 자유예요.`,
+  `Complete ${remaining} more ${remaining===1?'job':'jobs'} here to ${district===3?'start your own project':'open the next district'}. You choose who to help.`,
+  `このエリアであと${remaining}件。好きな依頼を選んで${district===3?'自分の作品作りを始めよう。':'次のエリアを開こう。'}`,
+  `在这里再完成 ${remaining} 单就能${district===3?'开始自己的项目':'解锁下一区'}。由你决定先帮谁。`
+ );
+ const detail=localizedCopy(
+  '지도에서 번호를 눌러 의뢰를 비교하세요. 의뢰를 열어도 수락하기 전에는 시작되지 않아요.',
+  'Select map pins to compare requests. Open one to read it, then accept when you’re ready.',
+  '地図の番号を選んで依頼を比べよう。内容を開いても、引き受けるまでは始まりません。',
+  '点击地图上的编号比较委托。可以先查看详情，接受后才会开始。'
+ );
+ return step('career-next',0,title.ko,detail.ko,'career',{localized:{title,detail,objective}});
+}
+
 function upload(s:GameState,phase:number):Task|null{
  const r=s.repo!,fs=projectFiles(s),dirty=dirtyFiles(s);
  if(!dirty.length&&r.remote.id===r.commits.at(-1)!.id)return null;
@@ -54,7 +76,7 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
    if(c.ending)return career('career-finished',5,l('첫 정식 배포 · 이야기 완료','First release · story complete','初の正式公開 · 物語クリア'),l('내 프로젝트 1.0과 마지막 편지가 남았어요. 배포한 프로그램을 써 보거나 동네의 작업 기록을 돌아보세요.','Your project 1.0 and final letter are saved. Try your released app or revisit the neighborhood records.','自分の作品1.0と最後の手紙が残りました。公開したアプリを試したり、まちの記録を振り返れます。'));
    return career('career-ending',5,l('마지막 편지 읽기','Read the final letter','最後の手紙を読む'),l('내 첫 프로젝트를 배포했어요. 지우와 민서가 보낸 편지로 이야기를 마무리하세요.','Your first project is released. Finish the story with the letter from Jiwoo and Minseo.','初めての作品を公開しました。ジウとミンソの手紙で物語を締めくくりましょう。'));
   }
-  if(!job||c.completed.includes(job.id))return career('career-next',0,l('새 고객의 의뢰 고르기','Choose your next client','次の顧客の依頼を選ぶ'),next?next.brief:l('의뢰 센터를 열어 보세요.','Open Contracts.','依頼センターを開きましょう。'));
+  if(!job||c.completed.includes(job.id))return chooseClient(c.completed,next?.act??1);
   if(!c.inspected.includes(job.id))return career('career-inspect',1,l('현재 결과에서 문제 찾기','Inspect the current result','現在の結果を確認する'),l('의뢰 센터에서 손님이 겪은 상황을 재현하세요. 추적할 상황을 고르고 파일을 여세요.','In Contracts, reproduce the customer’s problem. Pick a case to track and open the files.','依頼センターで問題を再現し、追跡する場面を選んでファイルを開きましょう。','在委托中心重现顾客遇到的问题。选择要跟踪的情境，然后打开文件。'));
   if(!careerFresh(s,job.id))return career('career-edit',2,l('파일을 고치고 결과 검사하기','Edit the files and run checks','ファイルを直して検査する'),l('의뢰 센터에서 파일을 수정한 뒤 검사 실행을 누르세요. 막히면 단계별 힌트를 볼 수 있어요.','Edit the files in Contracts and run checks. Step-by-step hints are available if you get stuck.','依頼センターでファイルを編集して検査しましょう。困ったら段階別のヒントを使えます。'));
   return career('career-deliver',4,l('고객에게 답하고 전달하기','Reply and deliver','返信して納品する'),l('검사를 통과했어요. 의뢰 센터에서 고객에게 보낼 답장을 고르고 전달하세요.','Checks passed. Choose your reply to the client and deliver in Contracts.','検査に合格しました。依頼センターで返信を選んで納品しましょう。'));

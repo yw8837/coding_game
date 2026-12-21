@@ -770,11 +770,22 @@ with sync_playwright() as pw:
             else:
                 expect(p.get_by_test_id('demo-steam')).to_have_count(0)
                 click(p, 'opening-first-client')
-                expect(p.get_by_test_id('career-accept')).to_be_visible()
-                assert p.get_by_test_id('career-job-bakery-price').get_attribute('aria-current') == 'page'
+                expect(p.get_by_test_id('neighborhood-map')).to_be_visible()
+                expect(p.get_by_test_id('career-accept')).to_have_count(0)
+                expect(p.locator('#mission-sidebar .sidebar-reward')).to_have_count(0)
+                expect(p.locator('#mission-sidebar .quest-goal')).to_contain_text('4')
                 practice={'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼','zh':'练习委托'}[lang]
                 expect(p.locator('.pc-shortcuts').get_by_role('button',name=practice,exact=True)).to_have_count(1)
                 check_map_cards(p, lang)
+                # The selected client must be reachable without hunting above the card list.
+                expect(p.get_by_test_id('map-open-request')).to_be_in_viewport(ratio=0.95)
+                click(p,'map-open-request')
+                expect(p.get_by_test_id('career-accept')).to_be_visible()
+                expect(p.get_by_test_id('career-job-library-loans')).to_have_attribute('aria-current','page')
+                assert not state(p)['gameplay']['career']['accepted']
+                click(p,'career-job-bakery-price')
+                expect(p.get_by_test_id('career-job-bakery-price')).to_have_attribute('aria-current','page')
+                expect(p.get_by_test_id('career-accept')).to_be_visible()
             assert state(p)['gameplay']['career']['accepted'] == (['bakery-price'] if demo else [])
             assert state(p)['gameplay']['career']['completed'] == (['bakery-price'] if demo else [])
             assert not errors, (lang, 'guided', errors)

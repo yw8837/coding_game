@@ -13,6 +13,7 @@ import type {GameProps} from './types';
 export function OpeningEnding({state,onAction,onOpen,onNavigate,onFollow,edition}:GameProps){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const opened=state.gameplay.openingCelebrated;
+ const returning=state.gameplay.career.accepted.length>0;
  const [burst,setBurst]=useState(false),[exported,setExported]=useState('');
  const root=useRef<HTMLDivElement>(null);
  useEffect(()=>{root.current?.closest('.app-surface')?.scrollTo(0,0);},[opened]);
@@ -43,10 +44,14 @@ export function OpeningEnding({state,onAction,onOpen,onNavigate,onFollow,edition
    <div className="ending-recap">{CHAPTERS.map((c,i)=><div key={c.title}><Check size={17}/><span>{c.unlock}</span><small>{i===0?'화면을 고치다':i===1?'규칙을 만들다':'컴퓨터를 연결하다'}</small></div>)}</div>
    <div className="career-summary"><div><span>해결한 의뢰</span><strong>3<small> / 3</small></strong></div><div><span>누적 경험치</span><strong>{state.xp}<small> XP</small></strong></div><div><span>모은 배지</span><strong>{state.badges.length}<small> 개</small></strong></div></div>
    <div className="earned-badges">{state.badges.map(b=><span key={b}><Trophy size={15}/>{b}</span>)}</div>
-   <p className="ending-credit">{tr("내가 바꾼 화면 글자, 계산 규칙, 연결과 보관이 카페를 움직였어요.","Your heading, calculation rule, connection and storage made the cafe work.","自分で変えた見出し・計算ルール・接続・保存でカフェが動きました。")}<br/><span>{tr("이제 첫 새 고객의 부탁을 읽어 보세요. 이번에도 현재 결과를 보고, 값을 직접 바꾸고, 손님처럼 확인합니다.","Read your first new client’s request. Again, inspect the current result, change a value yourself and try it as a customer.","次は最初の新しいお客さんの依頼です。今の結果を見て、自分で値を変え、お客さんとして確かめましょう。")}</span></p>
+   <p className="ending-credit">{tr("내가 바꾼 화면 글자, 계산 규칙, 연결과 보관이 카페를 움직였어요.","Your heading, calculation rule, connection and storage made the cafe work.","自分で変えた見出し・計算ルール・接続・保存でカフェが動きました。")}<br/><span>{returning
+    ?tr('이 카페에서 시작한 이야기를 이어 가세요.','Continue the story you started at the café.','カフェから始まった物語の続きを見よう。','继续从咖啡馆开始的故事。')
+    :edition==='demo'
+    ?tr('다음 손님은 새벽빵집이에요. 빵을 낱개로 살 때와 상자에 담을 때 영수증이 어떻게 달라질까요?','Dawn Bakery is next. How does the receipt change when you buy a full box instead of loose rolls?','次は夜明けベーカリー。パンをばらで買う時と箱で買う時で、レシートはどう変わるかな？','下一站是黎明面包店。单买面包和整盒购买，收据会有什么不同？')
+    :tr('골목에서 여섯 곳이 연락해 왔어요. 누구부터 도울까요? 이 중 네 곳을 도우면 다음 구역이 열려요.','Six neighbors have written to you. Who will you help first? Help any four to open the next district.','ご近所の6か所から連絡が来たよ。最初は誰を手伝う？ 好きな4件を終えると次のエリアが開くよ。','街区里有六位邻居发来消息。你想先帮谁？任选四单完成，就能解锁下一区。')}</span></p>
    <CampaignGoal state={state}/>
    <div className="ending-actions">
-    <button className="primary-button" data-testid="opening-first-client" onClick={onFollow}>{tr("첫 새 고객의 부탁 읽기","Read your first new client’s request","最初の新しいお客さんの依頼を読む")} →</button>
+    <button className="primary-button" data-testid="opening-first-client" onClick={onFollow}>{returning?tr('현재 작업으로 돌아가기','Return to your current task','今の作業に戻る','返回当前任务'):edition==='demo'?tr('빵집 의뢰 읽기','Read the bakery request','パン屋の依頼を読む','查看面包店委托'):tr('지도에서 고객 고르기','Choose a client on the map','地図で依頼を選ぶ','在地图上选择委托')} →</button>
     <button className="outline-button" data-testid="export-cafe-site" onClick={()=>void exportSite()}><Download size={18}/>{tr("내 카페 사이트 파일로 내보내기 (.html)","Export my cafe site (.html)","カフェのサイトを保存 (.html)")}</button>
     <button className="primary-button" onClick={()=>onOpen('desktop')}><Coffee size={18}/>나의 바탕화면으로</button>
     <button className="outline-button" onClick={()=>onOpen('workbench')}>남은 보너스 즐기기</button>

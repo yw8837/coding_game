@@ -1,6 +1,6 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
-import {useMemo,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import Image from 'next/image';
 import {Check,Lock,ArrowRight,MapPin,Trophy} from 'lucide-react';
 import {useLanguage,type Language} from '@/lib/game/i18n';
@@ -32,6 +32,13 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
  const lang:Language=useLanguage(),tr:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
  const suggested=careerNext(state)??CAREER_JOBS[0];
  const [act,setAct]=useState(suggested.act),[selected,setSelected]=useState(suggested.id);
+ const request=useRef<HTMLElement>(null);
+ const preview=(id:string)=>{
+  setSelected(id);
+  // On small screens the brief and the action are often above the job cards.
+  // Leave the map where it is if the preview is already in view.
+  requestAnimationFrame(()=>request.current?.scrollIntoView({block:'nearest',inline:'nearest'}));
+ };
  const returns=useMemo(()=>cafeReturns(state),[state]);
  const career=state.gameplay.career,job=CAREER_JOBS.find(item=>item.id===selected)??suggested;
  const done=career.completed.includes(job.id),unlocked=careerUnlocked(state,job);
@@ -56,14 +63,14 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
   {onCafe&&returns.length>0&&<div className="cafe-return-invite"><p>{tr('지우의 초대: 고친 규칙으로 빵 주문이나 독서 모임 예약을 해 볼래요? 원하는 때 들러도 좋아요.','Jiwoo’s invitation: try a bread order or a reading-table reservation with your repaired rules. Visit whenever you like.','ジウからのお誘い：直したルールでパンの注文や読書会の席予約を試しませんか？好きな時に寄れます。','智友的邀请：用修好的规则试试点面包或预订读书会座位吧。想来时再来就好。')}</p><button type="button" className="outline-button" data-testid="map-cafe-return" onClick={onCafe}>{tr('선택 방문 · 모노 카페','Optional visit · Mono Cafe','寄り道 · モノカフェ','可选拜访 · 莫诺咖啡馆')}</button></div>}
   {careerRouteReady(career.completed)&&<div className="map-final-call"><div><strong>{career.release.published?tr('내 첫 1.0 배포 완료','Your first 1.0 is released','初めての1.0を公開しました'):tr('세 구역에서 경험을 쌓았어요. 이제 내 첫 프로젝트를 배포할 수 있어요.','Your route is complete. You can now release your own project.','3エリアで経験を積みました。自分の作品を公開できます。')}</strong></div><button className="primary-button" data-testid="map-final-project" onClick={onRelease}>{career.release.published?tr('마지막 편지 보기','View final letter','最後の手紙を見る'):tr('최종 프로젝트 열기','Open final project','最後の作品を開く')}<ArrowRight size={16}/></button></div>}
   <nav className="map-chapters" aria-label={tr('의뢰 지도 장 선택','Map chapter','マップの章を選択')}>
-   {([1,2,3] as const).map(value=>{const count=CAREER_JOBS.filter(item=>item.act===value&&career.completed.includes(item.id)).length;return <button key={value} type="button" aria-pressed={act===value} onClick={()=>{setAct(value);setSelected(CAREER_JOBS.find(item=>item.act===value)!.id);}}><span>{count>=4?<Check size={16}/>:value}</span><b>{titles[value-1]}</b><small>{count}/6 · {tr('4개로 다음 구역','4 to advance','4件で次へ')}</small></button>;})}
+   {([1,2,3] as const).map(value=>{const count=CAREER_JOBS.filter(item=>item.act===value&&career.completed.includes(item.id)).length;return <button key={value} type="button" aria-pressed={act===value} onClick={()=>{setAct(value);setSelected((CAREER_JOBS.find(item=>item.act===value&&!career.completed.includes(item.id))??CAREER_JOBS.find(item=>item.act===value))!.id);}}><span>{count>=4?<Check size={16}/>:value}</span><b>{titles[value-1]}</b><small>{count}/6 · {tr('4개로 다음 구역','4 to advance','4件で次へ')}</small></button>;})}
   </nav>
   <div className="map-board"><div className="map-scroll" tabIndex={0} aria-label={tr('동네 지도 · 작은 화면에서는 옆으로 이동','Neighborhood map · scroll sideways on small screens','まちの地図 · 小さい画面では横にスクロール')}>
    <div className="map-canvas"><Image unoptimized src="/game-art/neighborhood.png" alt="" width={1672} height={941} loading="eager" draggable={false}/>
-    {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item);return <button type="button" key={item.id} data-testid={'map-pin-'+item.id} className={'map-pin '+(delivered?'delivered':available?'available':'locked')} style={{left:PLACES[index][0]+'%',top:PLACES[index][1]+'%'}} aria-pressed={selected===item.id} aria-label={`${item.client[lang]} · ${delivered?tr('전달 완료','Delivered','提出済み'):available?tr('의뢰 보기','View request','依頼を見る'):tr('아직 잠김','Locked','未解放')}`} onClick={()=>setSelected(item.id)}><span>{delivered?<Check size={20}/>:available?String(index+1).padStart(2,'0'):<Lock size={17}/>}</span>{selected===item.id&&<b>{item.client[lang]}</b>}</button>;})}
+    {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item);return <button type="button" key={item.id} data-testid={'map-pin-'+item.id} className={'map-pin '+(delivered?'delivered':available?'available':'locked')} style={{left:PLACES[index][0]+'%',top:PLACES[index][1]+'%'}} aria-pressed={selected===item.id} aria-label={`${item.client[lang]} · ${delivered?tr('전달 완료','Delivered','提出済み'):available?tr('의뢰 보기','View request','依頼を見る'):tr('아직 잠김','Locked','未解放')}`} onClick={()=>preview(item.id)}><span>{delivered?<Check size={20}/>:available?String(index+1).padStart(2,'0'):<Lock size={17}/>}</span>{selected===item.id&&<b>{item.client[lang]}</b>}</button>;})}
    </div>
   </div>
-  <article className={'map-request '+(done?'delivered':'')} aria-live="polite"><div className="map-request-icon">{done?<Check/>:unlocked?<MapPin/>:<Lock/>}</div><div><small>{job.client[lang]} · {done?tr('전달 완료','Delivered','提出済み'):`+${job.credits} cr · +${job.xp} XP`}</small><h3>{job.title[lang]}</h3><ul className="map-tags" aria-label={tr('의뢰 태그','Job tags','依頼のタグ')}>{selectedBadges.list.map(badge=><li key={badge.key}><MapTag badge={badge}/></li>)}</ul><p>{unlocked?job.brief[lang]:tr(`앞선 각 구역에서 4개씩 골라 전달하면 열립니다.`,`Choose and deliver four jobs in each earlier district to unlock.`,`前の各エリアで4件ずつ選んで提出すると解放されます。`)}</p></div><button type="button" className="primary-button" disabled={!unlocked} data-testid="map-open-request" onClick={()=>onSelect(job.id)}>{done?tr('작업 기록 보기','View your work','仕事の記録を見る'):tr('의뢰 열기','Open request','依頼を開く')}<ArrowRight size={17}/></button></article>
+  <article ref={request} className={'map-request '+(done?'delivered':'')} aria-live="polite"><div className="map-request-icon">{done?<Check/>:unlocked?<MapPin/>:<Lock/>}</div><div><small>{job.client[lang]} · {done?tr('전달 완료','Delivered','提出済み'):`+${job.credits} cr · +${job.xp} XP`}</small><h3>{job.title[lang]}</h3><ul className="map-tags" aria-label={tr('의뢰 태그','Job tags','依頼のタグ')}>{selectedBadges.list.map(badge=><li key={badge.key}><MapTag badge={badge}/></li>)}</ul><p>{unlocked?job.brief[lang]:tr(`앞선 각 구역에서 4개씩 골라 전달하면 열립니다.`,`Choose and deliver four jobs in each earlier district to unlock.`,`前の各エリアで4件ずつ選んで提出すると解放されます。`)}</p></div><button type="button" className="primary-button" disabled={!unlocked} data-testid="map-open-request" onClick={()=>onSelect(job.id)}>{done?tr('작업 기록 보기','View your work','仕事の記録を見る'):tr('의뢰 열기','Open request','依頼を開く')}<ArrowRight size={17}/></button></article>
   </div>
   {lab&&onLab&&<div className="map-lab-invite" data-testid="map-lab-invite">
    <div><span>{tr('선택 연습 · 구역 진행과 별개','Optional practice · outside district progress','自由練習 · エリア進行と別','可选练习 · 不计入区域进度')}</span>
@@ -74,7 +81,7 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
    </button>
   </div>}
   <ul className="map-job-cards" aria-label={tr('이 구역의 의뢰 카드','Job cards in this district','このエリアの依頼カード')}>
-   {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item),{tags,list}=badges(item);return <li key={item.id}><button type="button" data-testid={'map-card-'+item.id} className={'map-job-card '+(delivered?'delivered':available?'available':'locked')} aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>
+   {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item),{tags,list}=badges(item);return <li key={item.id}><button type="button" data-testid={'map-card-'+item.id} className={'map-job-card '+(delivered?'delivered':available?'available':'locked')} aria-pressed={selected===item.id} onClick={()=>preview(item.id)}>
     <span className="map-job-card-head"><span className="map-job-card-number" aria-hidden="true">{delivered?<Check size={13}/>:available?String(index+1).padStart(2,'0'):<Lock size={12}/>}</span><small>{item.client[lang]}</small>{delivered?<span className="map-done-badge" data-testid={'map-card-done-'+item.id}><Trophy size={11} aria-hidden="true"/>{tr('완수','Completed','完了')}</span>:!available&&<span className="sr-only">{tr('아직 잠김','Locked','未解放')}</span>}</span>
     <strong>{item.title[lang]}</strong>
     <span className="map-job-card-concept">{CAREER_TRACK_LABELS[tags.track][lang]} · {tags.concept[lang]}</span>

@@ -23,6 +23,34 @@ test('any four distinct contracts per district advance; extra early contracts ca
  const wrong=CAREER_JOBS.filter((_,index)=>index<12).map(job=>job.id);
  assert.equal(careerRouteReady(wrong),false);assert.equal(careerRouteCount(wrong),8);
 });
+test('choosing a district never assigns the first listed client and extra jobs cannot pay down the next district',()=>{
+ let s=opened();
+ const rows=CAREER_JOBS.filter(job=>job.act===1);
+ const see=(district:number,remaining:number)=>{
+  const task=currentTask(s);
+  assert.equal(task.id,'career-next');
+  assert.equal(task.app,'career');
+  for(const lang of ['ko','en','ja','zh'] as const){
+   assert.ok(task.localized?.title[lang].includes(String(district)));
+   assert.ok(task.localized?.objective?.[lang].includes(String(remaining)));
+   assert.ok(task.localized?.detail[lang].length);
+   assert.notEqual(task.localized?.detail[lang],careerNext(s)?.brief[lang]);
+  }
+  assert.doesNotMatch(task.localized!.objective!.ja,/[가-힣]/);
+  assert.doesNotMatch(task.localized!.objective!.zh,/[가-힣]/);
+ };
+ see(1,4);
+ assert.deepEqual(s.gameplay.career.accepted,[]);
+ for(const [i,job] of rows.slice().reverse().entries()){
+  s=act(s,{type:'career-accept',id:job.id});
+  assert.equal(currentTask(s).id,'career-inspect');
+  s=deliver(s,job.id);
+  if(i<3)see(1,3-i);
+  else see(2,4);
+ }
+ assert.equal(currentTask(opened(),'demo').id,'demo-sample-accept');
+});
+
 test('a chosen 12-contract route publishes, saves, and keeps its ending when optional work is completed later',()=>{
  let s=opened();const selected=CAREER_JOBS.filter((_,index)=>index%6<4);
  for(const [index,job] of selected.entries())s=readSave(JSON.stringify(deliver(s,job.id,index<8?'care':'craft')));

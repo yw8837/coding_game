@@ -21,6 +21,17 @@ test('a suggested client with no local files never reports stale work after deli
  assert.equal(questProgress(s).evidence,null);
 });
 
+test('the next client panel does not attribute an unrelated unfinished proof to a new choice',()=>{
+ let s=solve(careerStart(),'bakery-price');
+ s=act(solve(s,'library-loans'),{type:'career-deliver',id:'library-loans',choice:'craft'});
+ assert.equal(questProgress(s).currentId,'accept');
+ assert.equal(questProgress(s).completed,0);
+ assert.equal(questProgress(s).evidence,null);
+ s=act(s,{type:'career-accept',id:'bakery-price'});
+ assert.equal(done(s,'check'),true);
+ assert.equal(questProgress(s).currentId,'reply');
+});
+
 test('quest presentation is read-only and navigation cannot earn or duplicate progress',()=>{
  const s=createGame(),before=JSON.stringify(s),p=questProgress(s);
  assert.equal(p.currentId,'accept');assert.equal(p.completed,0);

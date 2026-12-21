@@ -3,7 +3,7 @@ import {dirtyFiles,projectFiles,sourceHash,type GameState} from './engine.ts';
 import {lessonFacts} from './lesson.ts';
 import {setupReadiness} from './setup.ts';
 import {MISSIONS} from './content.ts';
-import {careerCurrent,careerNext,careerFiles,careerHash,careerFresh} from './career.ts';
+import {careerCurrent,careerFiles,careerHash,careerFresh} from './career.ts';
 import {careerRouteReady} from './career-progress.ts';
 import {releaseHash,releaseReadiness,RELEASE_START_FILES} from './release.ts';
 import {failedProjectHint} from './release-guidance.ts';
@@ -54,18 +54,17 @@ export function questProgress(s:GameState,edition:import('./edition.ts').GameEdi
    ],status.checks,status.published?L('첫 배포본 1.0 · 검사 통과','First release 1.0 · checks passed','最初の公開版 1.0 · 検査合格','首发版本 1.0 · 检查通过'):
     staleProof||editedLegacy?stale:failedProjectHint(status));
   }
-  const active=job&&!c.completed.includes(job.id)?job:careerNext(s),id=active?.id;
-  if(!id)return model('career',[]);
-  const delivered=c.completed.includes(id),proof=c.proofs[id],fresh=careerFresh(s,id);
-  // A suggested job has no local directory until the player accepts it.
-  const savedHash=c.accepted.includes(id)?careerHash(careerFiles(s,id)):null;
-  const changed=savedHash!==null&&(proof?proof.hash!==savedHash:!fresh&&savedHash!==careerHash(active!.files));
+  // A different unfinished job retains its proof until that job is selected again.
+  const active=job&&!c.completed.includes(job.id)?job:null;
+  const proof=active&&c.proofs[active.id],fresh=!!active&&careerFresh(s,active.id);
+  const savedHash=active&&c.accepted.includes(active.id)?careerHash(careerFiles(s,active.id)):null;
+  const changed=active&&savedHash!==null&&(proof?proof.hash!==savedHash:!fresh&&savedHash!==careerHash(active.files));
   return model('career',[
-   step('accept',L('의뢰 수락','Accept request','依頼を受ける'),c.accepted.includes(id)),
-   step('inspect',L('현재 결과 확인','Inspect current result','現在の結果を確認'),c.inspected.includes(id)),
+   step('accept',L('의뢰 수락','Accept request','依頼を受ける'),!!active&&c.accepted.includes(active.id)),
+   step('inspect',L('현재 결과 확인','Inspect current result','現在の結果を確認'),!!active&&c.inspected.includes(active.id)),
    step('check',L('현재 파일 검사 통과','Pass current file checks','現在のファイルの検査に合格'),fresh),
-   step('reply',L('고객 답장 선택','Choose client reply','顧客への返信を選択'),!!c.choices[id]),
-   step('deliver',L('고객에게 전달','Deliver to client','顧客に納品'),delivered),
+   step('reply',L('고객 답장 선택','Choose client reply','顧客への返信を選択'),!!active&&!!c.choices[active.id]),
+   step('deliver',L('고객에게 전달','Deliver to client','顧客に納品'),false),
   ],null,changed?stale:null);
  }
  const f=lessonFacts(s),m=s.mission,message=['welcome','chapter-two','chapter-three'][m];
