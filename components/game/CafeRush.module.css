@@ -83,7 +83,7 @@
 .legend { min-height:40px; display:flex; align-items:center; gap:4px 11px; flex-wrap:wrap; border-bottom:1px solid #66817a; }
 .legend span { display:inline-flex; align-items:center; gap:5px; }
 .legend span::before { content:""; width:10px; height:7px; background:var(--green); border-radius:1px; }
-.legend span:nth-child(2)::before,.track span.walk { background:repeating-linear-gradient(125deg,#d6b477 0 3px,#655742 3px 5px); }
+.legend .walk::before,.track span.walk { background:repeating-linear-gradient(125deg,#d6b477 0 3px,#655742 3px 5px); }
 .legend span:last-child::before { background:#fff0c5; height:12px; width:2px; }
 .served { display:grid; grid-template-columns:minmax(83px,1.2fr) minmax(66px,2fr) minmax(84px,auto); align-items:center; gap:9px; border-bottom:1px solid #385752; }
 .served>div>i { color:#acc8bd; font:12px var(--mono); }
@@ -91,7 +91,34 @@
 .served[data-on-time=false] strong { color:#ffc19b; font-weight:700; }
 .track { position:relative; height:9px; border-radius:2px; background:#294a45; }
 .track span { position:absolute; height:100%; background:#97d3ae; border-radius:1px; }
-.served[data-on-time=false] .track span:not(.walk) { background:#ff996f; }
+.served[data-on-time=false] .track span:first-child { background:#ff996f; }
+.legend .hold::before,.track span.hold { background:repeating-linear-gradient(90deg,#aaacdf 0 2px,#484e87 2px 4px); }
+.invite[data-night=true] { background:linear-gradient(100deg,#272e4a,#202b3a); border-color:#7587b0; }
+.invite[data-night=true] small { color:#d4dafa; }
+.game[data-night=true] { --line:#596687; --steam:#c5cde2; --bean:#ffce94; }
+.game[data-night=true] .brief strong { color:#f6d7a3; font-weight:600; }
+.game[data-night=true] .shifts [aria-pressed=true],.game[data-night=true] .summary [aria-pressed=true] { background:#384370; border-color:#bec9ff; }
+.game[data-night=true] .station { background:#161f32; }
+.game[data-night=true] .pickup { background:#202945; }
+.game[data-night=true] .track { background:#354467; }
+.game .nightInvite {
+ display:flex; align-items:center; gap:12px; width:100%; padding:6px 10px; margin-bottom:8px;
+ border:1px solid #8a92bd; border-radius:6px; background:#252f4d; color:#e2ebff;
+ text-align:left; font-size:13px; line-height:1.45;
+}
+.nightInvite b { display:block; color:#ffdea8; }
+.nightInvite>svg { flex:none; margin-inline-start:auto; }
+.game .nightInvite:hover { background:#354264; border-color:#edc284; }
+.game .switcher,.game .gift {
+ display:inline-flex; align-items:center; gap:7px; border:1px solid #8492c8;
+ background:#293454; color:#f2e6bd; border-radius:5px; padding:5px 10px;
+ font-size:13px; min-height:35px;
+}
+.game .gift { margin-bottom:8px; border-color:#b6a46d; color:#ffe6af; }
+.preview { display:block; width:78px; height:44px; flex:none; border-radius:3px; overflow:hidden; }
+.game .gift:disabled { opacity:1; color:#c6e9ce; border-color:#799e8e; }
+.game .switcher:hover,.game .gift:hover:enabled { background:#3d4c74; }
+.game .switcher svg,.game .gift svg { flex-shrink:0; }
 .track b { position:absolute; top:-4px; height:17px; width:2px; margin-left:-1px; background:#fff0c5; box-shadow:0 0 0 1px #1e3a32; }
 .pickup[data-animate=true] .served { animation:serveTicket .34s ease-out backwards; }
 @keyframes serveTicket { from { opacity:.3; transform:translateX(-9px); } to { opacity:1; transform:translateX(0); } }
@@ -163,10 +190,10 @@
 }
 .trace b { color:#ffd28c; }
 .trace span { display:inline-flex; align-items:center; gap:4px; overflow-wrap:anywhere; }
-.trace span:last-child { font-family:var(--sans,sans-serif); color:#b9e6c8; }
-.trace[data-late=true] span:last-child { color:#ffc39d; }
+.trace>span:last-child { font-family:var(--sans,sans-serif); color:#b9e6c8; }
+.trace[data-late=true]>span:last-child { color:#ffc39d; }
 .trace[data-rescued=true] { background:#204234; border-color:#a1e5bc; }
-.trace[data-rescued=true] span:last-child { color:#f4efdd; }
+.trace[data-rescued=true]>span:last-child { color:#f4efdd; }
 .game .trace { border-radius:5px 5px 0 0; }
 .trace+.counter { border-top-left-radius:0; border-top-right-radius:0; }
 .game .note { margin-bottom:7px; }

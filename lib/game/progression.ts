@@ -39,6 +39,7 @@ export const DEFAULT_LOADOUT:Loadout={theme:'default',terminal:'classic',keys:'m
 export type LoadoutItem={name:ProgressCopy;detail:ProgressCopy}&(
  |{slot:LoadoutSlot;id:string;level:number;rushReward?:never}
  |{slot:'bgm';id:'window-seat'|'last-stop';level?:never;rushReward:'first'|'day'}
+ |{slot:'theme';id:'afterhours';level?:never;rushReward:'night'}
 );
 export const LOADOUT_ITEMS:readonly LoadoutItem[]=[
  {slot:'theme',id:'default',level:1,name:c('상점 배경 사용','Shop wallpaper','ショップの壁紙'),detail:c('꾸미기에서 고른 바탕화면을 그대로 써요.','Keep the wallpaper chosen in Personalize.','個人設定で選んだ壁紙をそのまま使います。')},
@@ -55,6 +56,7 @@ export const LOADOUT_ITEMS:readonly LoadoutItem[]=[
  {slot:'keys',id:'retro',level:9,name:c('8비트 레트로','8-bit retro','8ビット・レトロ'),detail:c('오락실 칩튠 비프음','Arcade chiptune blips','ゲームセンターのチップチューン音')},
  {slot:'terminal',id:'hero',level:10,name:c('히어로 골드','Hero gold','ヒーローゴールド'),detail:c('최고 레벨에게만 주어지는 황금 셸','A golden shell for the top level','最高レベルだけの黄金シェル')},
  {slot:'bgm',id:'window-seat',rushReward:'first',name:c('창가 자리','Window Seat','窓際の席','靠窗的座位'),detail:c('피크타임 · 한 시간대의 주문을 모두 제시간에 전달하세요.','Rush hour · Deliver every order on time in one shift.','ピークタイム・どれか1つの時間帯で全件を時間内に配達しよう。','高峰时段 · 在任意一个班次中准时送达全部订单。')},
+ {slot:'theme',id:'afterhours',rushReward:'night',name:c('마지막 불빛','Last Light','最後の灯り','最后一盏灯'),detail:c('야간 배달 · 한 명의 배달원과 한 가지 규칙으로 12건을 모두 제시간에 보내세요.','Night deliveries · One courier, one rule, 12 orders on time.','夜の配達・配達員1人と1つの式で12件を時間内に届けよう。','夜间配送 · 一名配送员，一个规则，准时送达全部 12 单。')},
  {slot:'bgm',id:'last-stop',rushReward:'day',name:c('마지막 정류장','Last Stop','終点','终点站'),detail:c('피크타임 · 하루 영업에서 한 가지 규칙으로 13건을 제시간에 전달하세요.','All day · Use one rule to deliver all 13 orders on time.','一日通し・1つのルールで13件を時間内に配達しよう。','全天营业 · 用同一个规则准时送达全部 13 单。')},
 ];
 export const LOADOUT_SLOTS:readonly LoadoutSlot[]=['theme','terminal','keys','bgm'];
@@ -63,7 +65,7 @@ export const SLOT_NAMES:Record<LoadoutSlot,ProgressCopy>={theme:c('바탕화면 
 export function loadoutItem(slot:LoadoutSlot,id:string):LoadoutItem|undefined{return LOADOUT_ITEMS.find(item=>item.slot===slot&&item.id===id);}
 export function itemUnlocked(xp:number,item:LoadoutItem,book?:RushBook):boolean{
  if(item.level!==undefined)return levelForXp(xp)>=item.level;
- return item.rushReward==='first'?shiftIds('day').some(id=>stampEarned(book,id)):stampEarned(book,'day');
+ return item.rushReward==='first'?shiftIds('day').some(id=>stampEarned(book,id)):stampEarned(book,item.rushReward);
 }
 export function unlocksAt(level:number):LoadoutItem[]{return LOADOUT_ITEMS.filter(item=>item.level===level);}
 /** Saved choices are preferences. A locked or unknown id silently falls back. */

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {act,createGame} from './engine.ts';
 import {effectiveLoadout} from './progression.ts';
 import {readSave,writeSave} from './save.ts';
-import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,rushFocus,rushRecord,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
+import {DAY_RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,rushFocus,rushRecord,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
 
 const gold='due - walk - (cups === 1 ? 3 : 0)';
 
 test('independent exhaustive schedules prove all waits are attainable, non-unique and minimal',()=>{
- for(const [id,shift] of Object.entries(SHIFTS)){
+ for(const id of DAY_RUSH_IDS){
+  if(id==='day')continue;
+  const shift=SHIFTS[id];
   const waits:number[]=[];
   const enumerate=(pending:readonly Ticket[],t:number,sum:number)=>{
    if(!pending.length){waits.push(sum);return;}
@@ -76,7 +78,7 @@ test('record messages only celebrate a first clear or a strictly better successf
 });
 
 test('observing and replaying cannot clear a shift, several different rules can',()=>{
- for(const id of RUSH_IDS){
+ for(const id of DAY_RUSH_IDS){
   for(const same of ['0','1','42','cups - cups','due / due'])assert.equal(runRush(id,same).run?.passed,false,id+' constant '+same);
   for(const rule of ['due - walk','(due - walk) / 2',gold]){
    const result=runRush(id,rule);

@@ -18,6 +18,15 @@ const replies:Record<Stop,Record<Language,string>>={
  museum:c('전시 안내 전에 한숨 돌렸어요.','A coffee break before the tour!','案内の前に一息つけました。','赶在导览前喝上咖啡了。'),
 };
 
+const nightReplies:typeof replies={
+ bus:c('커피 들고 막차 탔어요!','Caught the last bus with my coffee!','コーヒーを持って終バスに乗れたよ！','拿着咖啡赶上末班车了！'),
+ clinic:c('교대 전에 다 같이 한 모금씩 했어요.','We all got a sip before the shift change.','交代前にみんなで一息つけたよ。','换班前大家都喝上了咖啡。'),
+ bookshop:c('낭독회가 곧 시작돼요. 딱 맞춰 왔네요!','Just in time for tonight’s reading!','今夜の朗読会に間に合ったよ！','刚好赶上今晚的朗读会！'),
+ bakery:c('내일 아침 빵을 반죽할 힘이 나네요.','Ready to knead tomorrow’s bread now.','これで明日のパン生地もこねられるよ。','有力气揉明早的面团了。'),
+ flowers:c('꽃다발 찾으러 오기 전에 도착했어요!','Made it before the last bouquet pickup!','最後の花束のお渡しに間に合ったよ！','最后一束花取走前送到了！'),
+ museum:c('야간 입장 줄이 길어요. 고마워요!','Big crowd tonight. We needed this!','今夜は大行列だよ。助かった！','今晚排队的人好多，帮大忙了！'),
+};
+
 export function RushRecord({record,perfect,lang}:{record:NonNullable<ReturnType<typeof rushRecord>>;perfect:boolean;lang:Language}){
  const stamp=record.first?c('첫 성공','First clear','初クリア','首次完成')[lang]
   :c(`신기록 · ${record.saved}분 단축`,`New best · ${record.saved} min saved`,`新記録・${record.saved}分短縮`,`新纪录 · 节省${record.saved}分钟`)[lang];
@@ -27,7 +36,7 @@ export function RushRecord({record,perfect,lang}:{record:NonNullable<ReturnType<
  </span>;
 }
 
-export function RushTrace({lang,focus,score,showReply}:{lang:Language;focus:ReturnType<typeof rushFocus>;score:string;showReply:boolean}){
+export function RushTrace({lang,night,focus,score,showReply}:{lang:Language;night:boolean;focus:ReturnType<typeof rushFocus>;score:string;showReply:boolean}){
  const {ticket,before,position,rescued}=focus;
  const arrival=c('도착','Arrival','到着','送达')[lang];
  const previous=c('직전','Previous','前回','上次')[lang];
@@ -35,9 +44,15 @@ export function RushTrace({lang,focus,score,showReply}:{lang:Language;focus:Retu
    data-stop={ticket.stop} data-rescued={rescued&&showReply} data-late={!ticket.onTime}>
   <b>{stopNames[ticket.stop][lang]}</b>
   <span>{c('점수','Score','点数','分数')[lang]} {score} → #{position}</span>
-  <span><Clock size={12} aria-hidden="true"/> {ticket.start} + {ticket.cups} + {ticket.walk} = {ticket.arrival}</span>
+  <span><Clock size={12} aria-hidden="true"/>
+   {night?<span data-testid="rush-route-time" data-wait={ticket.departure-ticket.ready}>
+    {c('준비','Ready','完成','做好')[lang]} {ticket.ready}
+    {' + '}{c('대기','wait','待ち','等候')[lang]} {ticket.departure-ticket.ready}
+    {' + '}{c('배달','walk','配達','配送')[lang]} {ticket.walk} = {ticket.arrival}
+   </span>:<>{ticket.start} + {ticket.cups} + {ticket.walk} = {ticket.arrival}</>}
+  </span>
   {before&&before.arrival!==ticket.arrival?<span data-testid="rush-arrival">{arrival} · {previous} {before.arrival} → {ticket.arrival}</span>
    :<span>{arrival} {ticket.arrival} / {ticket.due}</span>}
-  {rescued&&showReply&&<span data-testid="rush-reply"><MessageCircle size={14} aria-hidden="true"/>{replies[ticket.stop][lang]}</span>}
+  {rescued&&showReply&&<span data-testid="rush-reply"><MessageCircle size={14} aria-hidden="true"/>{(night?nightReplies:replies)[ticket.stop][lang]}</span>}
  </div>;
 }

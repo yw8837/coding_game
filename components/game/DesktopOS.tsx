@@ -5,6 +5,7 @@ import {editionAllowsApp,editionAllowsPath} from '@/lib/game/edition';
 import {Monitor,Code2,TerminalSquare,MessageCircle,FolderOpen,FileText,Settings2,Trophy,Palette,Server,Send,LayoutGrid,Search,Power,Volume2,VolumeX,Wifi,Check,Flag,Puzzle,Expand,ChevronLeft,ChevronRight,CalendarDays,Columns2,Sparkles,FileCode2,Database} from 'lucide-react';
 import {opsTrackUnlocked} from '@/lib/game/ops';
 import {LevelChip} from './LevelChip';
+import {LastLight} from './LastLight';
 import {toggleFullscreen} from '@/lib/game/platform';
 import {useLanguage,t} from '@/lib/game/i18n';
 import {gameMessages} from '@/lib/game/gameplay';
@@ -51,8 +52,8 @@ export function useDesktopManager(){
  return {windows,app,setApp,bounds,setBounds,compact,setCompact,focus,close,change,clear,tile};
 }
 type Manager=ReturnType<typeof useDesktopManager>;
-export function Wallpaper(){return <div className="pc-wallpaper" aria-hidden="true"><div className="wallpaper-fold fold-one"/><div className="wallpaper-fold fold-two"/><div className="wallpaper-fold fold-three"/><div className="wallpaper-fold fold-four"/><div className="wallpaper-light"/></div>;}
-export function DesktopOS({manager,achievement,focusShift,props,renderApp,onSettings,onTitle,sound,onSound,mix,onMix,onTile,saveStatus,sidebarOpen,sidebarButton,onSidebar,advanced,onWindowClose}:{manager:Manager;achievement?:ReactNode;focusShift:boolean;props:GameProps;renderApp:(id:AppId)=>ReactNode;onSettings:()=>void;onTitle:()=>void;sound:boolean;onSound:()=>void;mix:FeedbackPreferences;onMix:(next:FeedbackPreferences)=>void;onTile:()=>void;saveStatus:'saved'|'saving'|'failed';sidebarOpen:boolean;sidebarButton:RefObject<HTMLButtonElement|null>;onSidebar:()=>void;advanced:boolean;onWindowClose:()=>void}){
+export function Wallpaper({theme}:{theme?:string}={}){return <div className="pc-wallpaper" aria-hidden="true">{theme==='afterhours'?<LastLight/>:<><div className="wallpaper-fold fold-one"/><div className="wallpaper-fold fold-two"/><div className="wallpaper-fold fold-three"/><div className="wallpaper-fold fold-four"/><div className="wallpaper-light"/></>}</div>;}
+export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,onSettings,onTitle,sound,onSound,mix,onMix,onTile,saveStatus,sidebarOpen,sidebarButton,onSidebar,advanced,onWindowClose}:{manager:Manager;theme:string;achievement?:ReactNode;focusShift:boolean;props:GameProps;renderApp:(id:AppId)=>ReactNode;onSettings:()=>void;onTitle:()=>void;sound:boolean;onSound:()=>void;mix:FeedbackPreferences;onMix:(next:FeedbackPreferences)=>void;onTile:()=>void;saveStatus:'saved'|'saving'|'failed';sidebarOpen:boolean;sidebarButton:RefObject<HTMLButtonElement|null>;onSidebar:()=>void;advanced:boolean;onWindowClose:()=>void}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [panel,setPanel]=useState<'start'|'calendar'|'sound'|'language'|null>(null),[query,setQuery]=useState(''),[now,setNow]=useState<Date|null>(null),[month,setMonth]=useState<Date|null>(null);
  const start=panel==='start',calendar=panel==='calendar',soundOpen=panel==='sound',languageOpen=panel==='language',locale=DESKTOP_LOCALES[lang];
@@ -117,7 +118,7 @@ export function DesktopOS({manager,achievement,focusShift,props,renderApp,onSett
   <div className="pc-topbar">{achievement||<span className="pc-session"><Monitor size={14}/> Localhost Hero <span>/</span> {tr('내 작업실','My workspace','マイデスク')}</span>}<div><span className="pc-save" data-testid="save-status" data-state={saveStatus} role="status">{saveStatus==='saved'&&<Check size={13}/>} {saveStatus==='saving'?tr('진행 저장 중…','Saving progress…','進行状況を保存中…','正在保存进度…'):saveStatus==='saved'?tr('진행 자동 저장됨','Progress saved','進行状況を保存済み','进度已自动保存'):tr('저장 실패 · 설정에서 백업','Save failed · Back up in Settings','保存失敗 · 設定でバックアップ')}</span><LevelChip xp={props.state.xp} onClick={()=>props.onOpen('profile')}/><button className="pc-wallet" data-testid="open-wallet" onClick={()=>props.onOpen('workbench')} title={tr('크레딧 사용 · 작업실 상점','Spend credits · Workspace shop','クレジットを使う · 作業場ショップ')}><CreditReadout amount={props.state.credits}/></button>{!focusShift&&<button ref={sidebarButton} onClick={onSidebar} aria-controls={sidebarOpen?'mission-sidebar':undefined} aria-expanded={sidebarOpen} aria-label={tr('퀘스트 열기 또는 접기','Toggle quest','クエストを開閉')}><Flag size={15}/>{tr('의뢰','Quest','依頼')}</button>}</div></div>
   <div className="pc-main">
    <div className="pc-workarea">{!focusShift&&<div className="pc-compact-quest"><QuestRibbon {...props} visibleApps={visibleApps} guide={guide}/></div>}<div className="pc-stage" ref={stage}>
-    <Wallpaper/>
+    <Wallpaper theme={theme}/>
     <nav className="pc-shortcuts" aria-label={tr('바탕화면 바로가기','Desktop shortcuts','デスクトップのショートカット')}>
      {available.filter(a=>['computer','messages','browser','editor','terminal','notes','challenges','career','python','sql'].includes(a.id)&&(a.id!=='challenges'||showPracticeShortcut)).map(a=><button key={a.id} aria-label={label(a)} className={'pc-shortcut '+(a.id==='messages'&&welcomeUnread?'first-message':'')} onClick={()=>open(a.id)}><span className={'pc-app-icon '+a.color}><a.icon size={28}/>{a.id==='messages'&&unread>0&&<i>{unread}</i>}</span><span>{label(a)}</span></button>)}
     </nav>

@@ -1,6 +1,7 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {useId} from 'react';
+import {LastLight} from './LastLight';
 import {ArrowRight,Bug,Check,Coins,Crown,Database,FileCode2,Gift,GitCommitHorizontal,Globe,Keyboard,Layers,Lock,Map as MapIcon,Music,Palette,Rocket,Route,Server,Sparkles,Store,TerminalSquare,Trophy,type LucideIcon} from 'lucide-react';
 import {useLanguage} from '@/lib/game/i18n';
 import {LEVELS,LOADOUT_ITEMS,LOADOUT_SLOTS,MAX_LEVEL,SLOT_NAMES,effectiveLoadout,itemUnlocked,levelInfo,loadoutItem,unlocksAt,type LoadoutSlot} from '@/lib/game/progression';
@@ -76,7 +77,7 @@ export function ProfileView(props:GameProps){
     <div className="prog-slot-items">{LOADOUT_ITEMS.filter(item=>item.slot===slot&&(!item.rushReward||props.edition!=='demo')).map(item=>{
      const unlocked=itemUnlocked(state.xp,item,state.gameplay.career.rush),equipped=loadout[slot]===item.id;
      return <button key={item.id} type="button" className="prog-item" data-slot={slot} data-item={item.id} aria-pressed={equipped} disabled={!unlocked} onClick={()=>{if(!equipped)onAction({type:'equip-loadout',slot,id:item.id});}}>
-      <span className="prog-item-swatch" aria-hidden="true"><Icon size={17}/></span>
+      <span className="prog-item-swatch" aria-hidden="true">{item.id==='afterhours'?<LastLight/>:<Icon size={17}/>}</span>
       <span className="prog-item-copy"><strong>{item.name[lang]}</strong><small>{item.detail[lang]}</small></span>
       <span className="prog-item-state">{equipped?<><Check size={13} aria-hidden="true"/>{tr('장착 중','Equipped','装備中')}</>:unlocked?tr('장착','Equip','装備'):<><Lock size={12} aria-hidden="true"/>{item.rushReward?tr('피크타임','Rush hour','ピークタイム','高峰时段'):tr(`Lv.${item.level}에 해금`,`Lv.${item.level} unlock`,`Lv.${item.level}で解放`,`等级${item.level}解锁`)}</>}</span>
      </button>;

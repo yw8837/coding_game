@@ -129,6 +129,8 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
 
  const first=await read();assert.equal(first.gameplay.lab.proofs.receipt.passed,true);assert.equal(first.accepted,true);assert.equal(first.gameplay.career.completed.length,18);report.closeSave=true;
  assert.equal(first.gameplay.career.rush.day.best,'due - walk - (cups === 1 ? 3 : 0)');
+ assert.equal(first.gameplay.career.rush.night.best,'due + cups + 2 * walk');
+ assert.equal(first.gameplay.loadout.theme,'afterhours');
  await launch();assert.equal(await page.locator('html').getAttribute('lang'),'ko');await page.locator('.pc-play').click();
  await page.locator('.pc-tray-settings').click();assert.equal(await page.getByTestId('audio-settings').getByRole('slider',{name:'전체 음량',exact:true}).inputValue(),'64');assert.equal(await page.getByTestId('audio-settings').getByRole('slider',{name:'조작음',exact:true}).inputValue(),'30');assert.equal(await page.getByTestId('reduce-motion').getAttribute('aria-pressed'),'true');report.nativeFeedbackPersist=true;await page.screenshot({animations:'disabled',path:path.join(out,'native-audio-settings.png')});await page.getByRole('button',{name:'설정 닫기',exact:true}).click();
  await page.locator('.pc-shortcuts').getByRole('button',{name:'터미널',exact:true}).click();await command('code /home/dev/code-lab/receipt.js');await page.getByTestId('virtual-file-editor').waitFor({state:'visible'});

@@ -1,0 +1,27 @@
+.scene { display:block; width:100%; height:100%; pointer-events:none; }
+.train { transform:translateX(47px); }
+.tail { transform-origin:5px -1px; }
+@media (prefers-reduced-motion:no-preference) {
+ :global(html:not([data-game-reduced-motion=true])) .scene .train { animation:pass 26s linear -4s infinite; }
+ :global(html:not([data-game-reduced-motion=true])) .scene .steam { animation:rise 4.8s ease-in-out infinite; }
+ :global(html:not([data-game-reduced-motion=true])) .scene .glints { animation:ripple 6s ease-in-out infinite alternate; }
+ :global(html:not([data-game-reduced-motion=true])) .scene .tail { animation:sway 8.5s ease-in-out infinite; }
+}
+@keyframes pass {
+ from { transform:translateX(-206px); }
+ 48%,to { transform:translateX(342px); }
+}
+@keyframes ripple {
+ from { opacity:.68; transform:translateX(-3px); }
+ to { opacity:1; transform:translateX(3px); }
+}
+@keyframes rise {
+ 0%,100% { opacity:0; transform:translateY(1px); }
+ 22%,65% { opacity:1; }
+ 99% { opacity:0; transform:translateY(-2px); }
+}
+@keyframes sway {
+ 0%,65%,100% { transform:rotate(0); }
+ 72%,86% { transform:rotate(-16deg); }
+ 79% { transform:rotate(2deg); }
+}

@@ -235,6 +235,12 @@
  .prog-ach-toast-copy small,.prog-ach-toast-copy>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 
+/* Earned on the night route. Preserve the player's ordinary wallpaper underneath. */
+.prog-item[data-item=afterhours] .prog-item-swatch{background:#17263d;border-color:#a18271}
+.prog-item[data-item=afterhours] .prog-item-swatch svg{width:100%;height:100%;transform:translateX(-19%) scale(1.45)}
+.game-desktop.pc-shell[data-level-theme=afterhours] .pc-stage>.pc-wallpaper{filter:none;opacity:1;background:#152136}
+.game-desktop.pc-shell[data-level-theme=afterhours] .pc-taskbar{background:#141e30ee;border-top-color:#fbc89055}
+
 /* ---------- Level-unlocked desktop themes (shell attribute data-level-theme) ---------- */
 .game-desktop.pc-shell[data-level-theme=matrix]{--mint:#4dff91;--primary:#4dff91;--primary-foreground:#00230d;--ring:#4dff91}
 .game-desktop.pc-shell[data-level-theme=matrix] .pc-taskbar{background:#000d05eb;border-top-color:#4dff9140}

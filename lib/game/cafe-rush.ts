@@ -1,13 +1,15 @@
 import {runCode} from './code-lab-runtime.ts';
 
-export const RUSH_IDS=['bus','rain','festival','day'] as const;
+export const DAY_RUSH_IDS=['bus','rain','festival','day'] as const;
+export const NIGHT_RUSH_IDS=['last-bus','gallery','night-clinic','night'] as const;
+export const RUSH_IDS=[...DAY_RUSH_IDS,...NIGHT_RUSH_IDS] as const;
 export type RushId=typeof RUSH_IDS[number];
-export type ShiftId=Exclude<RushId,'day'>;
+export type ShiftId=Exclude<RushId,'day'|'night'>;
 export const RUSH_RULE_LIMIT=160;
 export type RushBook=Partial<Record<RushId,{last:string;best?:string}>>;
 export type Stop='bookshop'|'bus'|'flowers'|'clinic'|'museum'|'bakery';
 export type Ticket={stop:Stop;cups:number;due:number;walk:number};
-export type Served=Ticket&{score:number;start:number;ready:number;arrival:number;onTime:boolean};
+export type Served=Ticket&{score:number;start:number;ready:number;departure:number;arrival:number;onTime:boolean};
 export type ShiftResult={id:ShiftId;served:Served[];wait:number;onTime:number;target:number};
 export type RushRun={shifts:ShiftResult[];onTime:number;count:number;wait:number;target:number;passed:boolean;perfect:boolean};
 export type RushProblem='empty'|'syntax'|'name'|'number'|'unsupported';
@@ -15,7 +17,7 @@ export type RushResult={run:RushRun;problem:null}|{run:null;problem:RushProblem}
 
 const ticket=(stop:Stop,cups:number,due:number,walk=0):Ticket=>({stop,cups,due,walk});
 /** All tickets arrive together. Each cup takes one minute at the counter.
- * A neighbor walks a finished order over, freeing the counter immediately. */
+ * By day neighbors deliver in parallel. At night a single courier makes round trips. */
 export const SHIFTS:Record<ShiftId,{tickets:readonly Ticket[];target:number}>={
  bus:{target:10,tickets:[
   ticket('bookshop',3,7),ticket('bus',1,3),ticket('flowers',2,6),
@@ -27,10 +29,26 @@ export const SHIFTS:Record<ShiftId,{tickets:readonly Ticket[];target:number}>={
   ticket('museum',3,10,1),ticket('clinic',2,8,3),ticket('flowers',1,8,1),
   ticket('bookshop',4,15,4),ticket('bus',2,16,2),ticket('bakery',1,12,8),
  ]},
+ 'last-bus':{target:25,tickets:[
+  ticket('bookshop',3,16,4),ticket('clinic',4,12,3),ticket('bus',1,16,1),
+ ]},
+ gallery:{target:36,tickets:[
+  ticket('flowers',2,16,4),ticket('museum',2,8,2),ticket('bakery',3,16,1),ticket('bookshop',4,12,1),
+ ]},
+ 'night-clinic':{target:45,tickets:[
+  ticket('flowers',1,14,1),ticket('bakery',2,12,2),ticket('clinic',4,10,2),
+  ticket('bookshop',2,26,4),ticket('museum',3,13,1),
+ ]},
 };
 
+export function nightShift(id:RushId):boolean{
+ return NIGHT_RUSH_IDS.some(key=>key===id);
+}
+
 export function shiftIds(id:RushId):ShiftId[]{
- return id==='day'?['bus','rain','festival']:[id];
+ if(id==='day')return ['bus','rain','festival'];
+ if(id==='night')return ['last-bus','gallery','night-clinic'];
+ return [id];
 }
 
 /** One editable expression, evaluated only in the existing bounded teaching interpreter. */
@@ -63,12 +81,16 @@ export function runRush(id:RushId,source:string):RushResult{
    ranked.push({...ticket,score:answer.value});
   }
   // Stable sort preserves the order on the ticket rail for equal scores.
-  let ready=0;
+  let ready=0,courierBack=0;
+  const singleCourier=nightShift(key);
   const served=ranked.sort((a,b)=>a.score-b.score).map(item=>{
    const start=ready;
    ready+=item.cups;
-   const arrival=ready+item.walk;
-   return {...item,start,ready,arrival,onTime:arrival<=item.due};
+   // Brewing and delivery run independently. Only the rider has to return.
+   const departure=singleCourier?Math.max(ready,courierBack):ready;
+   const arrival=departure+item.walk;
+   if(singleCourier)courierBack=arrival+item.walk;
+   return {...item,start,ready,departure,arrival,onTime:arrival<=item.due};
   });
   const result={id:key,served,onTime:served.filter(x=>x.onTime).length,wait:served.reduce((n,x)=>n+x.arrival,0),target:shift.target};
   shifts.push(result);
@@ -112,7 +134,7 @@ const verdicts=new Map<RushId,{source:string;passed:boolean}>();
 export function stampEarned(book:RushBook|undefined,id:RushId):boolean{
  const source=book?.[id]?.best;
  if(!source||source.length>RUSH_RULE_LIMIT)return false;
- if(id==='day'&&!rushOpen(book,id))return false;
+ if(!rushOpen(book,id))return false;
  const previous=verdicts.get(id);
  if(previous?.source===source)return previous.passed;
  const passed=!!rushBest(book,id);
@@ -121,7 +143,9 @@ export function stampEarned(book:RushBook|undefined,id:RushId):boolean{
 }
 
 export function rushOpen(book:RushBook|undefined,id:RushId):boolean{
- return id!=='day'||shiftIds('day').every(key=>stampEarned(book,key));
+ if(!RUSH_IDS.includes(id))return false;
+ if(id==='day'||id==='night')return shiftIds(id).every(key=>stampEarned(book,key));
+ return !nightShift(id)||stampEarned(book,'day');
 }
 
 /** Keep the tested rule separately from the best so a retry can never erase a record.
