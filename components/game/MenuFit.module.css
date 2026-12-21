@@ -27,6 +27,11 @@
 .effect.effect { margin: 5px 0 0; color: #e6dac4; font-size: 12px; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; }
 .phone.phone { position: relative; }
 .viewport.viewport { position: relative; }
+.phoneBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; padding:6px 9px; color:#31443d; background:#ede9dc; font-size:11px; }
+.phoneBar>div { display:flex; flex-wrap:wrap; gap:4px; }
+.phoneBar button { border:1px solid #b5c3b6; color:#2d4439; background:#fffdf5; font-size:11px; font-weight:600; border-radius:5px; min-height:30px; padding:3px 6px; font-variant-numeric:tabular-nums; }
+.phoneBar button[aria-pressed=true] { background:#315440; border-color:#315440; color:#fff; }
+.phoneBar button:focus-visible { outline:2px solid #296074; outline-offset:1px; }
 .viewport.viewport .focusedPreview { height: calc(100% / var(--phone-scale,1) + var(--phone-offset,0px)); transform: scale(var(--phone-scale,1)) translateY(calc(-1 * var(--phone-offset,0px))); }
 .edge { pointer-events: none; position: absolute; z-index: 1; inset: 0 0 0 auto; width: 18px; border-left: 2px dashed #fff0c4; background: repeating-linear-gradient(135deg,#ed9d59a6 0 5px,#883b286e 5px 10px); box-shadow: -3px 0 10px #29160e55; }
 .phone .edgeCaption { display: block; margin: 0; padding: 8px 12px; border-top: 1px solid #886b44; background: #fff0d2; color: #5b331d; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }

@@ -1,17 +1,18 @@
 'use client';
 
 import {useEffect,useRef} from 'react';
+import type {CafePhoneWidth} from '@/lib/game/preview';
 import {useMenuInspection} from './MenuFit';
 import styles from './MenuFit.module.css';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
-/** Fit the 360px customer viewport into a small virtual window without reflowing its content. */
-export function CafePhone({document:content,initial=false,draft=false,html,css,focusMenu=false}:{document:string;initial?:boolean;draft?:boolean;html?:string;css?:string;focusMenu?:boolean}){
+/** Change the real viewport for an experiment. Shrinking the game window only scales the picture. */
+export function CafePhone({document:content,initial=false,draft=false,html,css,focusMenu=false,width=360,onWidth}:{document:string;initial?:boolean;draft?:boolean;html?:string;css?:string;focusMenu?:boolean;width?:CafePhoneWidth;onWidth?:(width:CafePhoneWidth)=>void}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const screen=useRef<HTMLDivElement>(null);
- const fit=useMenuInspection(html,css);
+ const fit=useMenuInspection(html,css,width);
  // Keep the last picture position while the next draft is being measured.
  // Move the picture, never the player's focus or the surrounding window.
  useEffect(()=>{
@@ -22,19 +23,25 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
   const el=screen.current;
   if(!el)return;
   const observer=new ResizeObserver(([entry])=>{
-   if(entry.contentRect.width>0)el.style.setProperty('--phone-scale',String(Math.min(1,entry.contentRect.width/360)));
+   if(entry.contentRect.width>0)el.style.setProperty('--phone-scale',String(Math.min(1,entry.contentRect.width/width)));
   });
   observer.observe(el);
   return ()=>observer.disconnect();
- },[]);
+ },[width]);
  const label=initial?tr('손님이 보낸 화면','Customer photo','お客さんの画面','顾客发来的画面')
   :draft?tr('초안 미리보기','Draft preview','下書きプレビュー','草稿预览')
   :tr('저장한 화면','Saved preview','保存した画面','已保存的预览');
- return <div className={'coach-phone '+styles.phone}>
-  <span>{label} · 360px{focusMenu?' · '+tr('메뉴 부분','Menu section','メニュー部分','菜单区域'):''}</span>
+ return <div className={'coach-phone '+styles.phone} style={width===360?undefined:{width:width+12}}>
+  {focusMenu&&onWidth?<div className={styles.phoneBar}>
+   <span>{label}</span>
+   <div role="group" aria-label={tr('휴대폰 폭 바꿔 보기','Try a different phone width','スマホの幅を変えてみる','切换手机宽度')}>
+    {([320,360,414] as const).map(size=><button type="button" key={size} data-testid={'phone-width-'+size}
+     aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客 ','顾客 '):''}{size}px</button>)}
+   </div>
+  </div>:<span>{label} · {width}px</span>}
   <div className={'coach-phone-viewport '+styles.viewport} ref={screen} data-menu-focused={focusMenu&&!!fit}>
    <iframe className={'coach-saved-preview '+(focusMenu?styles.focusedPreview:'')} data-testid={initial?'customer-before-screen':'coach-saved-preview'}
-    data-draft={draft} title={label} sandbox="" srcDoc={content}/>
+    style={{width,minWidth:width}} data-draft={draft} title={label} sandbox="" srcDoc={content}/>
    {focusMenu&&fit&&fit.overflow>0&&<div className={styles.edge} aria-hidden="true" data-testid="coach-overflow-edge"/>}
   </div>
   {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>

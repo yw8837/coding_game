@@ -15,7 +15,7 @@ import {CafeDelivery} from './CafeHandoff';
 import {CAFE_TICKET,receiptGoal,menuFromResponse} from '@/lib/game/coach-display';
 import {nextCoachCommand,SETUP_GOALS,setupMilestones,exploreCommands} from '@/lib/game/terminal-coach';
 import {starterFiles} from '@/lib/game/starter-files';
-import {previewDocument} from '@/lib/game/preview';
+import {previewDocument,type CafePhoneWidth} from '@/lib/game/preview';
 import {CounterTrial} from './CounterTrial';
 import {CafePhone} from './CafePhone';
 import {MenuFit} from './MenuFit';
@@ -99,6 +99,7 @@ export function CafeCoach(props:GameProps){
  // eslint-disable-next-line react-hooks/set-state-in-effect -- A changed server source invalidates the displayed menu returned by the previous request.
  useEffect(()=>{setMenuResponse([]);},[serverSource]);
  const repair=coachRepair(stage);
+ const [phoneWidth,setPhoneWidth]=useState<CafePhoneWidth>(360);
  const pane=useRef<HTMLElement>(null);
  // A new task starts at the top of this window. Never move the caret while typing.
  useLayoutEffect(()=>{if(pane.current)pane.current.scrollTop=0;},[stage]);
@@ -180,7 +181,7 @@ export function CafeCoach(props:GameProps){
    <div className="coach-character"><CharacterPortrait name="지우"/><p>{tr('손님이 방금 보내 준 사진이에요. 이걸 보고 우리 가게인 줄 몰랐대요.','A customer just sent me this. They couldn’t tell it was our cafe.','お客さんからこの画面が届きました。うちの店だと分からなかったそうです。','顾客刚发来这张图，说看不出这是我们店。')}</p></div>
    <CafePhone initial document={previewDocument(starterFiles(lang),lang)}/>
   </section>:stage==='prepare'?<section className="coach-play coach-shell" data-testid="coach-terminal" aria-label={tr('내 PC 터미널','Your PC terminal','自分のPCのターミナル')}><header><TerminalSquare size={16}/><strong>{tr('내 PC 터미널','YOUR PC TERMINAL','自分のPCのターミナル')}</strong><span>{tr('직접 입력 · Enter로 실행','Type it · Enter to run','自分で入力 · Enterで実行')}</span></header>{shell}</section>:<section className="coach-play"><div className="coach-character"><CharacterPortrait name={state.mission===0?'지우':'민서'}/><p data-testid="coach-request" role="status">{state.mission===0?jiwooRequest(facts)[lang]:state.mission===1?(facts.rule?tr('계산은 이제 맞아요. 손님의 주문과 파일 검사로 확인하고 지우에게 전달해 주세요.','The calculation is correct now. Verify it with customer orders and file checks, then send it to Jiwoo.','計算はもう合っています。お客さんの注文とファイル検査で確かめ、ジウに届けましょう。'):tr('세 잔 주문이에요. 한 잔 4,500원이라 정상 합계는 13,500원인데 계산대는 다르게 보여요.','Three cups at 4,500 each should cost 13,500. Your checkout shows something else.','3杯の注文です。1杯4,500なので正しい合計は13,500。でもレジの表示が違います。')):facts.route&&facts.keep?tr('주소와 주문 보관 설정이 맞아요. 실제 메뉴와 주문 요청으로 확인한 뒤 전달해 주세요.','The address and order storage settings match. Verify the menu and order requests, then deliver.','アドレスと注文保存設定は合っています。実際のメニューと注文で確かめて提出しましょう。'):tr('메뉴가 손님에게 가고, 주문은 카페에 남아야 해요. 길과 주문함을 하나씩 고쳐 봐요.','The menu needs to reach the customer, and orders need to stay at the cafe. Fix one at a time.','メニューはお客さんへ、注文はお店へ。道と注文箱を1つずつ直しましょう。')}</p></div>
-   {state.mission===0?<CafePhone focusMenu={stage==='size'} html={stage==='size'?phoneFiles['index.html']:undefined} css={stage==='size'?phoneFiles['style.css']:undefined} draft={!!livePhone} document={previewDocument(phoneFiles,lang)}/>
+   {state.mission===0?<CafePhone width={stage==='size'?phoneWidth:360} onWidth={setPhoneWidth} focusMenu={stage==='size'} html={stage==='size'?phoneFiles['index.html']:undefined} css={stage==='size'?phoneFiles['style.css']:undefined} draft={!!livePhone} document={previewDocument(phoneFiles,lang)}/>
     :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''}/>
     :state.mission===1?<div className="coach-receipt"><Coffee size={30}/><small>{tr('카페 계산대','CAFE CHECKOUT','カフェのレジ')}</small><h2>{reviewingCustomers?tr('내가 건넨 첫 주문','Your first served order','渡した最初の注文','你完成的第一单'):stage==='serve'&&customer?tr(`손님 ${state.gameplay.servedCustomers+1}: ${customer.quantity}잔 부탁해요.`,`Customer ${state.gameplay.servedCustomers+1}: ${customer.quantity} cups, please.`,`お客さん${state.gameplay.servedCustomers+1}：${customer.quantity}杯ください。`,`顾客${state.gameplay.servedCustomers+1}：请给我${customer.quantity}杯。`):tr('커피 세 잔 주세요.','Three coffees, please.','コーヒーを3杯ください。')}</h2><p>{receipt.price.toLocaleString()} × {receipt.prepared}</p><span data-testid="coach-order-target">{tr('주문서 목표 금액','Order target total','注文の目標金額')}: {receipt.total.toLocaleString()}</span><strong data-testid="coach-total">{total===null?'—':total.toLocaleString()}</strong><span>{tr('현재 파일로 계산한 합계','Total calculated by your current file','現在のファイルで計算した合計')}</span>{((stage==='serve'&&!reviewingCustomers)||stage==='inspect')&&<div className="coach-counter"><button aria-label={tr('한 잔 빼기','Remove one cup','1杯減らす')} onClick={()=>{setQuantity(q=>Math.max(0,q-1));setError('');}}><Minus/></button><b>{quantity}</b><button aria-label={tr('한 잔 더하기','Add one cup','1杯増やす')} data-testid="coach-add-cup" onClick={()=>{setQuantity(q=>Math.min(9,q+1));setError('');}}><Plus/></button></div>}</div>:<CafeKitchen
       source={previewDraft??serverSource}
@@ -217,7 +218,7 @@ export function CafeCoach(props:GameProps){
        :<details><summary>{title}</summary>{c.detail&&<small>{t(c.detail)}</small>}{action}</details>}</li>;
      })}
     </ul>}
-    <CafeSourceEditor repairRef={sourceEditor} starter={missionStarter(state,repair.file)} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={onTest} testing={testing}/></>}
+    <CafeSourceEditor repairRef={sourceEditor} phoneWidth={phoneWidth} starter={missionStarter(state,repair.file)} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={()=>{setPhoneWidth(360);onTest();}} testing={testing}/></>}
    {stage==='serve'&&customer&&(reviewingCustomers?<section className="coach-customer-review" data-testid="coach-customer-review">
     <h2 ref={customerReview} tabIndex={-1}>{tr('다른 주문에도 맞을까요?','Does it work for other orders?','別の注文でも合うかな？','其他订单也算对了吗？')}</h2>
     <p>{tr('저장한 계산 규칙으로 나온 영수증이에요. 메뉴와 잔 수가 바뀌어도 금액이 맞는지 보세요.','These receipts use your saved rule. See whether the total stays correct when the drink and cup count change.','保存したルールで計算したレシートです。飲み物や杯数が変わっても金額が合うか見てみましょう。','这些小票由你保存的规则计算得出。看看饮品和杯数变化后，金额是否仍然正确。')}</p>
@@ -247,7 +248,7 @@ export function CafeCoach(props:GameProps){
 }
 
 type CafeSourceHandle={locate:()=>void;viewLine:(line:number,code:string)=>void};
-function CafeSourceEditor({repairRef,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
+function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;phoneWidth:CafePhoneWidth;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:[[string,string,string],[string,string,string]];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
  const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
@@ -302,7 +303,7 @@ function CafeSourceEditor({repairRef,starter,html,stage,file,source,hints,onPrev
    {stage==='route'&&<p>{tr('다른 길도 있어요. @app.get에 주소를 직접 적어도 돼요.','Another approach is to put the path directly in @app.get.','別解として @app.get に直接パスを書いても動きます。','也可以直接在 @app.get 里填写路径。')}</p>}
    {stage==='keep'&&<p>{tr('조건을 없애고, 주문을 읽은 다음 줄에서 바로 보관해도 돼요. 들여쓰기를 맞춰 보세요.','You can also remove the condition and store every order immediately after reading it. Match the indentation.','条件を外して、注文を読み取った直後に保存する方法もあります。字下げをそろえてね。','也可以去掉条件，在读取订单后直接保存。注意缩进。')}</p>}
   </>}</div>}
-  {stage==='size'&&<MenuFit html={html} css={draft}/>}
+  {stage==='size'&&<MenuFit html={html} css={draft} width={phoneWidth}/>}
   <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
   {externalChange&&<p role="status">{tr('다른 에디터에서 파일이 바뀌었어요. 내 초안을 저장하면 그 파일을 덮어씁니다.','Another editor changed this file. Saving your draft will replace that file.','別のエディターでファイルが変わりました。下書きを保存すると上書きします。')}</p>}
 

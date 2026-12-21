@@ -28,6 +28,23 @@ with sync_playwright() as pw:
                 const responsive={...starter,'index.html':starter['index.html'].replace(new RegExp('(<h1>)[^<]*(</h1>)'),'$1'+title+'$2'),'style.css':starter['style.css'].replace('width: 960px','width: 100%')};
                 expect((await checkLayout(responsive)).every(c=>c.passed),language+': localized starter passes after the two intended edits');
             }
+            for(const lang of ['ko','en','ja','zh']){
+                const code=starterFiles(lang);
+                const html=code['index.html'];
+                const css=code['style.css'].replace('width: 960px','width: 312px');
+                const customer=await inspectMenu(html,css,lang,360);
+                const smaller=await inspectMenu(html,css,lang,320);
+                const larger=await inspectMenu(html,css,lang,414);
+                expect(!customer.overflow&&customer.phone.room.available===312,lang+': fixed 312px fits this phone only');
+                expect(smaller.phone.width===320&&smaller.phone.room.available===272&&smaller.overflow===16,lang+': a compact screen exposes 16px of clipping');
+                expect(larger.phone.width===414&&!larger.overflow&&larger.phone.room.available===366,lang+': a wider device measures the same draft independently');
+                const alternate=css.replace('width: 312px','width: min(100%, 960px)');
+                for(const width of [320,360,414]){
+                    const fit=await inspectMenu(html,alternate,lang,width);
+                    expect(fit.phone.width===width&&fit.visible&&!fit.overflow&&fit.row,lang+': responsive solution works at '+width);
+                }
+                expect((await inspectMenu(html,css,lang)).phone.width===360,lang+': default customer stays at 360');
+            }
             const phoneWidth=fixed['style.css'].replace('width: 100%;','width: 360px;');
             const measured=await inspectMenu(fixed['index.html'],phoneWidth,'ja');
             expect(measured.phone.room.available===312&&measured.phone.room.grid===360,'Parent padding is measured on a 360px phone');

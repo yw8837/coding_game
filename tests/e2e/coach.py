@@ -207,6 +207,14 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
             p.screenshot(path=str(out / f'{lang}-menu-clipped.png'))
             menu_original = source(p).input_value()
+            for width in (320, 414, 360):
+                click(p, f'phone-width-{width}')
+                expect(p.get_by_test_id(f'phone-width-{width}')).to_have_attribute('aria-pressed', 'true')
+                phone = p.frame_locator('[data-testid="coach-saved-preview"]').locator('html')
+                assert phone.evaluate('() => window.innerWidth') == width
+                expect(p.get_by_test_id('menu-fit-phone')).to_contain_text(f'{width}px')
+                expect(p.get_by_test_id('menu-fit-desktop')).to_contain_text('1024px')
+                assert source(p).input_value() == menu_original and not state(p)['completed']
             p.set_viewport_size({'width': 1280, 'height': 720})
             expect(p.get_by_test_id('menu-fit')).to_have_attribute('aria-busy', 'false')
             expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
@@ -230,7 +238,10 @@ with sync_playwright() as pw:
             assert source(p).input_value() == menu_original
             write(p, menu_original.replace('960px;', '360px;'))
             expect(p.get_by_test_id('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
+            click(p, 'phone-width-320')
+            expect(p.get_by_test_id('menu-fit-space')).to_have_text('320 − 24 − 24 = 272px')
             click(p, 'coach-source-test')
+            expect(p.get_by_test_id('phone-width-360')).to_have_attribute('aria-pressed', 'true')
             assert len(state(p)['tests']['checks']) == 3
             assert all(not row['passed'] for row in state(p)['tests']['checks'])
             if lang != 'ko':
@@ -253,6 +264,11 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('data-draft', 'true')
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.get_by_test_id('coach-overflow-edge')).to_have_count(0)
+            click(p, 'phone-width-320')
+            expect(p.get_by_test_id('menu-fit-phone')).to_contain_text('320px')
+            expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
+            click(p, 'phone-width-360')
+            expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.locator('.coach-file-state')).to_have_attribute('data-dirty', 'true')
             p.screenshot(path=str(out / f'{lang}-menu-repaired.png'))
             # Full code opens the saved version of the same file and leaves the repair draft intact.
@@ -597,6 +613,7 @@ with sync_playwright() as pw:
                 'counterDraftBrokenConstantAndCorrect': True, 'counterZeroCups': True, 'actionableCalculationErrors': True,
                 'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
                 'constantAnswerRejected': True, 'hintsManualOnly': True,
+                'deviceExperiment320_360_414': True, 'inspectionDoesNotGrantProgress': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,

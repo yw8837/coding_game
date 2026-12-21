@@ -47,18 +47,19 @@ function measure(files:Files,width:number,language:Language):Promise<Measurement
 
 // The phone and comparison read the same draft. Keep only the latest source pair,
 // sharing its in-flight measurement without retaining an editing history.
-let menuInspection:{html:string;css:string;language:Language;result:Promise<MenuInspection>}|undefined;
+export type CafePhoneWidth=320|360|414;
+let menuInspection:{html:string;css:string;language:Language;phoneWidth:CafePhoneWidth;result:Promise<MenuInspection>}|undefined;
 export type MenuInspection={overflow:number;visible:boolean;row:boolean;phone:Measurement;desktop:Measurement};
-export function inspectMenu(html:string,css:string,language:Language='ko'):Promise<MenuInspection>{
- if(menuInspection?.html===html&&menuInspection.css===css&&menuInspection.language===language)return menuInspection.result;
+export function inspectMenu(html:string,css:string,language:Language='ko',phoneWidth:CafePhoneWidth=360):Promise<MenuInspection>{
+ if(menuInspection?.html===html&&menuInspection.css===css&&menuInspection.language===language&&menuInspection.phoneWidth===phoneWidth)return menuInspection.result;
  const files={'index.html':html,'style.css':css};
- const result=Promise.all([measure(files,360,language),measure(files,1024,language)]).then(([phone,desktop])=>({
-  overflow:phone.overflow?phone.scrollWidth-360:0,
+ const result=Promise.all([measure(files,phoneWidth,language),measure(files,1024,language)]).then(([phone,desktop])=>({
+  overflow:phone.overflow?phone.scrollWidth-phone.width:0,
   visible:phone.visible,
   row:desktop.row&&desktop.visible&&!desktop.overflow,
   phone,desktop,
  }));
- menuInspection={html,css,language,result};
+ menuInspection={html,css,language,phoneWidth,result};
  void result.catch(()=>{if(menuInspection?.result===result)menuInspection=undefined;});
  return result;
 }

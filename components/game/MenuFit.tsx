@@ -1,24 +1,24 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {useLanguage} from '@/lib/game/i18n';
-import {inspectMenu,type MenuInspection} from '@/lib/game/preview';
+import {inspectMenu,type MenuInspection,type CafePhoneWidth} from '@/lib/game/preview';
 import styles from './MenuFit.module.css';
 import {localizedCopy} from '@/lib/game/zh';
 
 /** Debounced, source-keyed measurements: never display a result from an older draft. */
-export function useMenuInspection(html?:string,css?:string){
+export function useMenuInspection(html?:string,css?:string,width:CafePhoneWidth=360){
  const lang=useLanguage();
- const [last,setLast]=useState<{html:string;css:string;lang:typeof lang;fit:MenuInspection|null}|null>(null);
+ const [last,setLast]=useState<{html:string;css:string;lang:typeof lang;width:CafePhoneWidth;fit:MenuInspection|null}|null>(null);
  useEffect(()=>{
   if(html===undefined||css===undefined)return;
   let active=true;
   const timer=window.setTimeout(async()=>{
-   const fit=await inspectMenu(html,css,lang).catch(()=>null);
-   if(active)setLast({html,css,lang,fit});
+   const fit=await inspectMenu(html,css,lang,width).catch(()=>null);
+   if(active)setLast({html,css,lang,width,fit});
   },250);
   return ()=>{active=false;window.clearTimeout(timer);};
- },[html,css,lang]);
- return last?.html===html&&last?.css===css&&last?.lang===lang?last.fit:undefined;
+ },[html,css,lang,width]);
+ return last?.html===html&&last?.css===css&&last?.lang===lang&&last.width===width?last.fit:undefined;
 }
 
 function MenuFitNote({fit}:{fit:MenuInspection}){
@@ -45,13 +45,13 @@ function MenuFitNote({fit}:{fit:MenuInspection}){
  return tr('각 음료의 이름과 버튼, PC에서 한 줄 배치를 확인해요.','Check each name and button, and one row on desktop.','商品名とボタン、PCでの横一列を確認しよう。','检查每个名称和按钮，电脑上应排成一行。');
 }
 
-export function MenuFit({html,css}:{html:string;css:string}){
+export function MenuFit({html,css,width=360}:{html:string;css:string;width?:CafePhoneWidth}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
- const fit=useMenuInspection(html,css);
+ const fit=useMenuInspection(html,css,width);
  return <div className={'menu-fit '+styles.comparison} data-testid="menu-fit" role="status" aria-live="polite" aria-atomic="true" aria-busy={fit===undefined}>
   {!fit?<span>{fit===null?tr('화면을 읽지 못했어요.','Preview unavailable.','画面を読み込めません。','无法读取预览。'):tr('화면 확인 중…','Measuring…','確認中…','正在测量…')}</span>:<>
-   <div className={styles.heading}><strong>{tr('같은 코드, 다른 화면','Same code. Two screens.','同じコード、違う画面','相同代码，不同屏幕')}</strong><small>{tr('실제 화면 너비 측정','Measured screen widths','実際の画面幅を測定','实际屏幕宽度测量')}</small></div>
+   <div className={styles.heading}><strong>{tr('같은 코드, 다른 화면','Same code. Two screens.','同じコード、違う画面','相同代码，不同屏幕')}</strong><small>{width===360?tr('손님 화면','Customer devices','お客さんの画面','顾客屏幕'):tr('추가 실험 · 검사는 360px와 PC','Extra test · Graded at 360px and desktop','追加テスト・判定は360pxとPC','额外实验 · 检查以 360px 和电脑为准')}</small></div>
    <div className={styles.screens}>
     {[fit.phone,fit.desktop].map((screen,index)=>{
      const phone=index===0,ok=phone?!fit.overflow&&fit.visible:fit.row;
