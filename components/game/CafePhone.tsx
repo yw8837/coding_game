@@ -39,15 +39,16 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
      aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客 ','顾客 '):''}{size}px</button>)}
    </div>
   </div>:<span>{label} · {width}px</span>}
+  {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>
+   {width!==360&&<strong data-testid="phone-experiment">{tr('연습용 · 360px로 검사','Trial · Graded at 360px','練習用・判定は360px','试验 · 按 360px 检查')}</strong>}
+   {fit.overflow?tr(`여기가 화면 끝 → 오른쪽 ${fit.overflow}px의 메뉴가 잘려요.`,`Screen edge → ${fit.overflow}px of the menu is clipped on the right.`,`ここが画面の端 → 右側の${fit.overflow}pxが見切れています。`,`屏幕边缘 → 右侧 ${fit.overflow}px 的菜单被截断。`)
+    :fit.visible?tr('메뉴 이름과 주문 버튼이 화면 안에 들어왔어요.','Drink names and order buttons now fit the screen.','商品名と注文ボタンが画面に収まりました。','饮品名称和下单按钮已完整显示。')
+    :tr('화면 끝까지 음료 이름과 주문 버튼을 확인해요.','Check every drink name and order button at the edge.','端まで商品名と注文ボタンを確認しよう。','请检查屏幕边缘的饮品名称和下单按钮。')}
+  </p>}
   <div className={'coach-phone-viewport '+styles.viewport} ref={screen} data-menu-focused={focusMenu&&!!fit}>
    <iframe className={'coach-saved-preview '+(focusMenu?styles.focusedPreview:'')} data-testid={initial?'customer-before-screen':'coach-saved-preview'}
     style={{width,minWidth:width}} data-draft={draft} title={label} sandbox="" srcDoc={content}/>
    {focusMenu&&fit&&fit.overflow>0&&<div className={styles.edge} aria-hidden="true" data-testid="coach-overflow-edge"/>}
   </div>
-  {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>
-   {fit.overflow?tr(`여기가 화면 끝 → 오른쪽 ${fit.overflow}px의 메뉴가 잘려요.`,`Screen edge → ${fit.overflow}px of the menu is clipped on the right.`,`ここが画面の端 → 右側の${fit.overflow}pxが見切れています。`,`屏幕边缘 → 右侧 ${fit.overflow}px 的菜单被截断。`)
-    :fit.visible?tr('메뉴 이름과 주문 버튼이 화면 안에 들어왔어요.','Drink names and order buttons now fit the screen.','商品名と注文ボタンが画面に収まりました。','饮品名称和下单按钮已完整显示。')
-    :tr('화면 끝까지 음료 이름과 주문 버튼을 확인해요.','Check every drink name and order button at the edge.','端まで商品名と注文ボタンを確認しよう。','请检查屏幕边缘的饮品名称和下单按钮。')}
-  </p>}
  </div>;
 }

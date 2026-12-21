@@ -205,7 +205,8 @@ with sync_playwright() as pw:
             expect(request).to_be_in_viewport(ratio=0.98)
             expect(p.get_by_test_id('coach-overflow-edge')).to_be_visible()
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
-            p.screenshot(path=str(out / f'{lang}-menu-clipped.png'))
+            expect(p.get_by_test_id('coach-phone-fit')).to_be_in_viewport(ratio=0.98)
+            p.screenshot(path=str(out / f'{lang}-menu-clipped.png'), animations='disabled')
             menu_original = source(p).input_value()
             for width in (320, 414, 360):
                 click(p, f'phone-width-{width}')
@@ -214,6 +215,11 @@ with sync_playwright() as pw:
                 assert phone.evaluate('() => window.innerWidth') == width
                 expect(p.get_by_test_id('menu-fit-phone')).to_contain_text(f'{width}px')
                 expect(p.get_by_test_id('menu-fit-desktop')).to_contain_text('1024px')
+                if width != 360:
+                    expect(p.get_by_test_id('phone-experiment')).to_contain_text('360px')
+                    expect(p.get_by_test_id('phone-experiment')).to_be_in_viewport(ratio=0.98)
+                else:
+                    expect(p.get_by_test_id('phone-experiment')).to_have_count(0)
                 assert source(p).input_value() == menu_original and not state(p)['completed']
             p.set_viewport_size({'width': 1280, 'height': 720})
             expect(p.get_by_test_id('menu-fit')).to_have_attribute('aria-busy', 'false')
@@ -246,7 +252,9 @@ with sync_playwright() as pw:
             assert all(not row['passed'] for row in state(p)['tests']['checks'])
             if lang != 'ko':
                 assert not re.search('[가-힣]', report.text_content())
-            p.screenshot(path=str(out / f'{lang}-parent-width.png'))
+            expect(p.get_by_test_id('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
+            expect(p.get_by_test_id('coach-phone-fit')).to_be_in_viewport(ratio=0.98)
+            p.screenshot(path=str(out / f'{lang}-parent-width.png'), animations='disabled')
             write(p, menu_original)
 
             assert state(p)['completed'] == [] and state(p)['credits'] == 120
@@ -429,7 +437,10 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('compare-delta')).to_have_text('0 ₩')
             expect(p.get_by_test_id('compare-expected')).to_have_text('+4,500 ₩')
             expect(p.get_by_test_id('compare-expected')).to_be_in_viewport(ratio=0.99)
-            p.screenshot(path=str(out / f'{lang}-checkout-probe.png'))
+            expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-next-failed', 'true')
+            expect(p.get_by_test_id('compare-total')).to_have_text('13,500 ₩ ≠ 18,000 ₩')
+            expect(p.get_by_test_id('compare-total')).to_have_attribute('data-ok', 'false')
+            p.screenshot(path=str(out / f'{lang}-checkout-probe.png'), animations='disabled')
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
@@ -446,6 +457,8 @@ with sync_playwright() as pw:
             write(p, alternate, save=False)
             for price, cups in [(4500, 0), (4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
                 assert_counter_order(p, price, cups, price*cups, 'match')
+                expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-next-failed', 'false')
+                expect(p.get_by_test_id('compare-total')).to_have_attribute('data-ok', 'true')
                 expect(p.get_by_test_id('compare-delta')).to_have_text(('−' if cups == 6 else '+')+f'{price:,} ₩')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == constant
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
@@ -500,7 +513,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-post')).to_have_text('201')
             expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
             expect(p.get_by_test_id('kitchen-explanation')).to_be_in_viewport(ratio=0.99)
-            p.screenshot(path=str(out / f'{lang}-kitchen-missing.png'))
+            p.screenshot(path=str(out / f'{lang}-kitchen-missing.png'), animations='disabled')
             for key, code in [('reply', 'return jsonify(order), 201'), ('request', 'order = request.get_json()'),
                               ('store', 'if SAVE_ORDERS:'), ('reply', 'return jsonify(order), 201')]:
                 click(p, 'kitchen-step-'+key)
@@ -529,7 +542,7 @@ with sync_playwright() as pw:
             assert not state(p)['orders']
             assert state(p)['apiEvidence'] == {'menu': False, 'order': False}
             expect(p.get_by_test_id('kitchen-explanation')).to_be_in_viewport(ratio=0.99)
-            p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'))
+            p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'), animations='disabled')
             click(p, 'coach-apply')
             expect(kitchen).to_have_attribute('data-mode', 'connect')
             expect(p.get_by_test_id('kitchen-walk')).to_have_count(0)
