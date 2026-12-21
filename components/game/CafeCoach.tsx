@@ -179,10 +179,24 @@ export function CafeCoach(props:GameProps){
   }
   setReview({mission:state.mission,code:selection?action.content.slice(...selection):action.path,why:tr('직접 작성한 코드가 저장됐어요. 결과를 보고 검사해 보세요.','Your source change is saved. Inspect the output and run the checks.','自分で書いたコードを保存しました。結果を見て検査しましょう。','代码已保存。请查看效果并运行检查。'),file:action.path,content:action.content});
   setError('');
+  return true;
+ };
+ // The normal Save and Check shortcuts stay independent. This explicit action
+ // verifies the exact text on the counter and never serves a customer.
+ const checkOrderDraft=(draft:string)=>{
+  if(stage!=='rule'||testing||!dirty||edit?.draft!==draft||previewDraft!==draft)return;
+  if(!saveRepair(draft))return;
+  setReplay(null);
+  onTest();
  };
  const inspect=()=>{onAction({type:'inspect-preview',mobile:true,quantity});if(state.mission===1&&quantity!==CAFE_TICKET.quantity)setError(tr('세 잔 주문이에요. +로 세 잔을 준비한 뒤 주문을 보내 보세요.','This order is for three cups. Prepare three with +, then send the order.','3杯の注文です。+で3杯用意して注文しましょう。'));};
  const trial=customerChecksByChapter[state.mission];
- const checkoutRequest=stage==='rule'&&replay
+ const checkoutRequest=stage==='serve'&&facts.trial&&!reviewingCustomers
+  ?tr('네 가지 검사 모두 통과! 첫 손님께 주문대로 음료를 건네 볼까요?',
+      'All four checks passed! Can you serve the first order?',
+      '4項目とも合格！ 最初のお客さんに注文どおりのドリンクを渡しましょう。',
+      '全部 4 项检查通过！按订单把饮品递给第一位顾客吧。')
+  :stage==='rule'&&replay
   ?tr('이 주문을 계산대에 올렸어요. 코드를 고치면서 차액이 사라지는지 확인해요.',
       'I put that order back on the counter. Watch the difference as you edit your code.',
       'この注文をレジに戻しました。コードを直しながら、差額がなくなるか見てみましょう。',
@@ -216,7 +230,7 @@ export function CafeCoach(props:GameProps){
    onInvestigate={part=>{jumpStage.current=part;props.onCoachFirstRepair?.(part);inspect();}}
   />:<div className="coach-layout">{stage==='prepare'?<section className="coach-play coach-shell" data-testid="coach-terminal" aria-label={tr('내 PC 터미널','Your PC terminal','自分のPCのターミナル')}><header><TerminalSquare size={16}/><strong>{tr('내 PC 터미널','YOUR PC TERMINAL','自分のPCのターミナル')}</strong><span>{tr('직접 입력 · Enter로 실행','Type it · Enter to run','自分で入力 · Enterで実行')}</span></header>{shell}</section>:<section className="coach-play"><div className="coach-character"><CharacterPortrait name={state.mission===0?'지우':'민서'}/><p data-testid="coach-request" role="status">{state.mission===0?jiwooRequest(facts)[lang]:state.mission===1?checkoutRequest??(facts.rule?tr('계산은 이제 맞아요. 손님의 주문과 파일 검사로 확인하고 지우에게 전달해 주세요.','The calculation is correct now. Verify it with customer orders and file checks, then send it to Jiwoo.','計算はもう合っています。お客さんの注文とファイル検査で確かめ、ジウに届けましょう。'):tr('세 잔 주문이에요. 한 잔 4,500원이라 정상 합계는 13,500원인데 계산대는 다르게 보여요.','Three cups at 4,500 each should cost 13,500. Your checkout shows something else.','3杯の注文です。1杯4,500なので正しい合計は13,500。でもレジの表示が違います。')):facts.route&&facts.keep?tr('주소와 주문 보관 설정이 맞아요. 실제 메뉴와 주문 요청으로 확인한 뒤 전달해 주세요.','The address and order storage settings match. Verify the menu and order requests, then deliver.','アドレスと注文保存設定は合っています。実際のメニューと注文で確かめて提出しましょう。'):tr('메뉴가 손님에게 가고, 주문은 카페에 남아야 해요. 길과 주문함을 하나씩 고쳐 봐요.','The menu needs to reach the customer, and orders need to stay at the cafe. Fix one at a time.','メニューはお客さんへ、注文はお店へ。道と注文箱を1つずつ直しましょう。')}</p></div>
    {state.mission===0?<CafePhone width={stage==='size'?phoneWidth:360} onWidth={setPhoneWidth} focusMenu={stage==='size'} files={phoneFiles} draft={!!livePhone}/>
-    :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''} replay={replay} onReturn={()=>setReplay(null)}/>
+    :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''} replay={replay} onReturn={()=>setReplay(null)} onCheckDraft={dirty&&!testing&&previewDraft===edit?.draft?checkOrderDraft:undefined}/>
     :state.mission===1?<div className="coach-receipt"><Coffee size={30}/><small>{tr('카페 계산대','CAFE CHECKOUT','カフェのレジ')}</small><h2>{reviewingCustomers?tr('내가 건넨 첫 주문','Your first served order','渡した最初の注文','你完成的第一单'):stage==='serve'&&customer?tr(`손님 ${state.gameplay.servedCustomers+1}: ${customer.quantity}잔 부탁해요.`,`Customer ${state.gameplay.servedCustomers+1}: ${customer.quantity} cups, please.`,`お客さん${state.gameplay.servedCustomers+1}：${customer.quantity}杯ください。`,`顾客${state.gameplay.servedCustomers+1}：请给我${customer.quantity}杯。`):tr('커피 세 잔 주세요.','Three coffees, please.','コーヒーを3杯ください。')}</h2><p>{receipt.price.toLocaleString()} × {receipt.prepared}</p><span data-testid="coach-order-target">{tr('주문서 목표 금액','Order target total','注文の目標金額')}: {receipt.total.toLocaleString()}</span><strong data-testid="coach-total">{total===null?'—':total.toLocaleString()}</strong><span>{tr('현재 파일로 계산한 합계','Total calculated by your current file','現在のファイルで計算した合計')}</span>{((stage==='serve'&&!reviewingCustomers)||stage==='inspect')&&<div className="coach-counter"><button aria-label={tr('한 잔 빼기','Remove one cup','1杯減らす')} onClick={()=>{setQuantity(q=>Math.max(0,q-1));setError('');}}><Minus/></button><b>{quantity}</b><button aria-label={tr('한 잔 더하기','Add one cup','1杯増やす')} data-testid="coach-add-cup" onClick={()=>{setQuantity(q=>Math.min(9,q+1));setError('');}}><Plus/></button></div>}</div>:<CafeKitchen
       source={previewDraft??serverSource}
       onViewLine={(line,code)=>sourceEditor.current?.viewLine(line,code)}

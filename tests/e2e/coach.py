@@ -839,6 +839,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('compare-expected')).to_be_in_viewport(ratio=0.99)
             expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-next-failed', 'true')
             expect(p.get_by_test_id('compare-total')).to_have_text('13,500 ₩ ≠ 18,000 ₩')
+            expect(p.get_by_test_id('counter-save-check')).to_have_count(0)
             expect(p.get_by_test_id('compare-total')).to_have_attribute('data-ok', 'false')
             p.screenshot(path=str(out / f'{lang}-checkout-probe.png'), animations='disabled')
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
@@ -885,6 +886,7 @@ with sync_playwright() as pw:
             click(p, 'counter-replay-return')
             expect(p.get_by_test_id('counter-replay')).to_have_count(0)
             expect(request).to_have_text(regular_request)
+            expect(p.get_by_test_id('counter-save-check')).to_be_in_viewport(ratio=0.98)
             expect(p.get_by_test_id('counter-trial-price-5000')).to_have_attribute('aria-pressed', 'true')
             expect(p.get_by_test_id('counter-trial-cups-2')).to_have_attribute('aria-pressed', 'true')
             assert source(p).input_value() == alternate
@@ -898,7 +900,37 @@ with sync_playwright() as pw:
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == constant
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
             expect(p.get_by_test_id('coach-source-test')).to_be_disabled()
-            source(p).press('Control+s')
+            # One displayed match is not proof. Even two matches must run against all saved orders.
+            quick_check = lang in ('ja', 'ko')
+            click(p, 'counter-trial-cups-2')
+            if quick_check:
+                lucky = alternate.replace('return amount', 'return amount + (cups - 2) * (cups - 3)')
+                write(p, lucky, save=False)
+                fast = p.get_by_test_id('counter-save-check')
+                expect(fast).to_be_visible()
+                before_quick = state(p)
+                fast.click()
+                expect(p.get_by_test_id('coach-check-feedback')).to_be_visible()
+                expect(p.get_by_test_id('counter-save-check')).to_have_count(0)
+                failed = state(p)
+                assert failed['machines']['local']['files'][failed['repo']['root']+'/app.js'] == lucky
+                assert any(not c['passed'] for c in failed['tests']['checks'])
+                assert failed['tests']['hash'] != before_quick['tests']['hash']
+                assert failed['gameplay']['servedCustomers'] == 0
+                assert failed['completed'] == [0] and failed['credits'] == before_quick['credits']
+                write(p, alternate, save=False)
+                expect(fast).to_be_in_viewport(ratio=0.98)
+                p.screenshot(path=str(out / f'{lang}-save-check.png'), animations='disabled')
+                fast.press('Enter')
+                expect(p.get_by_test_id('coach-serve')).to_be_visible()
+                after_quick = state(p)
+                assert after_quick['tests']['hash'] != failed['tests']['hash']
+                assert len(after_quick['tests']['checks']) == 4
+                assert all(c['passed'] for c in after_quick['tests']['checks'])
+                assert after_quick['gameplay']['servedCustomers'] == 0
+                assert after_quick['completed'] == [0] and after_quick['credits'] == before_quick['credits']
+            else:
+                source(p).press('Control+s')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == alternate
             serve_cue = quest_cue(p, lang)
             click(p, 'coach-serve')
@@ -936,10 +968,17 @@ with sync_playwright() as pw:
             assert state(p)['credits'] == credits_before
             assert state(p)['completed'] == [0]
             expect(p.get_by_test_id('coach-total')).to_be_in_viewport(ratio=0.99)
-            expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
-            checkout_goal = p.get_by_test_id('coach-goal').inner_text()
             p.screenshot(path=str(out / f'{lang}-checkout.png'))
-            finish(p)
+            if quick_check:
+                assert_delivery_visible(p)
+                expect(p.get_by_test_id('coach-test')).to_have_count(0)
+                checkout_goal = p.get_by_test_id('coach-deliver').inner_text()
+                click(p, 'coach-deliver')
+                acknowledge_reward(p)
+            else:
+                expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
+                checkout_goal = p.get_by_test_id('coach-goal').inner_text()
+                finish(p)
 
             p.locator('.message-body>.primary-button').click()
             server = source(p).input_value()
@@ -1128,7 +1167,7 @@ with sync_playwright() as pw:
                 'counterDraftBrokenConstantAndCorrect': True, 'counterZeroCups': True, 'actionableCalculationErrors': True,
                 'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
                 'constantAnswerRejected': True, 'hintsManualOnly': True,
-                'isolatedCinemaExamples': 5, 'failedReceiptDraftReplay': True,
+                'isolatedCinemaExamples': 5, 'failedReceiptDraftReplay': True, 'combinedSaveCheckTested': quick_check,
                 'deviceExperiment320_360_414': True, 'inspectionDoesNotGrantProgress': True,
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,

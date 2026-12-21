@@ -2,12 +2,12 @@
 
 import {useDeferredValue,useState} from 'react';
 import {cafeOrderResult,counterComparison} from '@/lib/game/guided-checkout';
-import type {CheckedOrder} from '@/lib/game/cafe-calculation';
+import {checkoutAmount,type CheckedOrder} from '@/lib/game/cafe-calculation';
 import {PRACTICE_CUSTOMERS} from '@/lib/game/customers';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
-export function CounterTrial({source,replay,onReturn}:{source:string;replay:CheckedOrder|null;onReturn:()=>void}){
+export function CounterTrial({source,replay,onReturn,onCheckDraft}:{source:string;replay:CheckedOrder|null;onReturn:()=>void;onCheckDraft?:(code:string)=>void}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [menuQuantity,setQuantity]=useState(3);
@@ -29,7 +29,7 @@ export function CounterTrial({source,replay,onReturn}:{source:string;replay:Chec
  // A constant can match the displayed receipt while failing on the very next order.
  const nextMatches=!!pair&&pair.next===pair.price*pair.cups;
  const masksFailure=status==='match'&&!nextMatches;
- const money=(value:number)=>value>0&&value<0.01?'< 0.01 ₩':`${value.toLocaleString(lang==='ko'?'ko-KR':lang==='ja'?'ja-JP':lang==='zh'?'zh-CN':'en-US',{maximumFractionDigits:2})} ₩`;
+ const money=(value:number)=>checkoutAmount(value)+' ₩';
  const delta=(value:number)=>(value>0?'+':value<0?'−':'')+money(Math.abs(value));
  const names=[tr('아메리카노','Americano','アメリカーノ','美式咖啡'),tr('카페 라테','Café latte','カフェラテ','拿铁'),tr('바닐라 라테','Vanilla latte','バニララテ','香草拿铁')];
  return <section className="counter-trial" data-testid="counter-trial" aria-label={tr('카운터에서 계산해 보기','Try an order at the counter','カウンターで計算する','在柜台试算')}>
@@ -47,6 +47,10 @@ export function CounterTrial({source,replay,onReturn}:{source:string;replay:Chec
    <dl><div><dt>{tr('내 코드의 계산','Your code charges','コードの計算','代码收取')}</dt><dd data-testid="counter-trial-charged">{charged===null?'—':money(charged)}</dd></div><div><dt>{tr('받아야 할 금액','Expected charge','本来の金額','应收金额')}</dt><dd data-testid="counter-trial-correct">{money(correct)}</dd></div></dl>
    <p className="counter-trial-difference" data-testid="counter-trial-difference"><span aria-hidden="true">{masksFailure?'!':status==='match'?'✓':status==='invalid'?'!':'↔'}</span>{masksFailure?tr('이 주문만 맞아요. 아래 주문도 확인해요.','This one matches. The next one fails.','この注文は正解。次の注文は合いません。','这单算对了，换一单就不对了。'):difference===null?tr('계산할 수 없어요. 코드를 살펴봐요.','Cannot calculate. Check your code.','計算できません。コードを確認しよう。','无法计算，请检查代码。'):difference===0?tr('이 주문은 금액이 맞아요','This order matches','この注文の金額は合っています','本单金额正确'):difference>0?tr(`${money(difference)} 더 받고 있어요`,`${money(difference)} too much`,`${money(difference)} 多く請求中`,`多收 ${money(difference)}`):tr(`${money(-difference)} 덜 받고 있어요`,`${money(-difference)} too little`,`${money(-difference)} 足りません`,`少收 ${money(-difference)}`)}
    </p>
+   {status==='match'&&nextMatches&&onCheckDraft&&<button type="button" className="counter-confirm"
+    data-testid="counter-save-check" disabled={code!==source} onClick={()=>onCheckDraft(code)}>
+    {tr('저장하고 4가지 검사하기','Save & run all 4 checks','保存して4項目を検査','保存并运行全部 4 项检查')} →
+   </button>}
    {problem&&<p className="counter-trial-error" data-testid="counter-trial-error" data-issue={result.issue}>{problem}</p>}
   </div>
   <fieldset className="counter-compare" data-testid="counter-compare">
