@@ -51,7 +51,8 @@ export function questProgress(s:GameState,edition:import('./edition.ts').GameEdi
     step('build',L('1.0.0 버전 기록','Build version 1.0.0','1.0.0を記録'),status.built),
     step('publish',L('첫 버전 배포','Release first version','最初の版を公開'),status.published),
     step('ending',L('마지막 편지','Final letter','最後の手紙'),!!c.ending),
-   ],status.checks,staleProof||editedLegacy?stale:failedProjectHint(status));
+   ],status.checks,status.published?L('첫 배포본 1.0 · 검사 통과','First release 1.0 · checks passed','最初の公開版 1.0 · 検査合格','首发版本 1.0 · 检查通过'):
+    staleProof||editedLegacy?stale:failedProjectHint(status));
   }
   const active=job&&!c.completed.includes(job.id)?job:careerNext(s),id=active?.id;
   if(!id)return model('career',[]);

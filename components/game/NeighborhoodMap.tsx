@@ -21,11 +21,14 @@ function MapTag({badge}:{badge:Badge}){
  return <span className={'map-tag '+badge.tone} title={badge.hint}>{badge.tone==='js solved'&&<Check size={11} aria-hidden="true"/>}{badge.label}{badge.hint&&<span className="sr-only"> · {badge.hint}</span>}</span>;
 }
 
+import {labJob,type LabId} from '@/lib/game/code-lab';
+import {labFollowUp} from '@/lib/game/lab-neighbors';
+import './map-lab-invite.css';
 import {cafeReturns} from '@/lib/game/neighborhood-followthrough';
 import {RushInvite} from './CafeRush';
 import './neighborhood-followthrough.css';
 
-export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush}:{state:GameState;onSelect:(id:string)=>void;onRelease:()=>void;onCafe?:()=>void;onRush?:()=>void}){
+export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{state:GameState;onLab?:(id:LabId)=>void;onSelect:(id:string)=>void;onRelease:()=>void;onCafe?:()=>void;onRush?:()=>void}){
  const lang:Language=useLanguage(),tr:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
  const suggested=careerNext(state)??CAREER_JOBS[0];
  const [act,setAct]=useState(suggested.act),[selected,setSelected]=useState(suggested.id);
@@ -43,6 +46,8 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush}:{state:
   return {tags,list};
  };
  const selectedBadges=badges(job);
+ const bonus=done?labFollowUp(job.id):null;
+ const lab=bonus?labJob(bonus):null;
  const titles=[tr('골목의 첫 의뢰','Local requests','路地の最初の依頼'),tr('동네의 공용 도구','Shared tools','まちの共用ツール'),tr('나의 작업실','Your studio','自分の作業場')];
  return <section className="neighborhood-view" data-testid="neighborhood-map">
   <header><div><span className="career-section-label">{tr('의뢰 지도','NEIGHBORHOOD','依頼マップ')}</span><h2>{tr('당신이 고친 동네','The neighborhood you repair','あなたが直すまち')}</h2></div><div className="map-total"><Trophy size={20}/><strong>{careerRouteCount(career.completed)}<small> / 12</small></strong></div></header>
@@ -60,6 +65,14 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush}:{state:
   </div>
   <article className={'map-request '+(done?'delivered':'')} aria-live="polite"><div className="map-request-icon">{done?<Check/>:unlocked?<MapPin/>:<Lock/>}</div><div><small>{job.client[lang]} · {done?tr('전달 완료','Delivered','提出済み'):`+${job.credits} cr · +${job.xp} XP`}</small><h3>{job.title[lang]}</h3><ul className="map-tags" aria-label={tr('의뢰 태그','Job tags','依頼のタグ')}>{selectedBadges.list.map(badge=><li key={badge.key}><MapTag badge={badge}/></li>)}</ul><p>{unlocked?job.brief[lang]:tr(`앞선 각 구역에서 4개씩 골라 전달하면 열립니다.`,`Choose and deliver four jobs in each earlier district to unlock.`,`前の各エリアで4件ずつ選んで提出すると解放されます。`)}</p></div><button type="button" className="primary-button" disabled={!unlocked} data-testid="map-open-request" onClick={()=>onSelect(job.id)}>{done?tr('작업 기록 보기','View your work','仕事の記録を見る'):tr('의뢰 열기','Open request','依頼を開く')}<ArrowRight size={17}/></button></article>
   </div>
+  {lab&&onLab&&<div className="map-lab-invite" data-testid="map-lab-invite">
+   <div><span>{tr('선택 연습 · 구역 진행과 별개','Optional practice · outside district progress','自由練習 · エリア進行と別','可选练习 · 不计入区域进度')}</span>
+    <strong>{job.client[lang]} · {lab.title[lang]}</strong>
+   </div>
+   <button type="button" className="outline-button small" data-testid={'map-lab-'+lab.id} onClick={()=>onLab(lab.id)}>
+    {state.gameplay.lab?.completed.includes(lab.id)?tr('내 풀이 다시 보기','Revisit my code','自分の解答を見る','回看我的代码'):tr('코딩 연습실 열기','Open coding lab','コード練習室を開く','打开代码实验室')} <ArrowRight size={15} aria-hidden/>
+   </button>
+  </div>}
   <ul className="map-job-cards" aria-label={tr('이 구역의 의뢰 카드','Job cards in this district','このエリアの依頼カード')}>
    {CAREER_JOBS.map((item,index)=>{if(item.act!==act)return null;const delivered=career.completed.includes(item.id),available=careerUnlocked(state,item),{tags,list}=badges(item);return <li key={item.id}><button type="button" data-testid={'map-card-'+item.id} className={'map-job-card '+(delivered?'delivered':available?'available':'locked')} aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>
     <span className="map-job-card-head"><span className="map-job-card-number" aria-hidden="true">{delivered?<Check size={13}/>:available?String(index+1).padStart(2,'0'):<Lock size={12}/>}</span><small>{item.client[lang]}</small>{delivered?<span className="map-done-badge" data-testid={'map-card-done-'+item.id}><Trophy size={11} aria-hidden="true"/>{tr('완수','Completed','完了')}</span>:!available&&<span className="sr-only">{tr('아직 잠김','Locked','未解放')}</span>}</span>

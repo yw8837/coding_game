@@ -97,7 +97,24 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  // Publishing an authored project starts the ending automatically.
  await until(async()=>(await read()).gameplay.career.ending,'balanced');report.nativeCareerUI=18;report.nativeFinalRelease=true;
  await page.getByTestId('ending-story').waitFor();await page.keyboard.press('Escape');await page.getByTestId('credits-desktop').click();report.endingAndCredits=true;
- await page.locator('.pc-start-button').click();await page.locator('.pc-start-apps').getByRole('button',{name:'연습 의뢰',exact:true}).click();await page.getByTestId('code-lab-tab').click();
+ // Visit a delivered client to start their follow-up without marking it solved.
+ await page.locator('.pc-start-button').click();
+ await page.locator('.pc-start-apps').getByRole('button',{name:'의뢰 센터',exact:true}).click();
+ await active().getByTestId('career-map-button').waitFor({state:'attached'});
+ if(!await active().getByTestId('career-map-button').isVisible())await active().locator('.career-list-toggle').click();
+ await active().getByTestId('career-map-button').click();
+ await active().locator('.map-chapters button').first().click();
+ await active().getByTestId('map-card-contacts-clean').click();
+ await active().getByTestId('map-lab-dedupe').click();
+ await active().locator('[data-testid="lab-job-dedupe"][aria-current="page"]').waitFor({state:'attached'});
+ assert.equal(await active().getByTestId('code-lab-tab').getAttribute('aria-pressed'),'true');
+ const afterInvite=await read();
+ assert.equal(afterInvite.gameplay.career.completed.length,18);
+ assert.deepEqual(afterInvite.gameplay.lab.completed,[]);
+ report.mapToLab=true;
+ const receipt=active().getByTestId('lab-job-receipt');
+ if(!await receipt.isVisible())await active().locator('.lab-list-toggle').click();
+ await receipt.click();
  await page.getByTestId('lab-source').locator('textarea').fill('function solve(input) { return input.price * input.quantity; }');await page.getByTestId('lab-run').click();
  await until(async()=>(await read()).gameplay.lab.completed.includes('receipt'),true);report.nativeCodeLab=true;
  await page.screenshot({animations:'disabled',path:path.join(out,'native-lab.png')});

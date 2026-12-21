@@ -117,7 +117,7 @@ jobs:
           $results = $env:NATIVE_RESULTS.Split(',')
           if ($results.Count -ne 5 -or ($results | Where-Object { $_ -ne 'success' })) { throw "Native verification incomplete: $env:NATIVE_RESULTS" }
           node scripts/verify-native-evidence.mjs
-      - name: Play the guided café campaign from a fresh save in all four languages
+      - name: Play direct setup, guided café and every coding lab in all four languages
         timeout-minutes: 12
         env:
           PYTHONUTF8: '1'
@@ -151,6 +151,9 @@ jobs:
             output/quality-gate/
             output/coach-qa/coach-report.json
             output/coach-qa/coach-failure.*
+            output/coach-qa/code-lab-report.json
+            output/coach-qa/code-lab-failure.*
+            output/coach-qa/*-lab-first-success.png
             output/coach-qa/ja-*.png
             output/coach-qa/en-*.png
             output/coach-qa/*-checkout-probe.png

@@ -7,8 +7,8 @@ import {localizedCopy as copy} from '@/lib/game/zh';
 import type {RequestId,StudioRequest} from '@/lib/game/studio-requests';
 import './studio-requests.css';
 
-const jun=copy('준 · 동네도서관','Jun · Library','ジュン · 図書館','俊 · 社区图书馆');
-const hana=copy('해나 · 새벽빵집','Hana · Dawn Bakery','ハナ · 夜明けベーカリー','海娜 · 黎明面包店');
+const jun=copy('준 · 동네도서관','Jun · Library','ジュン · 図書館','俊 · 街区图书馆');
+const hana=copy('해나 · 새벽빵집','Hana · Dawn Bakery','ハナ · 夜明けベーカリー','哈娜 · 黎明面包店');
 const jiwoo=copy('지우 · 모노 카페','Jiwoo · Mono Café','ジウ · モノカフェ','智友 · 莫诺咖啡馆');
 const notes={
  story:{

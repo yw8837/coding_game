@@ -8,6 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import runpy
+import sys
 import threading
 from urllib.parse import urlsplit
 
@@ -52,9 +53,11 @@ class Renderer(SimpleHTTPRequestHandler):
 with LocalRendererServer(('127.0.0.1', 0), partial(Renderer, directory=str(renderer))) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     os.environ.update(CODESHIFT_QA_URL=f'http://127.0.0.1:{server.server_port}/',
-                      CODESHIFT_QA_DIR=str(root / 'output' / 'coach-qa'),
+                      CODESHIFT_QA_DIR=os.environ.get('CODESHIFT_QA_DIR', str(root / 'output' / 'coach-qa')),
                       CODESHIFT_EDITION='full')
     try:
-        runpy.run_path(str(here / 'coach.py'), run_name='__main__')
+        if '--lab-only' not in sys.argv:
+            runpy.run_path(str(here / 'coach.py'), run_name='__main__')
+        runpy.run_path(str(here / 'code-lab.py'), run_name='__main__')
     finally:
         server.shutdown()

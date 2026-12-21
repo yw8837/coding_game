@@ -577,8 +577,8 @@ AI_6스터디:¦AI_6 Study:¦AI_6スタディ：
 옆자리 개발자¦Your developer neighbor¦隣の開発者
 막혀도 괜찮아. 네 작업실이니까.¦Stuck? We can work it out.¦困っても大丈夫。一緒に考えよう。
 오류가 떠도 의뢰가 날아가지는 않아. 내용을 읽고 한 단계씩 해결해 보자. 여유가 생기면 보너스 과제도 해봐! 프로젝트를 탐색하고 버튼 색을 바꾸면 추가 크레딧과 배지를 받을 수 있어.¦An error won't cancel your request. Read it and fix one thing at a time. When you want a break, explore the project or change the button color for bonus credits and badges.¦エラーが出ても依頼はなくならないよ。読んで、一つずつ直そう。余裕ができたらプロジェクトの探索やボタンの色変更で追加クレジットとバッジももらえるよ。
-프로젝트 도착! 안에 뭐가 들었을까?¦Project received! What's inside?¦プロジェクト到着！中には何が？
-파일을 가져왔네! 프로젝트 폴더에서 pwd로 위치를 확인하고, ls로 목록을 보고, cat README.md로 안내를 읽어 봐. 세 가지를 모두 해보면 터미널 탐험가 배지를 받을 수 있어.¦You've got the files! In the project folder, use pwd for your location, ls for files and cat README.md for the guide. Try all three for the Terminal Explorer badge.¦ファイルが届いたね！フォルダーでpwdで現在地、lsで一覧、cat README.mdで説明を読もう。三つとも試すとターミナル探検家バッジがもらえるよ。
+카페 오픈 축하해! 작업 폴더도 한 바퀴 돌아볼래?¦The café is open! Want a tour of the project folder?¦カフェ開店おめでとう！作業フォルダーも探検しようか？
+카페 주문이 잘 들어온대. 이제 여유가 생기면 내 PC의 터미널에서 cd ~/menu-site로 돌아가 봐. pwd로 위치를, ls로 파일을, cat README.md로 안내를 확인할 수 있어. 셋 다 해 봤다면 도전 과제에서 터미널 탐험가 보상을 확인해 봐.¦Orders are coming in. When you have a minute, go back with cd ~/menu-site in your local terminal. Try pwd for your location, ls for the files and cat README.md for the guide. Done all three? Check Achievements for the Terminal Explorer reward.¦注文が届いているよ。ひと息ついたら自分の PC のターミナルで cd ~/menu-site と打って戻ってみて。pwd で場所、ls で一覧、cat README.md で説明を確認できるよ。三つとも試したら、実績でターミナル探検家の報酬を確認してね。
 휴대폰으로도 메뉴가 잘 보이면 좋겠어요.¦The menu should work on phones too.¦スマホでもメニューが見やすいと嬉しいです。
 메뉴 세 가지와 주문 버튼이 화면 안에 모두 보이면 돼요. Ghrom에서 PC와 360px 화면을 번갈아 확인해 주세요. 직접 바꾼 코드가 화면으로 나타나는 게 신기하네요!¦All three drinks and their order buttons should fit. Check desktop and 360px views in Ghrom. Your code changes the page!¦三つのメニューと注文ボタンが画面に収まれば大丈夫。GhromでPCと360pxを確認してください。変えたコードが画面になるんですね！
 첫 손님에게 홈페이지를 보여드렸어요!¦Our first customer saw the website!¦最初のお客さんにページを見せました！

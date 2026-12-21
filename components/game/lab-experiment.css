@@ -1,0 +1,19 @@
+.lab-sample-output {
+ display:block;
+ margin:12px 0 4px;
+ background:#10222e;
+ padding:11px 12px;
+ border-left:3px solid var(--lab-accent);
+ color:#d2efbc;
+ font:13px/1.7 var(--lab-mono);
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+.lab-feedback .lab-customer-reply {
+ border-left:2px solid var(--lab-accent);
+ padding-left:10px;
+ color:#e6f3dd;
+}
+.lab-feedback .lab-edit-actions,.lab-example .lab-edit-actions {flex-wrap:wrap;gap:8px}
+.lab-feedback .lab-edit-actions>button {white-space:normal;line-height:1.4}
+.lab-example pre {white-space:pre-wrap;overflow-wrap:anywhere}
