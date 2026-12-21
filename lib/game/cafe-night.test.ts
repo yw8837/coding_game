@@ -4,13 +4,31 @@ import {act,createGame} from './engine.ts';
 import {effectiveLoadout} from './progression.ts';
 import {readSave,writeSave} from './save.ts';
 import {
- DAY_RUSH_IDS,NIGHT_RUSH_IDS,SHIFTS,runRush,rushBest,rushOpen,recordRush,stampEarned,shiftIds,
+ DAY_RUSH_IDS,NIGHT_RUSH_IDS,SHIFTS,runRush,rushOpportunity,rushBest,rushOpen,recordRush,stampEarned,shiftIds,
  type RushBook,type RushId,type Ticket,
 } from './cafe-rush.ts';
 
 const dayRule='due - walk';
 const quick='cups + due + walk';
 const alternate='due + cups + 2 * walk';
+
+test('a combined run reports the current shift and full run separately, with no victory prompt for a partial pass',()=>{
+ const clear=runRush('night','2 * cups + 2 * due + walk').run!;
+ assert.equal(clear.wait,124);
+ const part=rushOpportunity(clear,clear.shifts[0]);
+ assert.equal(part.local,9);
+ assert.equal(part.overall,18);
+ assert.equal(part.missing,null);
+ assert.equal(clear.shifts.reduce((n,shift)=>n+(rushOpportunity(clear,shift).local??0),0),part.overall);
+ const retry=runRush('night','walk').run!;
+ assert.ok(!retry.passed);
+ const underTest=rushOpportunity(retry,retry.shifts[0]);
+ assert.equal(underTest.missing,'gallery');
+ assert.equal(underTest.overall,null);
+ assert.equal(rushOpportunity(retry,retry.shifts[1]).local,null);
+ const best=runRush('night',alternate).run!;
+ assert.deepEqual(rushOpportunity(best,best.shifts[2]),{overall:0,local:0,missing:null});
+});
 
 test('the lone rider must return, while the counter can already start another order',()=>{
  const trial=runRush('last-bus',dayRule).run!;

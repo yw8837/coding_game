@@ -100,6 +100,16 @@ export function runRush(id:RushId,source:string):RushResult{
  return {problem:null,run:{shifts,onTime,count,wait,target,passed,perfect:passed&&wait===target}};
 }
 
+/** The selected rail is one shift. The record above it counts every shift.
+ * Do not propose optimizing a run until every deadline has been met. */
+export function rushOpportunity(run:RushRun,shift:ShiftResult){
+ return {
+  overall:run.passed?run.wait-run.target:null,
+  local:shift.onTime===shift.served.length?shift.wait-shift.target:null,
+  missing:run.shifts.find(s=>s.onTime<s.served.length)?.id??null,
+ };
+}
+
 /** A stop has one ticket per shift. Compare by stop, never by a row that can move. */
 export function rushFocus(result:ShiftResult,previous?:ShiftResult,picked?:Stop){
  const tickets=result.served.map((ticket,index)=>{

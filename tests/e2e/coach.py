@@ -121,6 +121,25 @@ def try_drink(p, tab, index, lang):
     assert count() == 0
 
 
+def quest_cue(p, lang, completed=None):
+    """An actionable next step and real progress should survive closing the details."""
+    side = p.locator('#mission-sidebar')
+    cue = side.get_by_test_id('quest-cue')
+    expect(cue).to_be_in_viewport(ratio=0.98)
+    text = cue.inner_text().strip()
+    assert text and not re.search(r'width:\s*100%|price\s*\*\s*quantity|SAVE_ORDERS\s*=', text)
+    if lang != 'ko':
+        assert not re.search('[가-힣]', text), (lang, text)
+    expect(p.locator('.pc-compact-quest').get_by_test_id('quest-cue')).to_have_text(text)
+    assert not side.locator('.quest-trail').evaluate('e=>e.open')
+    progress = side.get_by_role('progressbar')
+    expect(progress).to_be_in_viewport(ratio=0.98)
+    if completed is not None:
+        expect(progress).to_have_attribute('aria-valuenow', str(completed))
+    expect(side.get_by_test_id('quest-campaign-goal')).to_be_visible()
+    return text
+
+
 def assert_repair_target(p, filename):
     expect(p.get_by_test_id('coach-source-editor').locator('header strong')).to_have_text(filename)
     heading = p.locator('.coach-heading h1').inner_text()
@@ -226,6 +245,86 @@ def check_demo_links(root, lang):
     about = root.locator('a[href^="/about"]')
     expect(about).to_have_attribute('href', '/about' if lang == 'ko' else f'/about/{lang}')
     expect(about).to_have_attribute('target', '_blank')
+
+
+def check_rush(p, lang):
+    """Play real shifts from café OPEN. No new client or story XP is earned."""
+    get = p.get_by_test_id
+    before = state(p)
+
+    def run(rule, passed):
+        field = get('rush-rule')
+        field.fill(rule)
+        field.press('Enter')
+        expect(field).to_have_attribute('aria-invalid', 'false')
+        expect(get('rush-result')).to_have_attribute('data-passed', str(passed).lower())
+
+    click(p, 'rush-open')
+    expect(get('rush-shift-day')).to_be_disabled()
+    expect(get('rush-switch')).to_have_count(0)
+    for shift, rule in [('bus', 'cups'), ('rain', 'due - walk + 2 * cups'), ('festival', 'due - walk')]:
+        expect(get('cafe-rush')).to_have_attribute('data-shift', shift)
+        run('0', False)
+        expect(get('rush-next')).to_have_count(0)
+        if shift == 'bus':
+            expect(get('rush-bus-scene')).to_have_attribute('data-caught', 'false')
+            expect(get('rush-bus-scene')).to_contain_text('4 / 3')
+        else:
+            expect(get('rush-bus-scene')).to_have_count(0)
+        run(rule, True)
+        click(p, 'rush-next')
+
+    day = 'due - walk - (cups === 1 ? 3 : 0)'
+    run(day, True)
+    click(p, 'rush-night-invite')
+    expect(get('rush-shift-night')).to_be_disabled()
+    expect(get('rush-wallpaper')).to_have_count(0)
+    run(day, False)
+    expect(get('rush-route-time')).to_have_attribute('data-wait', '10')
+    expect(get('rush-bus-scene')).to_contain_text('19 / 16')
+    click(p, 'rush-ticket-clinic')
+    expect(get('rush-trace')).to_have_attribute('data-stop', 'clinic')
+    expect(get('rush-route-time')).to_have_attribute('data-wait', '0')
+    run('walk', True)
+    expect(get('rush-arrival')).to_contain_text(re.compile(r'19.*→.*2 / 16'))
+    expect(get('rush-bus-scene')).to_have_attribute('data-caught', 'true')
+    expect(get('rush-reply')).to_be_visible()
+    click(p, 'rush-back')
+    expect(get('rush-count')).to_have_text('1 / 4')
+    expect(get('rush-open').locator('i[data-earned=true]')).to_have_count(1)
+    click(p, 'rush-open')
+    expect(get('cafe-rush')).to_have_attribute('data-shift', 'gallery')
+    run('walk', False)
+    run('cups + walk', True)
+    click(p, 'rush-next')
+    run('cups + due + walk', True)
+    click(p, 'rush-next')
+    expect(get('cafe-rush')).to_have_attribute('data-shift', 'night')
+    run('walk', False)
+    get('cafe-rush').locator('nav').last.get_by_role('button').first.click()
+    expect(get('rush-pending')).to_have_attribute('data-missing', 'gallery')
+    expect(get('rush-note')).to_have_count(0)
+    expect(get('rush-wallpaper')).to_have_count(0)
+    run('2 * cups + 2 * due + walk', True)
+    expect(get('rush-note')).to_have_attribute('data-overall', '18')
+    expect(get('rush-note')).to_have_attribute('data-local', '9')
+    expect(get('rush-wallpaper')).to_be_enabled()
+    best = 'due + cups + 2 * walk'
+    run(best, True)
+    expect(get('rush-record')).to_have_attribute('data-gain', '18')
+    expect(get('rush-result')).to_have_attribute('data-perfect', 'true')
+    expect(get('rush-note')).to_have_attribute('data-overall', '0')
+    p.screenshot(path=str(out / f'{lang}-rush-best.png'), animations='disabled')
+    run('0', False)
+    click(p, 'rush-recall')
+    expect(get('rush-rule')).to_have_value(best)
+    run(best, True)
+    expect(get('rush-record')).to_have_count(0)
+    click(p, 'rush-back')
+    after = state(p)
+    assert after['gameplay']['career']['rush']['night']['best'] == best
+    assert after['gameplay']['career']['completed'] == before['gameplay']['career']['completed']
+    assert after['xp'] == before['xp'] and after['credits'] == before['credits']
 
 
 def check_map_cards(p, lang):
@@ -374,6 +473,7 @@ with sync_playwright() as pw:
             assert_phone_viewport(p, 'customer-before-screen')
             expect(p.get_by_test_id('coach-prepare')).to_be_in_viewport(ratio=0.98)
             expect(p.get_by_test_id('coach-manual-setup')).to_be_in_viewport(ratio=0.98)
+            prepare_cue = quest_cue(p, lang, 1)
             expect(p.get_by_test_id('coach-overflow-edge')).to_be_visible()
             expect(p.get_by_test_id('phone-investigate-sign')).to_have_count(0)
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
@@ -383,6 +483,7 @@ with sync_playwright() as pw:
             assert_phone_viewport(p, 'coach-saved-preview')
             assert_inspect_targets(p)
             p.screenshot(path=str(out / f'{lang}-choose-repair.png'), animations='disabled')
+            assert quest_cue(p, lang, 2) != prepare_cue
             if lang == 'ja':
                 p.get_by_test_id('phone-investigate-menu').press('Enter')
             else:
@@ -413,6 +514,13 @@ with sync_playwright() as pw:
                 else:
                     expect(p.get_by_test_id('phone-experiment')).to_have_count(0)
                 assert source(p).input_value() == menu_original and not state(p)['completed']
+            p.set_viewport_size({'width': 1280, 'height': 720})
+            size_cue = quest_cue(p, lang, 3)
+            p.set_viewport_size({'width': 960, 'height': 640})
+            compact = p.locator('.pc-compact-quest')
+            expect(compact.get_by_test_id('quest-cue')).to_have_text(size_cue)
+            expect(compact.get_by_test_id('quest-cue')).to_be_in_viewport(ratio=0.98)
+            assert compact.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
             p.set_viewport_size({'width': 1280, 'height': 720})
             expect(p.get_by_test_id('menu-fit')).to_have_attribute('aria-busy', 'false')
             expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
@@ -525,6 +633,7 @@ with sync_playwright() as pw:
             click(p, 'quest-task-action')
             assert_repair_target(p, 'index.html')
             assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
+            assert quest_cue(p, lang, 3) != size_cue
 
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-goal').is_visible()
@@ -586,6 +695,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-save-reminder')).to_have_count(0)
             assert_repair_target(p, 'style.css')
             assert name in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/index.html']
+            assert quest_cue(p, lang, 4) == size_cue
             expect(request).not_to_have_text(first_request)
             expect(request).to_contain_text({'ko': '우리 간판', 'en': 'our name', 'ja': 'うちの店名', 'zh': '我们的店名'}[lang])
             expect(request).to_be_in_viewport(ratio=0.98)
@@ -601,12 +711,14 @@ with sync_playwright() as pw:
             assert any(not check['passed'] for check in state(p)['tests']['checks'])
             assert p.get_by_test_id('coach-source-editor').locator('header strong').inner_text() == 'style.css'
             assert p.get_by_test_id('coach-hint').count() == 0
+            assert quest_cue(p, lang, 4) == size_cue
             write(p, source(p).input_value().replace('width: 130%', 'width: calc(100% - 0px)'))
             expect(p.get_by_test_id('menu-fit-ready')).to_have_attribute('data-draft', 'false')
             expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')
             click(p, 'coach-source-test')
             assert_delivery_visible(p)
             assert all(check['passed'] for check in state(p)['tests']['checks'])
+            assert quest_cue(p, lang, 6) != size_cue
             zoom = p.add_style_tag(content='html{zoom:1.5}')
             assert_delivery_visible(p)
             zoom.evaluate('(el)=>el.remove()')
@@ -694,6 +806,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-source-test')).to_be_disabled()
             source(p).press('Control+s')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == alternate
+            serve_cue = quest_cue(p, lang)
             click(p, 'coach-serve')
             assert p.locator('.coach-retry').is_visible()
             assert '9,000' in p.get_by_test_id('coach-order-target').inner_text()
@@ -703,6 +816,8 @@ with sync_playwright() as pw:
             assert state(p)['gameplay']['servedCustomers'] == 1
             expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
             expect(p.get_by_test_id('coach-customers-continue')).to_be_in_viewport(ratio=0.99)
+            review_cue = quest_cue(p, lang)
+            assert review_cue != serve_cue
             expect(p.get_by_test_id('coach-serve')).to_have_count(0)
             expect(p.get_by_test_id('coach-add-cup')).to_have_count(0)
             assert p.get_by_test_id('coach-total').inner_text() == '9,000'
@@ -716,6 +831,7 @@ with sync_playwright() as pw:
             click(p, 'quest-task-action')
             expect(p.get_by_test_id('coach-customer-review')).to_be_visible()
             assert state(p)['gameplay']['servedCustomers'] == 1
+            assert quest_cue(p, lang) == review_cue
             expect(p.get_by_test_id('coach-customers-continue')).to_be_in_viewport(ratio=0.99)
             expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=0.99)
             expect(p.get_by_test_id('coach-total')).to_be_in_viewport(ratio=0.99)
@@ -855,6 +971,7 @@ with sync_playwright() as pw:
                 expect(p.locator('#mission-sidebar .quest-goal')).to_contain_text('4')
                 practice={'ko':'연습 의뢰','en':'Practice jobs','ja':'練習の依頼','zh':'练习委托'}[lang]
                 expect(p.locator('.pc-shortcuts').get_by_role('button',name=practice,exact=True)).to_have_count(1)
+                check_rush(p, lang)
                 check_map_cards(p, lang)
                 # The selected client must be reachable without hunting above the card list.
                 expect(p.get_by_test_id('map-open-request')).to_be_in_viewport(ratio=0.95)
@@ -882,6 +999,7 @@ with sync_playwright() as pw:
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
+                'contextCuesAndProgress': True, 'dayAndNightRush': not demo,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,
                 'mapCardsAndSelection': not demo, 'errors': errors, 'functionalTestOnly': True})
             c.close()

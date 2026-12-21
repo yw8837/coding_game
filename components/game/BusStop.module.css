@@ -1,0 +1,52 @@
+.stop {
+ margin:7px 0 9px; overflow:hidden; align-self:center; width:100%; color:#ffd5b2;
+ border-radius:6px; border:1px solid #91614b; background:#342b2d; box-sizing:border-box;
+}
+.stop figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:2px 5px; padding:3px 8px; font-size:12px; }
+.stop figcaption span { font:12px/1.45 var(--mono); font-variant-numeric:tabular-nums; color:#fff1d3; }
+.stop[data-caught=true] { border-color:#538d7a; background:#173e3c; color:#c5f1ce; }
+.stop svg { display:block; width:100%; height:auto; pointer-events:none; }
+@container (max-width:690px) {
+ .stop { margin:0 auto 8px; max-width:274px; }
+}
+
+/* Both static poses are the outcome. Only a submitted rule plays the trip. */
+.bus { transform:translateX(261px); }
+.runner { transform:translateX(76px); }
+.step { transform-origin:2px -8px; }
+.leg { transform-origin:-5px -8px; }
+.stop[data-caught=true] .bus { transform:translateX(134px); }
+.stop[data-caught=true] .runner { opacity:0; }
+.stop[data-caught=false] .coat { transform:rotate(10deg); transform-origin:-2px -8px; }
+@media (prefers-reduced-motion:no-preference) {
+ :global(html:not([data-game-reduced-motion=true])) .stop[data-animate=true] {
+  --depart:.08s; --arrival:.24s;
+ }
+ :global(html:not([data-game-reduced-motion=true])) .stop[data-animate=true][data-caught=true] {
+  --depart:.79s; --arrival:0s;
+ }
+ .stop[data-animate=true] .bus { animation:leave .86s cubic-bezier(.47,.04,.57,.98) var(--depart) backwards; }
+ .stop[data-animate=true] .hubs { animation:spin .86s ease-in-out var(--depart) backwards; }
+ .stop[data-animate=true] .runner { animation:arrive .62s linear var(--arrival) backwards; }
+ .stop[data-animate=true] .step,.stop[data-animate=true] .leg { animation:pace .155s ease-in-out var(--arrival) 4 alternate; }
+ .stop[data-animate=true] .leg { animation-direction:alternate-reverse; }
+ .stop[data-animate=true][data-caught=true] .doors { animation:slide .74s ease-out var(--arrival) backwards; }
+ .stop[data-animate=true][data-caught=true] .onboard { animation:seat .74s linear var(--arrival) backwards; }
+ .stop[data-animate=true][data-caught=true] .runner { animation-name:board; }
+ .stop[data-animate=true][data-caught=false] .alarm { animation:miss .88s ease-out var(--arrival) backwards; }
+}
+@keyframes leave { from { transform:translateX(0); } }
+@keyframes spin { from { transform:rotate(-540deg); } }
+@keyframes slide { 0%,78% { transform:translateX(-17px); } }
+@keyframes seat { 0%,77% { opacity:0; } }
+@keyframes arrive {
+ 0% { transform:translate(0,0); } 25% { transform:translate(19px,-2px); }
+ 50% { transform:translate(38px,0); } 75% { transform:translate(57px,-2px); }
+}
+@keyframes board {
+ 0% { opacity:1; transform:translate(0,0); } 25% { transform:translate(20px,-2px); }
+ 50% { transform:translate(40px,0); } 77% { opacity:1; transform:translate(62px,-4px); }
+ 100% { opacity:0; transform:translate(79px,-11px); }
+}
+@keyframes pace { from { transform:rotate(-34deg); } to { transform:rotate(34deg); } }
+@keyframes miss { 0%,70% { opacity:0; transform:translateY(4px); } 85% { opacity:1; transform:translateY(-3px); } }

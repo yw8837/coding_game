@@ -6,6 +6,7 @@ import {careerCurrent} from '@/lib/game/career';
 import {CAREER_JOBS} from '@/lib/game/career-content';
 import {DEMO_SAMPLE_JOB} from '@/lib/game/edition';
 import {coachStage,coachRepair,COACH_COPY} from '@/lib/game/coach';
+import {coachCue} from '@/lib/game/coach-cue';
 import {questGuidance,terminalSetupTask,type WindowTask} from '@/lib/game/quest-guidance';
 import {questProgress,type QuestProgress} from '@/lib/game/quest-progress';
 import {CampaignGoal} from './CampaignGoal';
@@ -18,18 +19,33 @@ import type {GameProps} from './types';
 import type {WorkGuide} from '@/lib/game/work-context';
 
 type QuestProps=GameProps&{visibleApps?:readonly string[];guide?:WorkGuide|null};
-function CurrentWork({title,detail,task,target}:{title:string;detail:string;task:WindowTask;target:string}){
- const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
- return localizeUI(<div key={title} className="quest-current" data-testid="quest-current-work"><small>{tr('현재 작업','Current task','現在の作業')}</small><strong>{title}</strong><TaskTarget task={task} target={target}/><details className="quest-help"><summary>{tr('작업 설명 보기','View task instructions','作業の説明を見る')}</summary><p>{detail}</p>{task.exampleCommand&&<code data-no-translate data-testid="setup-example">{task.exampleCommand}</code>}</details></div>);
+type QuestTask=WindowTask&{cue?:string};
+function WorkDetails({task,detail}:{task:QuestTask;detail:string}){
+ const lang=useLanguage();
+ if(!detail)return null;
+ return <details className="quest-help">
+  <summary>{localizedCopy('작업 설명 보기','View task instructions','作業の説明を見る')[lang]}</summary>
+  <p>{detail}</p>
+  {task.exampleCommand&&<code data-no-translate data-testid="setup-example">{task.exampleCommand}</code>}
+  {task.command&&<><code>{task.command}</code><small>{localizedCopy('명령을 넣은 뒤 Enter로 실행하세요.','Insert the command, then press Enter to run.','コマンドを入れた後、Enterで実行してください。')[lang]}</small></>}
+ </details>;
+}
+function CurrentWork({title,detail,task,target}:{title:string;detail:string;task:QuestTask;target:string}){
+ const lang=useLanguage();
+ return localizeUI(<div key={title} className="quest-current" data-guided={!!task.cue} data-testid="quest-current-work">
+  <small>{localizedCopy('현재 작업','Current task','現在の作業')[lang]}</small>
+  <strong>{title}</strong>
+  <TaskTarget task={task} target={target}/>
+  {task.cue?<p className="quest-goal" data-testid="quest-cue">{task.cue}</p>:<WorkDetails task={task} detail={detail}/>}
+ </div>);
 }
 function ProgressTrail({progress}:{progress:QuestProgress}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const summary=<><div className="progress-label"><span>{tr('확인된 진행','Verified progress','確認済みの進捗')}</span><b>{progress.completed} / {progress.total}</b></div><div className="desk-progress" role="progressbar" aria-label={tr('확인된 진행','Verified progress','確認済みの進捗')} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.completed}><span style={{width:(progress.total?progress.completed/progress.total*100:0)+'%'}}/></div>{progress.evidence?<p className="quest-proof-status">{progress.evidence[lang]}</p>:progress.checks&&<p className="quest-proof-status">{tr('현재 파일 검사','Current file checks','現在のファイル検査')} · {progress.checks.passed} / {progress.checks.total}</p>}</>;
  return <div className="quest-evidence">
-  {progress.kind!=='cafe'&&summary}
+  {summary}
   <details className="quest-trail">
    <summary>{tr('진행 기록 보기','View progress trail','進捗の記録を見る')}</summary>
-   {progress.kind==='cafe'&&summary}
    <ol>{progress.steps.map(item=><li key={item.id} className={item.done?'done':item.id===progress.currentId?'active':''} aria-current={item.id===progress.currentId?'step':undefined}><span aria-hidden="true">{item.done?<Check size={13}/>:item.id===progress.currentId?'›':'·'}</span><span>{item.label[lang]}</span><small>{item.done?tr('완료','Done','完了'):item.id===progress.currentId?tr('현재','Current','現在'):tr('대기','Pending','待機')}</small></li>)}</ol>
   </details>
  </div>;
@@ -39,9 +55,33 @@ function TaskTarget({task,target=task.app}:{task:Task;target?:string}){
  return <p className="quest-target"><span>{(task.id==='demo-complete'?localizedCopy('데모 완료 기록','Demo summary','デモの記録'):localizedCopy(...names[target]??[target,target,target]))[lang]}</span>{task.file&&<code>{task.file}</code>}</p>;
 }
 
-function guidedTask(props:GameProps,task:Task,language:ReturnType<typeof useLanguage>):Task{
- const stage=props.coachDisplayStage??coachStage(props.state),repair=coachRepair(stage);
- return {...task,file:repair?.file,title:localizedCopy(...COACH_COPY[stage])[language],detail:localizedCopy('값을 직접 바꾸고 화면에서 결과를 확인해요. 바뀐 코드도 함께 살펴봐요.','Change a value yourself and check the result on screen. Look at the code you changed too.','自分で値を変えて画面の結果を確かめましょう。変わったコードも一緒に見てみましょう。')[language],command:undefined};
+function taskForWindow(props:QuestProps,lang:ReturnType<typeof useLanguage>):QuestTask{
+ const {state,edition,guided,visibleApps=[]}=props;
+ const task=currentTask(state,edition);
+ if(!guided||!state.accepted||state.completed.includes(state.mission)||state.gameplay.openingCelebrated){
+  return terminalSetupTask(state,task,visibleApps,lang);
+ }
+ const stage=props.coachDisplayStage??coachStage(state),repair=coachRepair(stage);
+ return {
+  ...task,file:repair?.file,title:localizedCopy(...COACH_COPY[stage])[lang],
+  cue:coachCue(stage,state.mission,state.gameplay.servedCustomers)[lang],
+  detail:repair?localizedCopy(...repair.goal)[lang]:'',command:undefined,
+ };
+}
+
+function CampaignSummary({state,edition}:Pick<GameProps,'state'|'edition'>){
+ const lang=useLanguage();
+ const label=edition==='demo'
+  ?state.gameplay.career.completed.includes(DEMO_SAMPLE_JOB)
+   ?localizedCopy('데모 완료 · 카페와 빵집','Demo complete · Café and bakery','体験版クリア・カフェとパン屋','试玩完成 · 咖啡馆和面包店')
+   :localizedCopy('데모 목표 · 카페를 열고 빵집 돕기','Demo goal · Open the café and help the bakery','体験版の目標・カフェを開いてパン屋を手伝う','试玩目标 · 开张咖啡馆，帮助面包店')
+  :state.gameplay.career.release?.published
+   ?localizedCopy('첫 작품 배포 완료','First project released','最初の作品を公開済み','首个作品已发布')
+   :localizedCopy('목표 · 내 사이트나 웹앱 배포','Goal · Launch your own site or web app','目標・自作サイトかウェブアプリを公開','目标 · 发布自己的网站或网页应用');
+ return <details className="quest-campaign">
+  <summary data-testid="quest-campaign-goal">{label[lang]}</summary>
+  {edition==='demo'?<DemoGoal state={state}/>:<CampaignGoal state={state}/>}
+ </details>;
 }
 
 function ContextGuide({props,guide,compact=false}:{props:QuestProps;guide:WorkGuide;compact?:boolean}){
@@ -69,31 +109,60 @@ function ContextGuide({props,guide,compact=false}:{props:QuestProps;guide:WorkGu
 export function QuestTracker(props:QuestProps&{onClose:()=>void}){
  const {state,onFollow}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  if(props.guide)return <aside id="mission-sidebar" className="mission-sidebar quest-tracker quest-compact" aria-label={tr('현재 작업','Current work','現在の作業')}><div className="mission-sidebar-heading"><span><Flag size={16}/>{tr('현재 작업','Current work','現在の作業')}</span><button className="panel-close" onClick={props.onClose} aria-label={tr('작업 상세 접기','Close work details','作業の詳細を閉じる')}><X size={18}/></button></div><ContextGuide props={props} guide={props.guide}/></aside>;
- let task:WindowTask=currentTask(state,props.edition);
- const guidedActive=!!props.guided&&state.accepted&&!state.completed.includes(state.mission)&&!state.gameplay.openingCelebrated;
- if(guidedActive)task=guidedTask(props,task,lang);
- else task=terminalSetupTask(state,task,props.visibleApps??[],lang);
- const {showAction,target}=questGuidance(task,guidedActive,props.visibleApps??[],props.browserUrl),progress=questProgress(state,props.edition),job=props.edition==='demo'?CAREER_JOBS.find(job=>job.id===DEMO_SAMPLE_JOB)??null:careerCurrent(state);
+ const task=taskForWindow(props,lang);
+ const {showAction,target}=questGuidance(task,!!task.cue,props.visibleApps??[],props.browserUrl),progress=questProgress(state,props.edition),job=props.edition==='demo'?CAREER_JOBS.find(job=>job.id===DEMO_SAMPLE_JOB)??null:careerCurrent(state);
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
  const action=task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):task.app==='career'?tr('의뢰 센터 열기','Open Contracts','依頼センターを開く'):tr('해당 앱 열기','Open app','アプリを開く');
  const chapter=task.id==='demo-complete'?tr('데모 이야기 완료','Demo story complete','デモの物語クリア'):task.localized?tr('독립 작업실','Independent studio','独立した作業場'):CHAPTERS[state.mission].title;
- const goal=task.localized?.objective?.[lang]??(task.id==='career-finished'?tr(
+ const goal=task.cue??task.localized?.objective?.[lang]??(task.id==='career-finished'?tr(
   '첫 배포본은 안전하게 보관했어요. 작업실에서 이웃의 부탁을 골라 새 버전을 기록하거나 남은 의뢰를 돌아보세요.',
   'Your first release is safe. Try a neighbor’s request in the studio, save a new snapshot or revisit the remaining jobs.',
   '最初の公開版は保存済みです。工房でお願いを選び、版を記録するか、残りの依頼に挑戦しましょう。',
   '首发版已保存。可以在工作室接下邻里的请求、记录新版本，或回到街区完成剩余委托。'
  ):task.id==='career-ending'?detail:task.id==='demo-complete'?tr('고친 파일과 진행은 저장되어 있어요.','Your edited files and progress are saved.','修正したファイルと進行状況は保存されています。'):task.localized?(progress.kind==='release'?tr('내 프로젝트 1.0을 배포하고 마지막 편지를 받아요.','Release your project 1.0 and receive the final letter.','自分の作品1.0を公開し、最後の手紙を受け取ります。'):(job?.brief[lang]??detail)):CHAPTERS[state.mission].goal);
  const reward=task.localized&&progress.kind==='career'&&job&&!state.gameplay.career.completed.includes(job.id)?job:null;
- return localizeUI(<aside id="mission-sidebar" className="mission-sidebar quest-tracker quest-compact" aria-label={tr('현재 퀘스트','Current quest','現在のクエスト')}><div className="mission-sidebar-heading"><span><Flag size={16}/>{tr('현재 퀘스트','Current quest','現在のクエスト')}</span><button className="panel-close" onClick={props.onClose} aria-label={tr('퀘스트 상세 접기','Close quest details','クエスト詳細を閉じる')}><X size={18}/></button></div><section key={task.id} className="quest-next quest-priority" aria-label={tr('현재 작업','Current task','現在の作業')} data-testid={!showAction?'quest-current-work':undefined}><small>{tr('현재 작업','Current task','現在の作業')}</small><strong>{title}</strong><TaskTarget task={task} target={target}/>{showAction&&<button className="primary-button" data-testid={task.localized?'quest-open-app':'quest-task-action'} onClick={onFollow}>{action}<ArrowRight size={16}/></button>}<p className="quest-goal">{goal}</p><details className="quest-help"><summary>{tr('작업 설명 보기','View task instructions','作業の説明を見る')}</summary><p>{detail}</p>{task.exampleCommand&&<code data-no-translate data-testid="setup-example">{task.exampleCommand}</code>}{task.command&&<><code>{task.command}</code><small>{tr('명령을 넣은 뒤 Enter로 실행하세요.','Insert the command, then press Enter to run.','コマンドを入力した後、Enterで実行してください。')}</small></>}</details></section><div className="quest-chapter">{chapter} · {props.edition==='demo'&&task.localized?(state.gameplay.career.completed.includes(DEMO_SAMPLE_JOB)?'1 / 1':'0 / 1'):task.localized?careerRouteCount(state.gameplay.career.completed)+' / 12':state.mission+1+' / 3'}</div><ProgressTrail progress={progress}/>{task.id!=='demo-complete'&&(!task.localized||reward)&&<div className="sidebar-reward"><Coins size={18}/><b>+{reward?.credits??MISSIONS[state.mission].reward} cr</b><span>+{reward?.xp??MISSIONS[state.mission].xp} XP</span></div>}<details className="quest-campaign"><summary>{tr('최종 목표 보기','View final goal','最終目標を見る')}</summary>{props.edition==='demo'?<DemoGoal state={state}/>:<CampaignGoal state={state}/>}</details></aside>);
+ const chapterCount=props.edition==='demo'&&task.localized
+  ?state.gameplay.career.completed.includes(DEMO_SAMPLE_JOB)?'1 / 1':'0 / 1'
+  :task.localized?careerRouteCount(state.gameplay.career.completed)+' / 12':state.mission+1+' / 3';
+ return localizeUI(<aside id="mission-sidebar" className="mission-sidebar quest-tracker quest-compact" aria-label={tr('현재 퀘스트','Current quest','現在のクエスト')}>
+  <div className="mission-sidebar-heading">
+   <span><Flag size={16}/>{tr('현재 퀘스트','Current quest','現在のクエスト')}</span>
+   <button className="panel-close" onClick={props.onClose} aria-label={tr('퀘스트 상세 접기','Close quest details','クエスト詳細を閉じる')}><X size={18}/></button>
+  </div>
+  <section key={task.id} className="quest-next quest-priority" aria-label={tr('현재 작업','Current task','現在の作業')} data-testid={!showAction?'quest-current-work':undefined}>
+   <small>{tr('현재 작업','Current task','現在の作業')}</small>
+   <strong>{title}</strong>
+   <TaskTarget task={task} target={target}/>
+   {showAction&&<button className="primary-button" data-testid={task.localized?'quest-open-app':'quest-task-action'} onClick={onFollow}>{action}<ArrowRight size={16}/></button>}
+   <p className="quest-goal" data-testid={task.cue?'quest-cue':undefined}>{goal}</p>
+   <WorkDetails task={task} detail={detail}/>
+  </section>
+  <div className="quest-chapter">{chapter} · {chapterCount}</div>
+  <ProgressTrail progress={progress}/>
+  {task.id!=='demo-complete'&&(!task.localized||reward)&&<div className="sidebar-reward">
+   <Coins size={18}/><b>+{reward?.credits??MISSIONS[state.mission].reward} cr</b><span>+{reward?.xp??MISSIONS[state.mission].xp} XP</span>
+  </div>}
+  <CampaignSummary state={state} edition={props.edition}/>
+ </aside>);
 }
 export function QuestRibbon(props:QuestProps){
- const {state,onFollow,guided,visibleApps=[],browserUrl}=props;
- let task:WindowTask=currentTask(state,props.edition);const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang],guidedActive=!!guided&&state.accepted&&!state.completed.includes(state.mission)&&!state.gameplay.openingCelebrated;
+ const {onFollow,visibleApps=[],browserUrl}=props;
+ const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  if(props.guide)return <ContextGuide props={props} guide={props.guide} compact/>;
- if(guidedActive)task=guidedTask(props,task,lang);
- else task=terminalSetupTask(state,task,visibleApps,lang);
+ const task=taskForWindow(props,lang);
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
- const {showAction,target}=questGuidance(task,guidedActive,visibleApps,browserUrl);
+ const {showAction,target}=questGuidance(task,!!task.cue,visibleApps,browserUrl);
  if(!showAction)return <CurrentWork title={title} detail={detail} task={task} target={target}/>;
- return localizeUI(<section className="task-guidance quest-ribbon-compact" aria-label={tr('현재 행동 안내','Current action guidance','現在の行動案内')}><div className="task-icon">{task.command?<TerminalSquare size={20}/>:<Flag size={20}/>}</div><div className="task-instruction" aria-live="polite"><small>{tr('현재 작업','Current task','現在の作業')}</small><strong>{title}</strong><TaskTarget task={task} target={target}/>{detail&&<details className="quest-help"><summary>{tr('작업 설명 보기','View task instructions','作業の説明を見る')}</summary><p>{detail}</p></details>}</div><button className="primary-button small" onClick={onFollow} data-testid="follow-task">{task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):tr('해당 앱 열기','Open app','アプリを開く')}<ArrowRight size={16}/></button></section>);
+ return localizeUI(<section className="task-guidance quest-ribbon-compact" aria-label={tr('현재 행동 안내','Current action guidance','現在の行動案内')}>
+  <div className="task-icon">{task.command?<TerminalSquare size={20}/>:<Flag size={20}/>}</div>
+  <div className="task-instruction" aria-live="polite">
+   <small>{tr('현재 작업','Current task','現在の作業')}</small>
+   <strong>{title}</strong>
+   <TaskTarget task={task} target={target}/>
+   {task.cue?<p className="quest-goal" data-testid="quest-cue">{task.cue}</p>:<WorkDetails task={task} detail={detail}/>}
+  </div>
+  <button className="primary-button small" onClick={onFollow} data-testid="follow-task">
+   {task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):tr('해당 앱 열기','Open app','アプリを開く')}<ArrowRight size={16}/>
+  </button>
+ </section>);
 }

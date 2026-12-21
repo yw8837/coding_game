@@ -25,6 +25,13 @@
 .quest-evidence{flex:0 0 auto}.quest-proof-status{font-size:11px;line-height:1.5;margin:6px 0;color:#e3d2a9}
 .quest-trail ol{list-style:none;padding:0;margin:4px 0}.quest-trail li{display:flex;align-items:center;gap:7px;padding:5px 0;font-size:11px}.quest-trail li>small{margin-left:auto;font-size:10px}.quest-trail li.active{color:var(--mint)}.quest-trail li.done{color:#cfe3da}
 .quest-current>strong{display:block;font-size:14px;line-height:1.5}.quest-current>small{font-size:11px;color:var(--mint)}
+.pc-compact-quest .quest-current[data-guided=true]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;max-height:115px;overflow:auto}
+.pc-compact-quest .quest-current[data-guided=true]>small{display:none}
+.pc-compact-quest .quest-current[data-guided=true] .quest-target{margin:0!important;align-self:center}
+.pc-compact-quest .quest-current[data-guided=true] .quest-goal{grid-column:1/-1;font-size:12px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.quest-compact .quest-campaign{flex:none;line-height:1.5}
+.quest-compact .quest-campaign>summary{color:#b9e4cf}
+@media(max-height:540px){.pc-compact-quest .quest-current[data-guided=true]{max-height:85px}}
 .quest-ribbon-compact .quest-help p{margin:5px 0}.quest-compact .quest-chapter{margin:0;font-size:11px}
 .quest-compact .sidebar-reward{margin:0}.quest-campaign{margin-top:auto}
 @media(prefers-reduced-motion:reduce){.quest-compact .desk-progress span,.quest-trail li{transition:none;animation:none}}

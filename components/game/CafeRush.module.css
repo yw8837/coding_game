@@ -54,6 +54,13 @@
 .hints summary { width:fit-content; color:#efdbb1; }
 .hints p { margin:4px 0 0; font-size:13px; color:#e9ddd1; }
 .hints code { display:block; color:var(--green); font-size:12px; margin-top:6px; }
+.outcome { display:grid; align-items:center; }
+.outcome[data-bus=true] { grid-template-columns:minmax(0,1fr) clamp(220px,31cqw,320px); column-gap:14px; }
+.localTime { display:inline-block; margin-inline-start:8px; padding:1px 6px; border-radius:4px; background:#22374b; color:#ffdfad; }
+@container (max-width:690px) {
+ .outcome[data-bus=true] { grid-template-columns:minmax(0,1fr); }
+ .localTime { margin-inline-start:0; }
+}
 .result { flex-wrap:wrap; min-height:47px; gap:6px 18px; margin-top:7px; font:13px var(--mono); color:#cbd5e1; }
 .result b { font-weight:600; color:var(--bean); font-size:15px; }
 .result strong { color:#f7e7c1; }

@@ -2,8 +2,27 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,act,projectFiles,apiRequest,runCodeChecks,sourceHash} from './engine.ts';
 import {assist} from './assisted.ts';
-import {coachStage,coachRepair} from './coach.ts';
+import {coachStage,coachRepair,COACH_COPY,type CoachStage} from './coach.ts';
+import {coachCue} from './coach-cue.ts';
 import {coachDraftEdit} from './coach-edit.ts';
+
+test('each café task suggests an action in the chosen language without filling in the answer',()=>{
+ const stages=Object.keys(COACH_COPY) as CoachStage[];
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const cue=(stage:CoachStage,mission=0,served=0)=>coachCue(stage,mission,served)[lang];
+  const labels=stages.map(stage=>cue(stage));
+  assert.equal(new Set(labels).size,stages.length);
+  for(const label of labels){
+   assert.ok(label.trim() && label.length<=102,label);
+   assert.doesNotMatch(label,/100%|\.menu-grid|price\s*\*|SAVE_ORDERS|\/api\/menu|<h1>|return /);
+   if(lang!=='ko')assert.doesNotMatch(label,/[가-힣]/);
+   if(lang==='zh')assert.match(label,/[\p{Script=Han}]/u);
+  }
+  assert.notEqual(cue('inspect',0),cue('inspect',1));
+  assert.notEqual(cue('serve',1,0),cue('serve',1,1));
+  assert.equal(new Set([0,1,2].map(m=>cue('trial',m))).size,3);
+ }
+});
 
 test('the beginner route is derived from real files and preserves edits outside a selected token',()=>{
  let s=assist(createGame(),'prepare');assert.equal(coachStage(s),'inspect');

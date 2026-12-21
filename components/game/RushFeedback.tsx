@@ -51,7 +51,7 @@ export function RushTrace({lang,night,focus,score,showReply}:{lang:Language;nigh
     {' + '}{c('배달','walk','配達','配送')[lang]} {ticket.walk} = {ticket.arrival}
    </span>:<>{ticket.start} + {ticket.cups} + {ticket.walk} = {ticket.arrival}</>}
   </span>
-  {before&&before.arrival!==ticket.arrival?<span data-testid="rush-arrival">{arrival} · {previous} {before.arrival} → {ticket.arrival}</span>
+  {before&&before.arrival!==ticket.arrival?<span data-testid="rush-arrival">{arrival} · {previous} {before.arrival} → {ticket.arrival} / {ticket.due}</span>
    :<span>{arrival} {ticket.arrival} / {ticket.due}</span>}
   {rescued&&showReply&&<span data-testid="rush-reply"><MessageCircle size={14} aria-hidden="true"/>{(night?nightReplies:replies)[ticket.stop][lang]}</span>}
  </div>;
