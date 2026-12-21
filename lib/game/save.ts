@@ -1,5 +1,6 @@
 import {z} from 'zod/v3';
 import type {GameState} from './engine.ts';
+import {MISSIONS} from './content.ts';
 import {createGameplay} from './gameplay.ts';
 import {createPractice,PRACTICE_IDS} from './practice.ts';
 import {careerSchema} from './career-save.ts';
@@ -45,6 +46,14 @@ export function readSave(raw:string):GameState {
  if(legacy&&raw.length>MAX_LEGACY_SAVE_CHARS)throw new Error('Save too large');
  const state=schema.parse(data) as GameState;
  if(legacy)migrateLegacyStudioWorkspace(state);
+ // Old saves keep the original caption as the key for each measured layout check.
+ // Rename only those two labels. Never infer a pass from the new wording.
+ if(state.tests?.mission===0){
+  for(const check of state.tests.checks){
+   if(check.name==='360px에서 메뉴를 숨김 없이 표시')check.name=MISSIONS[0].checkNames[1];
+   if(check.name==='PC에서도 메뉴 3개 표시')check.name=MISSIONS[0].checkNames[2];
+  }
+ }
  if(JSON.stringify(state).length>MAX_SAVE_CHARS)throw new Error('Save too large after migration');
  validateCareer(state);validateLabSave(state.gameplay.lab);validateLabWorkspace(state);return state;
 }

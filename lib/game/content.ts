@@ -13,7 +13,7 @@ export const INITIAL_FILES: Record<string,string> = {
 };
 
 export const MISSIONS = [
- {id:0,number:'01',title:'내 첫 홈페이지',subtitle:'휴대폰과 PC에서 메뉴가 보이게 만들기',client:'지우 · 모노 카페',subject:'카페 이름을 넣고 화면을 맞춰 주세요',body:'손님이 다른 카페인 줄 알고 나갔대요. 모노 카페 이름이 보이고, 작은 휴대폰에서도 옆으로 밀지 않고 음료 세 가지를 모두 주문할 수 있게 해 주세요. PC에서는 세 가지를 한 줄에 보고 싶어요.',reward:350,xp:120,badge:'첫 배포',skills:['터미널 첫걸음','HTML 제목','CSS 너비','첫 커밋'],file:'index.html',checkNames:['큰 제목에 모노 카페 표시','360px에서 메뉴를 숨김 없이 표시','PC에서도 메뉴 3개 표시']},
+ {id:0,number:'01',title:'내 첫 홈페이지',subtitle:'휴대폰과 PC에서 메뉴가 보이게 만들기',client:'지우 · 모노 카페',subject:'카페 이름을 넣고 화면을 맞춰 주세요',body:'손님이 다른 카페인 줄 알고 나갔대요. 모노 카페 이름이 보이고, 작은 휴대폰에서도 옆으로 밀지 않고 음료 세 가지를 모두 주문할 수 있게 해 주세요. PC에서는 세 가지를 한 줄에 보고 싶어요.',reward:350,xp:120,badge:'첫 배포',skills:['터미널 첫걸음','HTML 제목','CSS 너비','첫 커밋'],file:'index.html',checkNames:['큰 제목에 모노 카페 표시','휴대폰 360px · 옆으로 밀지 않고 음료 3개 주문','PC · 음료 3개를 한 줄에 배치']},
  {id:1,number:'02',title:'영수증에 찍힌 4,503원',subtitle:'첫 손님이 남긴 버그 제보',client:'지우 · 모노 카페',subject:'커피 3잔이 4,503원이래요',body:'메뉴가 잘 보여서 첫 주문이 들어왔어요! 그런데 한 잔에 4,500원인 커피를 세 잔 담았더니 4,503원이래요. 다른 가격이나 수량도 확인해 주세요. 마지막 한 잔까지 빼면 결제할 돈도 없어야 해요.',reward:500,xp:180,badge:'버그 헌터',skills:['JavaScript','함수 · 연산','테스트','변경 기록'],file:'app.js',checkNames:['4,500원 × 3잔 = 13,500원','5,000원 × 2잔 = 10,000원','0잔 주문 = 0원','1잔 주문 = 메뉴 가격']},
  {id:2,number:'03',title:'주방에 오지 않은 주문',subtitle:'메뉴와 주문을 API로 연결하기',client:'지우 · 모노 카페',subject:'새 주문 API를 열어 주세요',body:'손님 휴대폰에서는 메뉴를 찾을 수 없대요. 주문은 성공했다고 나오는데 주방 주문함이 비어 있어요. 메뉴와 주문서가 각각 어디까지 오는지 확인해 주실래요? 수리가 끝나면 카페 서버로 직접 주문을 보내 주세요.',reward:750,xp:260,badge:'서버 온라인',skills:['Python 설정','HTTP · API','Ubuntu','서버 로그'],file:'server.py',checkNames:['서버의 GET /api/menu → 200','POST /api/orders → 201','주문 기록에 요청 데이터 보관']},
 ];

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,runCommand,projectFiles,sourceHash} from './engine.ts';
 import {failedMissionChecks} from './check-feedback.ts';
+import {readSave} from './save.ts';
+import {lessonFacts} from './lesson.ts';
+import {MISSIONS} from './content.ts';
 
 function prepared(){
  let state=createGame();
@@ -22,6 +25,24 @@ test('failed checks retain the explanation and point to the actual HTML or CSS f
  ]);
  state.tests!.checks[2].passed=false;
  assert.equal(failedMissionChecks(state)[2].file,'style.css');
+});
+
+test('a player resuming the old 360px challenge keeps the tested result and sees the new criteria',()=>{
+ const state=prepared();
+ const saved=state.tests!;
+ saved.checks[1].name='360px에서 메뉴를 숨김 없이 표시';
+ saved.checks[2].name='PC에서도 메뉴 3개 표시';
+ for(const phonePassed of [false,true]){
+  saved.checks[1].passed=phonePassed;
+  const resumed=readSave(JSON.stringify(state));
+  assert.equal(resumed.tests!.hash,saved.hash);
+  assert.deepEqual(resumed.tests!.checks.slice(1).map(c=>c.name),MISSIONS[0].checkNames.slice(1));
+  assert.equal(lessonFacts(resumed).size,phonePassed);
+  assert.equal(lessonFacts(resumed).trial,false);
+  assert.equal(resumed.tests!.checks[0].name,'Heading');
+  assert.equal(resumed.tests!.checks[1].detail,'360px / 984px');
+  assert.deepEqual(resumed.completed,[]);
+ }
 });
 
 test('a menu-first repair leads with its own failing checks without changing test evidence',()=>{

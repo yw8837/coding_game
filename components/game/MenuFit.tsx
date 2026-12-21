@@ -26,11 +26,17 @@ function MenuFitNote({fit}:{fit:MenuInspection}){
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const {room}=fit.phone;
  if(fit.overflow&&room&&room.available>0&&room.grid>room.available){
-  const {left,right,available,grid}=room;
+  const {left,right,available,grid,start,end}=room;
+  const atEdge=start>0&&start+grid===end&&end===fit.phone.scrollWidth;
   const insets=left+right===fit.phone.width-available&&left+right>0;
-  return <>{insets?tr('여백을 빼면','After padding','余白を引くと','扣除内边距后'):tr('메뉴 자리','Space for menu','メニューの枠','菜单可用宽度')}{' '}
+  return <>
+   {atEdge&&<span className={styles.cause} data-testid="menu-fit-edge">
+    {tr('메뉴 오른쪽 끝','Right edge of menu','メニューの右端','菜单右边缘')}{' '}
+    <b>{start} + {grid} = {end}px</b>{' > '}{tr('화면','screen','画面幅','屏幕宽度')} {fit.phone.width}px
+   </span>}
+   {insets?tr('여백을 빼면','After padding','余白を引くと','扣除内边距后'):tr('메뉴 자리','Space for menu','メニューの枠','菜单可用宽度')}{' '}
    <b data-testid="menu-fit-space">{insets&&`${fit.phone.width} − ${left} − ${right} = `}{available}px</b>
-   {' · '}{tr('현재 메뉴','Menu','今のメニュー','当前菜单')} <b>{grid}px</b>
+   {atEdge?null:<> · {tr('현재 메뉴','Menu','今のメニュー','当前菜单')} <b>{grid}px</b></>}
   </>;
  }
  if(fit.overflow)return <>{tr('화면보다 넓은 부분을 찾아보세요.','Look for content wider than the screen.','画面より幅が広い部分を探そう。','检查哪里比屏幕更宽。')} {fit.phone.scrollWidth}px &gt; {fit.phone.width}px</>;

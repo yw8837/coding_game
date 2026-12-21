@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {CafePhoneWidth} from '@/lib/game/preview';
 import {useMenuInspection} from './MenuFit';
 import styles from './MenuFit.module.css';
@@ -13,12 +13,19 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const screen=useRef<HTMLDivElement>(null);
  const fit=useMenuInspection(html,css,width);
+ const [drink,setDrink]=useState(0);
+ const drinks=fit?.phone.boxes;
+ const canBrowse=focusMenu&&drinks?.length===3&&drinks.every(box=>box.height>0);
+ const target=canBrowse?drinks[drink]:undefined;
  // Keep the last picture position while the next draft is being measured.
  // Move the picture, never the player's focus or the surrounding window.
  useEffect(()=>{
   if(!focusMenu)screen.current?.style.setProperty('--phone-offset','0px');
-  else if(fit&&fit.phone.menuTop!==null)screen.current?.style.setProperty('--phone-offset',Math.max(0,fit.phone.menuTop-24)+'px');
- },[fit,focusMenu]);
+  else if(fit){
+   const top=target?.top??fit.phone.menuTop??0;
+   screen.current?.style.setProperty('--phone-offset',Math.max(0,top-12)+'px');
+  }
+ },[fit,focusMenu,target]);
  useEffect(()=>{
   const el=screen.current;
   if(!el)return;
@@ -36,7 +43,7 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
    <span>{label}</span>
    <div role="group" aria-label={tr('휴대폰 폭 바꿔 보기','Try a different phone width','スマホの幅を変えてみる','切换手机宽度')}>
     {([320,360,414] as const).map(size=><button type="button" key={size} data-testid={'phone-width-'+size}
-     aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客 ','顾客 '):''}{size}px</button>)}
+     aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客様 ','顾客 '):''}{size}px</button>)}
    </div>
   </div>:<span>{label} · {width}px</span>}
   {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>
@@ -45,8 +52,16 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
     :fit.visible?tr('메뉴 이름과 주문 버튼이 화면 안에 들어왔어요.','Drink names and order buttons now fit the screen.','商品名と注文ボタンが画面に収まりました。','饮品名称和下单按钮已完整显示。')
     :tr('화면 끝까지 음료 이름과 주문 버튼을 확인해요.','Check every drink name and order button at the edge.','端まで商品名と注文ボタンを確認しよう。','请检查屏幕边缘的饮品名称和下单按钮。')}
   </p>}
+  {canBrowse&&<div className={styles.drinkRail} role="group" data-testid="phone-drinks"
+   aria-label={tr('메뉴에서 음료 찾아보기','Find a drink on the menu','メニューでドリンクを探す','查看菜单上的饮品')}>
+   {drinks.map((box,i)=>{
+    const name=box.name||tr('음료','Drink','ドリンク','饮品')+' '+(i+1);
+    return <button key={i} type="button" title={name} data-testid={'phone-drink-'+i}
+     aria-pressed={i===drink} onClick={()=>setDrink(i)}>{name}</button>;
+   })}
+  </div>}
   <div className={'coach-phone-viewport '+styles.viewport} ref={screen} data-menu-focused={focusMenu&&!!fit}>
-   <iframe className={'coach-saved-preview '+(focusMenu?styles.focusedPreview:'')} data-testid={initial?'customer-before-screen':'coach-saved-preview'}
+   <iframe key={focusMenu?drink:'page'} className={'coach-saved-preview '+(focusMenu?styles.focusedPreview:'')} data-testid={initial?'customer-before-screen':'coach-saved-preview'}
     style={{width,minWidth:width}} data-draft={draft} title={label} sandbox="" srcDoc={content}/>
    {focusMenu&&fit&&fit.overflow>0&&<div className={styles.edge} aria-hidden="true" data-testid="coach-overflow-edge"/>}
   </div>

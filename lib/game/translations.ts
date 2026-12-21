@@ -641,8 +641,8 @@ const additional=String.raw`
 커피 3잔이 4,503원이래요¦Three coffees cost 4,503 won?¦コーヒー3杯で4,503ウォン？
 새 주문 API를 열어 주세요¦Open the order API¦注文APIを使えるようにしてください
 큰 제목에 모노 카페 표시¦Show Mono Cafe in the heading¦見出しにモノカフェを表示
-360px에서 메뉴를 숨김 없이 표시¦Show all menu items at 360px¦360pxでメニューを隠さず表示
-PC에서도 메뉴 3개 표시¦Show all three items on desktop¦PCでも三つのメニューを表示
+휴대폰 360px · 옆으로 밀지 않고 음료 3개 주문¦Phone (360px) · Order all three drinks without scrolling sideways¦スマホ（360px）で横スクロールせずに3品を注文
+PC · 음료 3개를 한 줄에 배치¦Desktop · Place all three drinks in one row¦PCで3品を横一列に並べる
 4,500원 × 3잔 = 13,500원¦4,500 KRW × 3 cups = 13,500 KRW¦4,500ウォン × 3杯 = 13,500ウォン
 5,000원 × 2잔 = 10,000원¦5,000 KRW × 2 cups = 10,000 KRW¦5,000ウォン × 2杯 = 10,000ウォン
 0잔 주문 = 0원¦0 cups = 0 KRW¦0杯 = 0ウォン

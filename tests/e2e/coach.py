@@ -311,9 +311,13 @@ with sync_playwright() as pw:
             expect(source(p)).to_be_focused()
             assert source(p).input_value() == menu_original
             write(p, menu_original.replace('960px;', '360px;'))
+            # Both numbers from the customer's screenshot must have a visible origin.
+            expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('24 + 360 = 384px')
             expect(p.get_by_test_id('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
             click(p, 'phone-width-320')
             expect(p.get_by_test_id('menu-fit-space')).to_have_text('320 − 24 − 24 = 272px')
+            expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('24 + 360 = 384px')
+            expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('320px')
             click(p, 'coach-source-test')
             expect(p.get_by_test_id('phone-width-360')).to_have_attribute('aria-pressed', 'true')
             assert len(state(p)['tests']['checks']) == 3
@@ -346,6 +350,23 @@ with sync_playwright() as pw:
             click(p, 'phone-width-360')
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.locator('.coach-file-state')).to_have_attribute('data-dirty', 'true')
+            expect(p.get_by_test_id('menu-fit-edge')).to_have_count(0)
+            # Visit actual drinks on the same unsaved draft without changing files or earning progress.
+            before_browse = state(p)
+            draft_before_browse = source(p).input_value()
+            for card_index in (1, 2, 0):
+                tab = p.get_by_test_id(f'phone-drink-{card_index}')
+                tab.click()
+                expect(tab).to_have_attribute('aria-pressed', 'true')
+                expect(tab).to_be_focused()
+                card = p.frame_locator('[data-testid="coach-saved-preview"]').locator('.menu-card').nth(card_index)
+                expect(card.locator('h2')).to_have_text(tab.inner_text())
+                expect(card.locator('h2')).to_be_in_viewport(ratio=0.98)
+                expect(card.locator('.order-button')).to_be_in_viewport(ratio=0.95)
+                if card_index == 2:
+                    p.screenshot(path=str(out / f'{lang}-third-drink.png'), animations='disabled')
+            assert state(p) == before_browse
+            assert source(p).input_value() == draft_before_browse
             p.screenshot(path=str(out / f'{lang}-menu-repaired.png'))
             # Full code opens the saved version of the same file and leaves the repair draft intact.
             draft = source(p).input_value()

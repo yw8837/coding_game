@@ -1,15 +1,17 @@
 /** The content area excludes the parent's padding. This is where percentages resolve. */
-export type MenuRoom={available:number;grid:number;left:number;right:number};
+export type MenuRoom={available:number;grid:number;left:number;right:number;start:number;end:number};
 export type MenuIssue='overflow'|'hidden'|'target'|'overlap'|'row'|'narrow'|null;
 
 export function menuRoom(grid:Element|null,win:Window):MenuRoom|null {
  const parent=grid?.parentElement;
  if(!grid||!parent)return null;
  const style=win.getComputedStyle(parent);
+ const bounds=grid.getBoundingClientRect();
  const left=parseFloat(style.paddingLeft)||0,right=parseFloat(style.paddingRight)||0;
  return {
   available:Math.max(0,Math.round(parent.clientWidth-left-right)),
-  grid:Math.round(grid.getBoundingClientRect().width),
+  grid:Math.round(bounds.width),
+  start:Math.round(bounds.left),end:Math.round(bounds.right),
   left:Math.round(left),right:Math.round(right),
  };
 }
