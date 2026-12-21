@@ -1,6 +1,6 @@
 'use client';
 import {authoredDiagnostic} from '@/lib/game/authored-diagnostic';
-import {authoredRepairFile} from '@/lib/game/release-guidance';
+import {authoredRepairTarget} from '@/lib/game/release-guidance';
 import {localizedCopy} from '@/lib/game/zh';
 import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useLanguage} from '@/lib/game/i18n';
@@ -144,8 +144,8 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    editorPane.current?.querySelector('textarea')?.scrollIntoView({block:'nearest'});
   });
  };
- const showRepair=(id:string)=>{
-  const name=authoredRepairFile(evaluation,id);
+ const showRepair=(id:string,target:ReturnType<typeof authoredRepairTarget>)=>{
+  const name=target.file;
   const issue=id==='title'?evaluation.preview.authored?.listIssue:undefined;
   if(issue==='missingSlot'){findCatalogSpot();return;}
   setExpanded(false);
@@ -161,26 +161,33 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     pane.querySelector('.project-images')?.scrollIntoView({block:'nearest'});
     return;
    }
-   const source=files[name]??'';
-   const pattern=issue==='empty'?/"listRules"/:issue==='extraSlot'?/data-app\s*=\s*["']catalog["']/i:name==='index.html'?(id==='items'?/<main\b/i:/<h1\b/i)
-    :name==='style.css'?/\b(?:max-)?width\s*:/i
-    :name==='project.json'?/"(?:description|items)"/:id==='route'?/"route"/:/"saveRequests"/;
-   const start=Math.max(0,source.search(pattern));
-   smart.current?.select(start,start);
+   smart.current?.select(target.start,target.end);
    pane.querySelector('textarea')?.scrollIntoView({block:'nearest'});
   });
+ };
+ const repairLabel=({file,line}:ReturnType<typeof authoredRepairTarget>)=>{
+  if(file==='assets.json')return tr('이미지 확인','Review images','画像を確認','检查图片');
+  return file+' · '+(line
+   ?tr(line+'행 수정','Edit line '+line,line+'行目を修正','修改第 '+line+' 行')
+   :tr('수정하러 가기','Open to edit','修正に移る','前往修改'));
  };
  const checkFeedback=(id:string,passed:boolean,actual:string)=>{
   if(passed)return ['title','route'].includes(id)?actual:tr('확인됨','Verified','確認済み');
   const listIssue=evaluation.preview.authored?.listIssue;
+  const page=evaluation.preview.authored;
+  if(id==='title'&&page?.projectValid){
+   if(!page.htmlValid)return tr('먼저 HTML 구조를 고치면 제목과 본문을 확인할 수 있어요.','Fix the HTML first so the title and story can be checked.','先に HTML の構造を直すと、タイトルと本文を確認できます。','先修复 HTML 结构，再检查标题和正文。');
+   if(page.storyIssue==='body')return tr('제목이 바뀌었어요. 이제 소개를 쓰거나 직접 고른 사진을 넣어 보세요.','Your title is in place. Add your own introduction or a photo.','タイトルが変わりました。次は紹介文を書くか、自分で選んだ写真を入れましょう。','标题已修改。接下来写一段介绍，或添加自己选的照片。');
+   return tr('h1 안에 내 작품의 이름을 적어 보세요.','Give your project a name inside h1.','h1 の中にあなたの作品名を書いてください。','把自己的作品名称写在 h1 里。');
+  }
   if(id==='title'&&listIssue){
    if(listIssue==='empty')return tr('목록이 비었어요. project.json에서 분류를 확인하거나 listRules를 지워 보세요.','The list is empty. Check the category in project.json or remove listRules.','一覧が空です。project.json の分類を確認するか、listRules を外してください。','列表为空。请检查 project.json 中的分类或删除 listRules。');
    return format==='website'
     ?tr('index.html에 <section data-app="catalog"></section>을 넣거나 목록 규칙을 해제하세요.','Put <section data-app="catalog"></section> in index.html or clear your list rules.','index.html に <section data-app="catalog"></section> を置くか、一覧のルールを解除してください。','请在 index.html 添加 <section data-app="catalog"></section> 或清除列表规则。')
     :tr('웹앱의 index.html에서는 catalog 대신 items로 목록을 표시하세요.','Use items for the list in your web app’s index.html. Remove catalog.','ウェブアプリの index.html の一覧には catalog ではなく items を使います。','请删除 catalog，用 items 在网页应用的 index.html 中展示列表。');
   }
-  if(id==='title')return !evaluation.preview.authored?.projectValid?tr('project.json 형식을 확인하세요. format·version·language는 유지하고 description에 목적을 적습니다.','Check project.json. Keep format, version and language; describe the purpose in description.','project.jsonの形式を確認してください。format・version・languageを維持し、descriptionに目的を書きます。'):tr('예시 제목을 내 제목으로 바꾸고, 소개나 사진을 담아 주세요.','Choose your own title and add some text or a photo.','自分のタイトルに変え、紹介や写真を入れてください。');
-  if(id==='html')return tr('index.html의 태그 짝과 이미지 경로를 확인하세요. 자세한 원인은 아래 진단에서 볼 수 있어요.','Check matching tags and image references in index.html. The diagnostic below gives more detail.','index.htmlのタグの対応と画像の参照を確認してください。下の診断に詳しい理由があります。');
+  if(id==='title')return tr('project.json 형식을 확인하세요. format·version·language는 유지하고 description에 목적을 적습니다.','Check project.json. Keep format, version and language; describe the purpose in description.','project.jsonの形式を確認してください。format・version・languageを維持し、descriptionに目的を書きます。','检查 project.json 的格式。保留 format、version 和 language，并在 description 中说明用途。');
+  if(id==='html')return tr('index.html에서 가장 안쪽 태그부터 닫고, 사진은 불러온 이미지 ID로 연결하세요.','Close the innermost tag first. For photos, use the ID of an imported image in index.html.','index.html では内側のタグから順に閉じ、写真には読み込んだ画像の ID を使いましょう。','请在 index.html 中先闭合最内层的标签，图片要使用已导入的资源 ID。');
   if(id==='width')return tr('style.css의 문법과 너비를 확인하세요. 작은 화면에도 맞는 %·max-width·flex/grid 배치를 써 보세요.','Check CSS syntax and widths. Try percentage widths, max-width and flex/grid layouts that fit small screens.','CSSの文法と幅を確認してください。%・max-width・flex/gridで小さい画面にも合わせましょう。');
   if(id==='assets')return tr('이미지 파일이나 용량을 확인하세요. 같은 큰 사진을 반복 배치하면 내보내기 용량을 넘을 수 있어요.','Check image files and size. Repeating large photos can exceed the export limit.','画像のファイルと容量を確認してください。大きな写真を繰り返すと書き出し容量を超えることがあります。');
   if(id==='items')return tr('project.json에 소개와 목록을 적고 HTML에 data-app="items"와 data-app="inquiry" section을 두세요.','Write your description and items in project.json, and add sections with data-app="items" and data-app="inquiry" to HTML.','project.jsonに紹介と一覧を書き、HTMLにdata-app="items"とdata-app="inquiry"のsectionを置いてください。');
@@ -254,7 +261,22 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
       </>}
      </div>
     </div>
-    {checked&&<ul>{evaluation.checks.map(check=><li key={check.id} data-passed={check.passed}><strong>{check.passed?'✓':'!'} {check.title[lang]}</strong><span>{checkFeedback(check.id,check.passed,check.actual)}</span>{!published&&!check.passed&&<button className="outline-button small" type="button" data-testid={'project-repair-'+check.id} onClick={()=>showRepair(check.id)}>{check.id==='assets'?tr('이미지 확인','Review images','画像を確認','检查图片'):authoredRepairFile(evaluation,check.id)+' · '+tr('수정하러 가기','Open to edit','修正に移る','前往修改')}</button>}{!check.passed&&<details><summary>{tr('기술 진단 보기','View technical diagnostic','技術的な診断を見る')}</summary><code>{check.id==='title'&&check.actual===evaluation.preview.title?check.actual:authoredDiagnostic(check.actual,lang)}</code></details>}</li>)}</ul>}
+    {checked&&<ul>{evaluation.checks.map(check=>{
+     const target=!published&&!check.passed?authoredRepairTarget(evaluation,files,check.id):null;
+     const diagnostic=check.id==='title'&&check.actual===evaluation.preview.title?check.actual:authoredDiagnostic(check.actual,lang);
+     const feedback=checkFeedback(check.id,check.passed,check.actual);
+     const specific=!check.passed&&['html','width','assets'].includes(check.id)&&diagnostic.length<180;
+     return <li key={check.id} data-passed={check.passed}>
+      <strong>{check.passed?'✓':'!'} {check.title[lang]}</strong>
+      <span>{specific?diagnostic:feedback}</span>
+      {target&&<button className="outline-button small" type="button" data-testid={'project-repair-'+check.id}
+       onClick={()=>showRepair(check.id,target)}>{repairLabel(target)}</button>}
+      {!check.passed&&diagnostic!==feedback&&<details>
+       <summary>{specific?tr('수정 방법','How to fix it','直し方','修复方法'):tr('기술 진단 보기','View technical diagnostic','技術的な診断を見る','查看技术诊断')}</summary>
+       {specific?<span>{feedback}</span>:<code>{diagnostic}</code>}
+      </details>}
+     </li>;
+    })}</ul>}
     <p>{tr('반응형 CSS 규칙을 검사합니다. 글자 잘림과 원하는 배치는 360px·넓은 미리보기에서 직접 확인하세요.','Checks cover responsive CSS rules. Inspect the 360px and wide previews for clipped text and the layout you want.','レスポンシブCSSの規則を検査します。文字の切れや配置は360pxと広いプレビューで確認してください。')}</p>
    </section>
    {studio&&work&&<section className="authored-history"><h3>{tr('내 버전 기록','My snapshots','自分の版の記録')}</h3><StudioStamp entries={requests} id={snapshotId}/>

@@ -141,6 +141,11 @@ async function author(kind,language){
  await page.getByTestId('project-repair-title').click();
  await until(()=>page.getByTestId('project-file-index.html').getAttribute('aria-pressed').then(v=>v==='true'));
  await until(()=>page.getByTestId(contract.editor).locator('textarea').evaluate(el=>document.activeElement===el));
+ const starterSelection=await page.getByTestId(contract.editor).locator('textarea').evaluate(el=>({
+  selected:el.value.slice(el.selectionStart,el.selectionEnd),before:el.value.slice(0,el.selectionStart)
+ }));
+ assert.equal(starterSelection.selected,{ko:'내 프로젝트',en:'My project',ja:'私のプロジェクト',zh:'我的项目'}[language]);
+ assert.match(starterSelection.before,/<h1>$/);
  current.untouchedBlockedAndFileJump=true;
  current.title={ko:'내 작은 기록과 사진',en:'My small stories and photos',ja:'私の小さな記録と写真',zh:'我的随笔与照片'}[language]+' · '+kind;
  current.note={ko:'내가 작성한 소개입니다. 친구들과 이 화면을 나눕니다.',en:'This is an introduction I wrote. I am sharing this page with friends.',ja:'自分で書いた紹介です。この画面を友人と共有します。',zh:'我想用自己做的网页跟朋友分享旅行见闻。'}[language];

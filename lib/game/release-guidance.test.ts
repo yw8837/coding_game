@@ -14,6 +14,17 @@ function start(format:AuthoredFormat,language:'ko'|'en'|'ja'|'zh',starter?:'deli
  return act(s,{type:'career-release-start',format,language,starter});
 }
 
+test('a broken document blocks title checks, so the quest points to the cause first',()=>{
+ let s=start('website','ja');
+ s=act(s,{type:'career-release-edit',file:'index.html',content:'<main><h1>River</h1><p>Water</article></main>'});
+ s=act(s,{type:'career-release-test'});
+ assert.match(questProgress(s).evidence!.en,/index\.html · HTML structure/);
+ assert.match(currentTask(s).localized!.detail.ja,/HTML構造/);
+ s=act(s,{type:'career-release-edit',file:'index.html',content:'<main><h1>River</h1></main>'});
+ s=act(s,{type:'career-release-test'});
+ assert.match(questProgress(s).evidence!.en,/My title and story/);
+});
+
 for(const lang of ['ko','en','ja','zh'] as const)for(const format of ['website','webapp'] as const){
  test(`${lang} ${format}: explain the selected product, count only live checks and keep test, build and release distinct`,()=>{
   let s=start(format,lang);

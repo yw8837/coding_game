@@ -482,9 +482,42 @@ def publish(p,w,lang):
 <h2>Mono Cafe</h2><p>Coffee and a seat on the corner.</p>
 <h2>Workshop</h2><p>Make something with a neighbor.</p></main></body></html>"""
     css='body { margin: 0; font-family: system-ui; } .walks { width: 100%; max-width: 960px; padding: 20px; box-sizing: border-box; }'
-    for file,content in [('index.html',html),('style.css',css)]:
+    # Two independent errors. The second rule, not the earlier valid width, needs attention.
+    bad_html=html.replace('corner.</p>', 'corner.</article>')
+    bad_css=css+'\n/* ☕ */\n@media (max-width: 520px) {\n  p { colro: teal; }\n}'
+    for file,content in [('index.html',bad_html),('style.css',bad_css)]:
         get('project-file-'+file).click()
         get('project-editor').locator('textarea').fill(content)
+    get('project-test').click()
+    wait_saved(p,'release.proof.passed',False)
+    expect(get('release-build')).to_be_disabled()
+    expect(get('project-repair-width')).to_contain_text('style.css')
+    expect(get('project-repair-width')).to_contain_text('4')
+    matched_tags=get('project-repair-html').locator('..').locator(':scope > span')
+    expect(matched_tags).to_contain_text('<p>')
+    expect(matched_tags).to_contain_text('</article>')
+    expect(matched_tags).to_contain_text({'ja':'閉じる前','ko':'열려','en':'still open','zh':'尚未闭合'}[lang])
+    expect(get('authored-release')).to_contain_text({
+        'ja':'CSS プロパティ','ko':'CSS 속성','en':'Unsupported CSS property','zh':'CSS 属性'
+    }[lang])
+    p.screenshot(path=str(out/f'{lang}-project-two-errors.png'),animations='disabled')
+    for issue,file,wrong,right,original in [
+        ('html','index.html','</article>','</p>',bad_html),
+        ('width','style.css','colro','color',bad_css),
+    ]:
+        get('project-repair-'+issue).click()
+        expect(get('project-file-'+file)).to_have_attribute('aria-pressed','true')
+        field=get('project-editor').locator('textarea')
+        expect(field).to_be_focused()
+        assert field.evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)')==wrong
+        assert field.input_value()==original
+        p.keyboard.insert_text(right)
+        expect(field).to_have_value(original.replace(wrong,right))
+        expect(get('release-build')).to_be_disabled()
+        if issue=='html':
+            get('project-test').click()
+            expect(get('project-repair-html')).to_have_count(0)
+            expect(get('project-repair-width')).to_be_visible()
     get('project-test').click()
     wait_saved(p,'release.proof.passed',True)
     expect(get('release-build')).to_be_in_viewport(ratio=0.99)

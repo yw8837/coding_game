@@ -65,7 +65,7 @@ const messages: Record<string, Translation> = {
 };
 
 const details: readonly [string, Translation][] = [
-  ["Close HTML tags in order: ", {"ko":"마지막에 연 태그부터 순서대로 닫으세요. 확인할 태그 — ","ja":"内側のタグから順に閉じてください。確認するタグ：","zh":"请按嵌套顺序关闭标签："}],
+  ["No opening tag for ", {"ko":"여는 태그가 없는 닫는 태그예요 — ","ja":"対応する開始タグがありません — ","zh":"找不到与它对应的开始标签 — "}],
   ["Unsupported passive HTML tag: ", {"ko":"이 작품에서 쓸 수 없는 HTML 태그예요 — ","ja":"この作品では使えない HTML タグです：","zh":"不支持此 HTML 标签："}],
   ["Use a closing tag for ", {"ko":"닫는 태그가 필요해요 — ","ja":"終了タグを追加してください：","zh":"请补上结束标签："}],
   ["Unsupported or duplicate HTML attribute: ", {"ko":"지원하지 않거나 두 번 쓴 HTML 속성이에요 — ","ja":"使えないか、重複している HTML 属性です：","zh":"HTML 属性不受支持或重复："}],
@@ -80,6 +80,13 @@ export function authoredDiagnostic(message: string, language: string): string {
   if (language !== 'ko' && language !== 'ja' && language !== 'zh') return message;
   return message.split(' · ').map(part => {
     if (Object.hasOwn(messages, part)) return messages[part][language];
+    const pair=/^Found (<\/[a-z][a-z0-9]*>) while (<[a-z][a-z0-9]*>) is still open\.$/.exec(part);
+    if (pair) {
+      const [, closing, open]=pair;
+      if (language==='ko') return open+' 태그가 아직 열려 있는데 '+closing+'가 먼저 나왔어요.';
+      if (language==='ja') return open+' を閉じる前に '+closing+' が出てきました。';
+      return open+' 尚未闭合，就遇到了 '+closing+'。';
+    }
     for (const [prefix, translation] of details) {
       if (part.startsWith(prefix) && part.endsWith('.')) return translation[language] + part.slice(prefix.length, -1);
     }

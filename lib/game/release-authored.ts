@@ -1,5 +1,5 @@
 import {authoredDiagnostic} from './authored-diagnostic.ts';
-import {authoredWidthsFit,type AuthoredLayoutRule} from './authored-css-layout.ts';
+import {authoredWidthFailure,cssSourceSpan,type AuthoredLayoutRule,type SourceSpan} from './authored-css-layout.ts';
 import authoredRuntime from '../../desktop/authored-runtime.json' with {type:'json'};
 export const AUTHORED_RUNTIME=authoredRuntime.source;
 export const AUTHORED_RUNTIME_SHA256=authoredRuntime.sha256;
@@ -104,22 +104,44 @@ const TAGS=new Set('html head body title meta link main header footer nav sectio
 const VOID=new Set(['meta','link','img','br','hr']);
 const ATTRIBUTES=new Set(['id','class','title','lang','dir','role','aria-label','aria-labelledby','aria-describedby','aria-hidden','data-app','alt','src','width','height','loading','href','rel','charset','name','content','datetime','open']);
 const textEntities=(value:string)=>value.replace(/&(#x[0-9a-f]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);/gi,(_,entity:string)=>{if(entity[0]==='#'){const n=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):'';}return ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '} as Record<string,string>)[entity.toLowerCase()];});
-type HtmlResult={valid:boolean;bodyHtml:string;title:string;text:string;widgets:Set<string>;diagnostics:string[]};
+type HtmlResult={valid:boolean;bodyHtml:string;title:string;text:string;widgets:Set<string>;diagnostics:string[];issueSpan?:SourceSpan};
 /** Strict tokenization plus canonical serialization. No original markup reaches the browser. */
 function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResult{
- const bad=(message:string):HtmlResult=>({valid:false,bodyHtml:'',title:'',text:'',widgets:new Set(),diagnostics:[message]});
+ let token:SourceSpan|undefined;
+ const bad=(message:string):HtmlResult=>({valid:false,bodyHtml:'',title:'',text:'',widgets:new Set(),diagnostics:[message],issueSpan:token});
  if(!safeText(source,20000))return bad('index.html must fit within 20,000 characters.');
  let position=0,html='',title='',text='',inHead=false,inTitle=false,bodySeen=false,bodyClosed=false;const stack:string[]=[],widgets=new Set<string>();
  while(position<source.length){
   if(source[position]!=='<') {const end=source.indexOf('<',position),value=textEntities(source.slice(position,end<0?source.length:end));if(inTitle)title+=value;else if(!inHead){html+=escape(value);text+=value+' ';}position=end<0?source.length:end;continue;}
+  const marker=/^<\/?[a-z0-9-]+>?|^<!--/i.exec(source.slice(position));
+  token={start:position,end:position+(marker?.[0].length??1)};
   if(source.startsWith('<!--',position)){const end=source.indexOf('-->',position+4);if(end<0)return bad('Close the HTML comment with -->.');position=end+3;continue;}
   const doctype=/^<!doctype\s+html\s*>/i.exec(source.slice(position));if(doctype){if(position!==source.search(/\S/))return bad('Place the HTML doctype at the start.');position+=doctype[0].length;continue;}
   const closing=/^<\/([a-z][a-z0-9]*)\s*>/i.exec(source.slice(position));
-  if(closing){const tag=closing[1].toLowerCase();if(stack.pop()!==tag)return bad('Close HTML tags in order: '+tag+'.');if(tag==='head')inHead=false;if(tag==='title')inTitle=false;if(tag==='body')bodyClosed=true;if(!['head','title','body','html'].includes(tag)&&!inHead)html+=`</${tag}>`;position+=closing[0].length;continue;}
+  if(closing){
+   const tag=closing[1].toLowerCase(),open=stack.pop();
+   token={start:position,end:position+closing[0].length};
+   if(!open)return bad('No opening tag for </'+tag+'>.');
+   if(open!==tag)return bad('Found </'+tag+'> while <'+open+'> is still open.');
+   if(tag==='head')inHead=false;
+   if(tag==='title')inTitle=false;
+   if(tag==='body')bodyClosed=true;
+   if(!['head','title','body','html'].includes(tag)&&!inHead)html+='</'+tag+'>';
+   position+=closing[0].length;
+   continue;
+  }
   const start=/^<([a-z][a-z0-9]*)/i.exec(source.slice(position));if(!start)return bad('Use ordinary HTML tags; escape a literal < as &lt;.');const tag=start[1].toLowerCase();if(!TAGS.has(tag))return bad('Unsupported passive HTML tag: '+tag+'.');position+=start[0].length;
   const attrs:Record<string,string>={};let finished=false;
   while(position<source.length){const whitespace=/^\s*/.exec(source.slice(position))![0];position+=whitespace.length;const end=/^\/?\>/.exec(source.slice(position));if(end){if(end[0]==='/>'&&!VOID.has(tag))return bad('Use a closing tag for '+tag+'.');position+=end[0].length;finished=true;break;}
-   if(!whitespace)return bad('Separate HTML attributes with spaces.');const attribute=/^([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+)))?/i.exec(source.slice(position));if(!attribute)return bad('Use quoted HTML attribute values.');const name=attribute[1].toLowerCase(),value=textEntities(attribute[2]??attribute[3]??attribute[4]??'');if(!ATTRIBUTES.has(name)||Object.hasOwn(attrs,name)||value.length>240||/[\x00-\x1f\x7f]/.test(value))return bad('Unsupported or duplicate HTML attribute: '+name+'.');attrs[name]=value;position+=attribute[0].length;
+   if(!whitespace)return bad('Separate HTML attributes with spaces.');
+   const attribute=/^([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`=<>]+)))?/i.exec(source.slice(position));
+   if(!attribute)return bad('Use quoted HTML attribute values.');
+   const name=attribute[1].toLowerCase(),value=textEntities(attribute[2]??attribute[3]??attribute[4]??'');
+   if(!ATTRIBUTES.has(name)||Object.hasOwn(attrs,name)||value.length>240||/[\x00-\x1f\x7f]/.test(value)){
+    token={start:position,end:position+name.length};
+    return bad('Unsupported or duplicate HTML attribute: '+name+'.');
+   }
+   attrs[name]=value;position+=attribute[0].length;
   }
   if(!finished)return bad('Close the HTML tag with >.');
   if(attrs.id==='authored-app-data')return bad('The id authored-app-data is reserved for the game-provided app runtime.');
@@ -140,7 +162,11 @@ function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResu
   if(!inHead&&!['html','body'].includes(tag))html+='<'+tag+Object.entries(attrs).map(([name,value])=>' '+name+'="'+escape(value)+'"').join('')+'>';
   if(html.length>MAX_AUTHORED_HTML_BYTES-20000)return bad('The rendered images and HTML are too large. Use each photo once, or import smaller images.');
  }
- if(stack.length)return bad('Close every HTML tag.');
+ if(stack.length){
+  token={start:source.length,end:source.length};
+  return bad('Close every HTML tag.');
+ }
+ token=undefined;
  // Body fragments also work, keeping standard HTML visible without mandatory boilerplate.
  const heading=/<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/.exec(html);if(!heading)return bad('Add an <h1> with your own project title.');const headingText=textEntities(heading[1].replace(/<[^>]*>/g,'')).trim();
  if(!headingText||headingText.length>120)return bad('Use a project title of 1–120 characters.');
@@ -149,17 +175,23 @@ function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResu
 
 const CSS_PROPERTIES=new Set('color background background-color font-family font-size font-weight font-style line-height letter-spacing text-align text-decoration text-transform white-space overflow-wrap word-break width max-width min-width height min-height max-height margin margin-top margin-right margin-bottom margin-left margin-block margin-inline padding padding-top padding-right padding-bottom padding-left padding-block padding-inline display flex flex-direction flex-wrap flex-grow flex-shrink flex-basis align-items align-content align-self justify-content gap row-gap column-gap grid-template-columns grid-template-rows grid-column grid-row border border-color border-width border-style border-top border-right border-bottom border-left border-radius box-shadow opacity box-sizing overflow overflow-x overflow-y list-style list-style-type object-fit object-position aspect-ratio cursor position top right bottom left inset z-index transform transform-origin vertical-align text-indent border-collapse border-spacing table-layout'.split(' '));
 /** CSS is a grammar of selectors, declarations and bounded value tokens; no URL/string escapes. */
-export function validateAuthoredCss(source:string):{valid:boolean;responsive:boolean;css:string;diagnostics:string[]}{
- const bad=(message:string)=>({valid:false,responsive:false,css:'',diagnostics:[message]});
+export function validateAuthoredCss(source:string):{valid:boolean;responsive:boolean;css:string;diagnostics:string[];issueSpan?:SourceSpan}{
+ let token:SourceSpan|undefined;
+ const bad=(message:string)=>({valid:false,responsive:false,css:'',diagnostics:[message],issueSpan:token&&cssSourceSpan(source,token)});
  if(!safeText(source,20000))return bad('style.css must fit within 20,000 characters.');
- const clean=source.replace(/\/\*[\s\S]*?\*\//g,'').trim();if(!clean)return bad('Add CSS for your page.');
+ const raw=source.replace(/\/\*[\s\S]*?\*\//g,'');
+ const clean=raw.trim();if(!clean)return bad('Add CSS for your page.');
  let rules=0;
  const layout:AuthoredLayoutRule[]=[];
- function parseRules(input:string,minimumViewport=320,maximumViewport=Infinity,depth=0):string{
+ function parseRules(input:string,minimumViewport=320,maximumViewport=Infinity,depth=0,offset=raw.length-raw.trimStart().length):string{
   if(depth>3)throw Error('Use at most three nested media queries.');
   let position=0,css='';
   while(position<input.length){
-   const next=input.indexOf('{',position);if(next<0)throw Error('Each CSS selector needs { declarations }.');
+   const next=input.indexOf('{',position);
+   const prefix=input.slice(position,next<0?undefined:next);
+   token={start:offset+position+prefix.length-prefix.trimStart().length,end:offset+position+prefix.trimEnd().length};
+   if(token.end<token.start)token.end=token.start;
+   if(next<0)throw Error('Each CSS selector needs { declarations }.');
    const selector=input.slice(position,next).trim();let nesting=1,end=next+1;
    while(end<input.length&&nesting){if(input[end]==='{')nesting++;if(input[end]==='}')nesting--;end++;}
    if(nesting)throw Error('Close each CSS rule with }.');
@@ -167,19 +199,26 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
    if(selector.startsWith('@media')){
     const media=/^@media\s+\((min|max)-width\s*:\s*([1-9][0-9]{1,3})px\)$/.exec(selector);
     if(!media)throw Error('Media queries support (min-width: Npx) or (max-width: Npx).');
-    css+=selector+' {\n'+parseRules(inner,media[1]==='min'?Math.max(minimumViewport,Number(media[2])):minimumViewport,media[1]==='max'?Math.min(maximumViewport,Number(media[2])):maximumViewport,depth+1)+'}\n';
+    css+=selector+' {\n'+parseRules(inner,media[1]==='min'?Math.max(minimumViewport,Number(media[2])):minimumViewport,media[1]==='max'?Math.min(maximumViewport,Number(media[2])):maximumViewport,depth+1,offset+next+1)+'}\n';
    }else{
     if(!selector||!/^[:.#a-zA-Z0-9_\s,>+*()\[\]="'-]+$/.test(selector)||selector.length>240)throw Error('Use simple HTML, class or id CSS selectors.');
     const selectorWithoutAttributes=selector.replace(/\[data-app=(?:"(?:items|inquiry|catalog)"|'(?:items|inquiry|catalog)')\]/g,'');
     if(/[\[\]="']/.test(selectorWithoutAttributes))throw Error('Only data-app attribute selectors for items, inquiry or catalog are supported.');
     if(/[{}]/.test(inner))throw Error('Nested CSS belongs inside an @media query.');
     let declarations='';
-    const dimensions:Record<string,string>={};
+    const dimensions:AuthoredLayoutRule['declarations']={};
+    let cursor=offset+next+1;
     for(const declaration of inner.split(';')){
+     const base=cursor;
+     cursor+=declaration.length+1;
      if(!declaration.trim())continue;
      const match=/^\s*((?:--)?[a-z][a-z0-9-]*)\s*:\s*(.*?)\s*$/.exec(declaration);
+     const start=base+declaration.length-declaration.trimStart().length;
+     token={start,end:start+(match?.[1]??declaration.trim()).length};
      if(!match||!CSS_PROPERTIES.has(match[1])&&!/^--[a-z][a-z0-9-]{0,39}$/.test(match[1]))throw Error('Unsupported CSS property: '+(match?.[1]??declaration.trim())+'.');
      const [,key,value]=match;
+     const end=base+declaration.trimEnd().length;
+     token={start:end-value.length,end};
      if(!value||value.length>240||!/^[-#a-zA-Z0-9\s.,%()+*/"']+$/.test(value))throw Error('Use plain colors, sizes and layout values for '+key+'.');
      // Quoted font names are allowed; all other value tokens use the same closed grammar.
      const withoutStrings=value.replace(/"[^"]*"|'[^']*'/g,'font');
@@ -189,7 +228,7 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
      let parentheses=0;
      for(const char of withoutStrings){if(char==='(')parentheses++;if(char===')'&&--parentheses<0)throw Error('Balance CSS parentheses.');}
      if(parentheses!==0)throw Error('Balance CSS parentheses.');
-     if(['width','min-width','max-width','white-space'].includes(key))dimensions[key]=value;
+     if(['width','min-width','max-width','white-space'].includes(key))dimensions[key]={value,span:token};
      declarations+=key+': '+value+'; ';
     }
     layout.push({selector,min:minimumViewport,max:maximumViewport,declarations:dimensions});
@@ -200,8 +239,9 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
   return css;
  }
  let css='';try{css=parseRules(clean);}catch(error){return bad(error instanceof Error?error.message:'Check CSS rules.');}
- const responsive=authoredWidthsFit(layout);
- return {valid:true,responsive,css,diagnostics:responsive?[]:['Use responsive widths (100%, auto, max-width) so narrow screens can fit the page.']};
+ const failure=authoredWidthFailure(layout);
+ return {valid:true,responsive:!failure,css,diagnostics:failure?['Use responsive widths (100%, auto, max-width) so narrow screens can fit the page.']:[],
+  ...(failure?{issueSpan:cssSourceSpan(source,failure)}:{})};
 }
 
 /** Use only the canonical section from passiveHtml and escaped fields. No script for websites. */
@@ -216,7 +256,10 @@ const listErrors={
  missingSlot:'Add a catalog section or remove listRules.',
  extraSlot:'Use the items section in a web app instead of catalog.'
 } as const;
-export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];diagnosticByCheck:Partial<Record<"title"|"html"|"width"|"assets"|"items",string>>;format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
+export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];diagnosticByCheck:Partial<Record<"title"|"html"|"width"|"assets"|"items",string>>;
+ sourceIssues:Partial<Record<'html'|'width',SourceSpan>>;
+ storyIssue?:'title'|'body';
+ format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
 export function validateAuthoredRelease(files:Record<string,string>,expectedFormat?:AuthoredFormat):AuthoredEvaluation{
  const format=expectedFormat??authoredProjectFormat(files)??'website',assets=validateAuthoredAssets(files['assets.json']),html=passiveHtml(files['index.html']??'',assets.assets),css=validateAuthoredCss(files['style.css']??'');
  let data:Record<string,unknown>={};try{const value=JSON.parse(files['project.json']);if(object(value))data=value;}catch{/* Report below. */}
@@ -227,14 +270,17 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
   :parsed.product;
  const catalog=html.widgets.has('catalog');
  const listIssue=parsed.listRules&&product.items.length===0?'empty'
-  :format==='website'&&parsed.listRules&&!catalog?'missingSlot'
+  :format==='website'&&html.valid&&parsed.listRules&&!catalog?'missingSlot'
   :format==='webapp'&&catalog?'extraSlot':undefined;
  const projectValid=declaredFormat===format&&version===1&&parsed.valid&&!listIssue;
  const bodyHtml=format==='website'&&catalog&&projectValid?staticCatalog(html.bodyHtml,product.items):html.bodyHtml;
  const starterTitles=['내 프로젝트','My project','私のプロジェクト','我的项目','Untitled'];
  const starterBodies=['여기에 나만의 소개를 써 주세요.','Write your own introduction here.','ここに自分の紹介を書いてください。','在这里写下你自己的介绍。'];
  const ownText=starterBodies.reduce((text,placeholder)=>text.replaceAll(placeholder,''),html.text.replace(html.title,''));
- const authored=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase())&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
+ const titleReady=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase());
+ const authored=titleReady&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
+ const storyIssue=authored?undefined:titleReady?'body':'title';
+ const sourceIssues={html:html.issueSpan,width:css.issueSpan};
  const widgetsReady=format==='website'||html.widgets.has('items')&&html.widgets.has('inquiry')&&parsed.authored;
  const exportFits=new TextEncoder().encode(bodyHtml+css.css+JSON.stringify(product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
  const limitError=exportFits?undefined:'The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.';
@@ -252,7 +298,7 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
   items:widgetError,
  };
  // Studio achievements inspect only the player's own markup, never generated details or paragraphs.
- return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,diagnosticByCheck,format,product,widgetsReady};
+ return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,diagnosticByCheck,format,product,widgetsReady,storyIssue,sourceIssues};
 }
 
 const APP_WORDS={ko:{search:'목록 검색',category:'분류',all:'모두',empty:'조건에 맞는 항목이 없어요.',inquiry:'문의',save:'문의 보관',saved:'이 브라우저에 보관했습니다.',memory:'브라우저 저장소를 사용할 수 없어 이 미리보기 동안만 보관됩니다.',corrupt:'저장된 문의 형식을 읽을 수 없습니다. 기존 자료를 덮어쓰지 않았습니다.',invalid:'공백이 아닌 1~1,000자의 문의를 써 주세요.',limit:'문의 보관함이 가득 찼습니다 (최대 50개).',message:'문의 내용'},en:{search:'Search items',category:'Category',all:'All',empty:'No items match.',inquiry:'Inquiry',save:'Keep inquiry',saved:'Kept in this browser.',memory:'Browser storage is unavailable. Kept only during this preview.',corrupt:'Stored inquiries could not be read. Existing data was not overwritten.',invalid:'Write a nonblank message of 1–1,000 characters.',limit:'The inquiry box is full (maximum 50).',message:'Your message'},ja:{search:'一覧を検索',category:'分類',all:'すべて',empty:'条件に合う項目がありません。',inquiry:'問い合わせ',save:'問い合わせを保存',saved:'このブラウザに保存しました。',memory:'保存領域を使えないため、このプレビュー中だけ保持します。',corrupt:'保存された問い合わせを読めません。既存のデータは上書きしていません。',invalid:'空白以外の1～1,000文字で書いてください。',limit:'問い合わせが上限に達しました（最大50件）。',message:'問い合わせ内容'},zh:{search:'搜索条目',category:'分类',all:'全部',empty:'没有符合条件的条目。',inquiry:'留言',save:'保存留言',saved:'已保存在此浏览器中。',memory:'浏览器存储不可用，留言仅在本次预览中保留。',corrupt:'无法读取已保存的留言。原有数据已保留。',invalid:'请输入1至1000个字符的非空留言。',limit:'留言箱已满（最多50条）。',message:'留言内容'}};

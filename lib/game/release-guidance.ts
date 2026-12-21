@@ -1,4 +1,5 @@
 import type {ReleaseEvaluation,releaseReadiness} from './release.ts';
+import type {SourceSpan} from './authored-css-layout.ts';
 import {localizedCopy as l} from './zh.ts';
 
 type FileTarget='index.html'|'style.css'|'project.json'|'server.json'|'assets.json';
@@ -16,11 +17,56 @@ export function authoredRepairFile(evaluation:ReleaseEvaluation,id:string):FileT
  return 'index.html';
 }
 
+type RepairTarget = SourceSpan & {file:FileTarget;line?:number};
+
+/** Locate the failing source, without applying the fix or reading the translated message.
+ * Imported files may use CRLF. textarea selections count LF-normalized UTF-16 offsets. */
+export function authoredRepairTarget(evaluation:ReleaseEvaluation,files:Record<string,string>,id:string):RepairTarget{
+ const file=authoredRepairFile(evaluation,id);
+ const page=evaluation.preview.authored;
+ const source=files[file]??'';
+ const at=(span?:SourceSpan):RepairTarget=>{
+  if(!span)return {file,start:0,end:0};
+  const before=source.slice(0,span.start).replace(/\r\n?/g,'\n');
+  const selection=source.slice(span.start,span.end).replace(/\r\n?/g,'\n');
+  return {file,start:before.length,end:before.length+selection.length,line:before.split('\n').length};
+ };
+ const anchor=(pattern:RegExp,after=false,search=source)=>{
+  const match=pattern.exec(search);
+  if(!match)return at();
+  const start=match.index+(after?match[0].length:0);
+  return at({start,end:start});
+ };
+ if(!page||file==='assets.json')return at();
+ if(file==='style.css')return at(page.sourceIssues.width);
+ if(file==='server.json')return anchor(id==='route'?/"route"\s*:\s*/:/"saveRequests"\s*:\s*/,true);
+ if(file==='project.json'){
+  if(page.listIssue==='empty')return anchor(/"listRules"\s*:/);
+  if(!page.projectValid)return at();
+  return anchor(!page.product.description?/"description"\s*:\s*"/:/"items"\s*:\s*\[/,true);
+ }
+ if(page.sourceIssues.html)return at(page.sourceIssues.html);
+ const html=source.replace(/<!--[\s\S]*?-->/g,comment=>' '.repeat(comment.length));
+ if(page.listIssue==='extraSlot')return anchor(/data-app\s*=\s*["']?catalog\b/i,false,html);
+ if(page.listIssue==='missingSlot'||id==='items')return anchor(/<\/main\s*>|<\/body\s*>/i,false,html);
+ // Only select plain text. Never overwrite a player's nested tags when typing.
+ const body=page.storyIssue==='body';
+ const match=(body?/<p\b[^>]*>/i:/<h1\b[^>]*>/i).exec(html);
+ if(!match)return anchor(body?/<\/h1\s*>/i:/<main\b[^>]*>|<body\b[^>]*>/i,true,html);
+ const start=match.index+match[0].length;
+ const next=source.indexOf('<',start);
+ const direct=next>=0&&(body?/^<\/p\s*>/i:/^<\/h1\s*>/i).test(source.slice(next));
+ return at({start,end:direct&&id==='title'&&page.storyIssue?next:start});
+}
+
 type Status=ReturnType<typeof releaseReadiness>;
 
 export function failedProjectHint({evaluation}:Status){
  if(!evaluation?.preview.authored||evaluation.passed)return null;
- const issue=evaluation.checks.find(row=>!row.passed);
+ // A malformed document or missing image map also blocks the title check.
+ // Start with the prerequisite, so a player with a good title keeps it.
+ const errors=evaluation.checks.filter(row=>!row.passed);
+ const issue=errors.find(row=>row.id==='assets')??errors.find(row=>row.id==='html')??errors[0];
  if(!issue)return null;
  const file=authoredRepairFile(evaluation,issue.id);
  const name=issue.title;
