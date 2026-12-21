@@ -18,7 +18,14 @@ if not (renderer / 'index.html').is_file():
     raise FileNotFoundError('Build the renderer before testing guided play')
 
 
+class LocalRendererServer(ThreadingHTTPServer):
+    # Eight fresh profiles request the JS, CSS, fonts and title art in bursts.
+    # Use a real HTTP/1.1 connection pool, not a new socket for every asset.
+    request_queue_size = 32
+
+
 class Renderer(SimpleHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript',
                       '.css': 'text/css', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg',
                       '.webp': 'image/webp', '.woff2': 'font/woff2'}
@@ -42,7 +49,7 @@ class Renderer(SimpleHTTPRequestHandler):
         super().do_GET()
 
 
-with ThreadingHTTPServer(('127.0.0.1', 0), partial(Renderer, directory=str(renderer))) as server:
+with LocalRendererServer(('127.0.0.1', 0), partial(Renderer, directory=str(renderer))) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     os.environ.update(CODESHIFT_QA_URL=f'http://127.0.0.1:{server.server_port}/',
                       CODESHIFT_QA_DIR=str(root / 'output' / 'coach-qa'),

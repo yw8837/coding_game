@@ -144,7 +144,7 @@ async function author(kind,language){
  current.untouchedBlockedAndFileJump=true;
  current.title={ko:'내 작은 기록과 사진',en:'My small stories and photos',ja:'私の小さな記録と写真',zh:'我的随笔与照片'}[language]+' · '+kind;
  current.note={ko:'내가 작성한 소개입니다. 친구들과 이 화면을 나눕니다.',en:'This is an introduction I wrote. I am sharing this page with friends.',ja:'自分で書いた紹介です。この画面を友人と共有します。',zh:'我想用自己做的网页跟朋友分享旅行见闻。'}[language];
- const html='<!doctype html>\n<html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+current.title+'</title><link rel="stylesheet" href="style.css"></head><body><main class="portal"><h1>'+current.title+'</h1><p class="authored-note">'+current.note+'</p><section class="qa-pixel"></section>'+ (kind==='webapp'?'<section data-app="items"></section><section data-app="inquiry"></section>':'')+'</main></body></html>\n';
+ const html='<!doctype html>\n<html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+current.title+'</title><link rel="stylesheet" href="style.css"></head><body><main class="portal"><h1>'+current.title+'</h1><p class="authored-note" id="intro">'+current.note+'</p><section class="qa-pixel"></section><a href="#intro">Back to intro</a>'+ (kind==='webapp'?'<section data-app="items"></section><section data-app="inquiry"></section>':'')+'</main></body></html>\n';
  await fillFile('index.html',html);
  await fillFile('style.css','body { margin: 0; font-family: system-ui, sans-serif; background: #f5f3ed; color: #24332d; }\n.portal { width: 960px; max-width: 100%; margin: 0 auto; padding: 20px; box-sizing: border-box; }\nh1 { color: #356553; }\n.authored-note { color: #183a49; line-height: 1.7; padding: 8px; border-left: 3px solid #aa5533; }\n.qa-pixel { width: 64px; height: 24px; background: #aa5533; }\nimg { width: 96px; max-width: 100%; height: auto; border-radius: 8px; }\n');
  const product=JSON.parse(await fileText('project.json'));assert.equal(product.format,kind);product.description=current.note;product.items=[{name:'River bench',detail:'A quiet stop I recommend',category:'Walks'},{name:'Small bookshop',detail:'Books I want to share',category:'Books'}];await fillFile('project.json',JSON.stringify(product,null,2)+'\n');
@@ -179,6 +179,7 @@ async function author(kind,language){
  await page.waitForFunction(()=>document.querySelector('[data-testid="save-status"]').dataset.state==='saved');await close();
  const after=await state();assert.deepEqual(releaseFiles(after),current.publication);assert.deepEqual({credits:after.credits,xp:after.xp,ending:after.gameplay.career.ending,endingJobs:after.gameplay.career.endingJobs,completed:after.gameplay.career.completed,published:after.gameplay.career.release.published},current.permanent);current.firstPublicationAndProgressPreserved=true;
  await launch();await page.getByTestId('title-continue').click();await page.locator('.pc-shortcuts').getByRole('button',{name:names[language],exact:true}).click();await page.getByTestId('career-release-button').click();await page.getByTestId('release-open-studio').click();assert.match(await fileText('index.html'),/next draft/);if(kind==='webapp'){const restoredFrame=await frame();await restoredFrame.locator('[data-app="items"] input').waitFor();assert.equal(await restoredFrame.locator('[data-app="items"] li').count(),2);assert.equal(await restoredFrame.locator('[data-app="inquiry"] ol li').count(),0);}current.nativeReloadRestoresStudio=true;
+ await require('./studio-requests-native.cjs')({page,current,kind,until,fillFile,fileText,frame,state,releaseFiles});
  await page.getByTestId('career-record-button').click();await page.emulateMedia({reducedMotion:'reduce'});await page.getByTestId('ending-credits-open').click();await page.getByTestId('ending-story').waitFor();assert.equal(await page.getByTestId('ending-story').getAttribute('data-auto'),'false');
  // A narrow native QA window uses a lowered minimum only in this isolated profile.
  await app.evaluate(({BrowserWindow})=>{const window=BrowserWindow.getAllWindows()[0];window.setMinimumSize(320,300);window.setContentSize(390,720);});
@@ -219,6 +220,10 @@ async function portable(){
    row.responsiveWidths.push(width);
   }
   await portablePage.setViewportSize({width:row.previewWidth,height:740});
+  await portablePage.locator('a[href="#intro"]').click();
+  await until(()=>portablePage.evaluate(()=>location.hash),'#intro');
+  assert.equal(await portablePage.locator('#intro').innerText(),row.note);
+  row.localLinkKeptInExport=true;
   assert.equal(external,0);await portablePage.screenshot({path:path.join(row.dir,'export-360.png')});row.previewExportDomAndRepresentativeCssPatchMatch=true;row.offlineExport=true;await context.close();delete row.previewPixels;row.passed=true;
  }
  await browser.close();browser=null;

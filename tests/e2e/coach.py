@@ -177,6 +177,7 @@ def fresh_game(browser, locale):
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.on('console', lambda m: errors.append(f'{m.text} ({m.location.get("url", "unknown source")})') if m.type == 'error' and not (os.environ.get('CODESHIFT_STATIC_QA') == '1' and any(x in m.location.get('url', '') for x in ['/api/locale', '/cdn-cgi/trace'])) else None)
+    p.on('requestfailed', lambda req: print(f'[{locale}] {req.failure} {req.resource_type} {req.url[:220]}', flush=True))
     p.goto(base, wait_until='networkidle')
     return c, p, errors
 
@@ -246,7 +247,7 @@ with sync_playwright() as pw:
         for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP'), ('zh', 'zh-CN')]:
             c, p, errors = fresh_game(b, locale)
             check_terminal_setup(p, lang)
-            assert not errors, errors
+            assert not errors, (lang, 'terminal', errors)
             c.close()
             c, p, errors = fresh_game(b, locale)
             click(p, 'title-settings')
@@ -688,7 +689,7 @@ with sync_playwright() as pw:
                 check_map_cards(p, lang)
             assert state(p)['gameplay']['career']['accepted'] == (['bakery-price'] if demo else [])
             assert state(p)['gameplay']['career']['completed'] == (['bakery-price'] if demo else [])
-            assert not errors, errors
+            assert not errors, (lang, 'guided', errors)
             reports.append({'language': lang, 'cafeChapters': 3, 'customersServed': 3,
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
