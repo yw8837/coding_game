@@ -1,6 +1,41 @@
-# CODE:SHIFT — browser edition 0.7 specification
+# Localhost Hero — full edition and web demo
 
-This is the current specification for three story chapters, a saved ending and six optional practice jobs. The 0.3 one-task introductory demo and earlier 0.6 interaction model are historical scopes. CODE:SHIFT remains a working title.
+This document describes the release branch. Confirm live availability against Steam's default build and the published site version. For the story, choices and exact chapter list, see [game design](../GAME-DESIGN.md). The [0.7 notes](#07-notes) below are historical.
+
+## Route and acceptance
+
+| Phase | State transition | Evidence to check |
+| --- | --- | --- |
+| New game | Start on the desktop, open the client's message, accept the job and prepare the project. | A fresh or reset profile has no resumable progress. Direct and guided setup lead to the same work. |
+| Café | Repair the menu, checkout and ordering service. Deliver the current revision of each and open the café. | A phone pane accounts for the container's padding. A changed operator must work for other orders. The kitchen gets a real simulated order. |
+| Demo | Offer Dawn Bakery after opening. | The demo route cannot start a full-edition project. Verify trailer playback and the return path. |
+| Full edition | Choose four of six distinct jobs in each of three districts. The other six jobs remain available. | The map gives choices before acceptance. A working example cannot unlock inspection. A draft trial never marks a delivery or earns currency. |
+| Contracts | Reproduce a failure, diagnose a case, edit, check, reply and deliver. | Evaluate the current files again at delivery. Test more than one valid solution, unseen inputs and a fixed-answer failure. Twelve jobs support an optional JavaScript solution. |
+| First release | Choose website or web app, edit, check, build and publish in the game. | Changing a source file invalidates a stale pass or build. The letter and credits reflect the published project and delivery history. |
+| Studio | Fork a released project, compare with 1.0, check and save new snapshots. | The original stays intact. A visitor request belongs to the actual snapshot. A generated list cannot earn a manually authored FAQ stamp. |
+
+## Side activities
+
+* Café rush has three daytime cases and a combined 13-order shift. Once that passes, three single-courier night cases and a combined 12-order shift become available. Deadlines decide success. Lower total arrival time is a secondary target. Keep the last rule apart from the best passing rule. Reevaluate stored expressions before granting a stamp.
+* Code Lab has 12 optional JavaScript exercises. Five Python jobs open after the café celebration. Completing three of those unlocks five SQL jobs. These tracks do not replace district contracts.
+* The virtual terminal, Git, network, service requests and bounded interpreters operate on game state. Do not run player code through a host shell or a general-purpose interpreter. Dialogue is authored and music is rendered ahead of time.
+
+## Projects and persistence
+
+* Keep `codeshift-intro-demo-v1` compatible with previous saves. Unstarted, legacy, authored and studio states have separate transitions. Never rewrite a published version to enable a new optional feature.
+* New authored projects use a version 1 `project.json` with format, language, kind, description, items, accent and layout. Legacy contracts keep their original keys. Use the same canonical passive HTML and responsive CSS compiler for the preview and the export. A website can include a single `<section data-app="catalog"></section>` for a static list. The web app uses `items` and `inquiry` sections with a pinned runtime.
+* For a portfolio, start with up to four valid deliveries per district. Fill any remaining space from other completed work. Let the player choose 1–12 valid, distinct jobs in their own order. Recheck the saved repairs before creating any files. Reject stale selections without marking the project started.
+* The optional `listRules` object on an authored project takes one or two keys. Apply an exact `onlyCategory` filter, optional `uniqueNames: true` retaining the first normalized name, optional `last` from 1 to 12, then `sortBy` using `name` or `category` in the project language. A missing object keeps input order. Reject invalid fields and an empty filtered list. The editor retains the source rows. Only selected list data is compiled into the standalone HTML. A player may still refer to other content in their own markup.
+* Three embedded PNG, JPEG or WebP images share a bounded data budget. The portable page must fit in 512 KiB. Web app inquiries are local to a browser. There is no hosting or online inbox in this export. Preserve the content security policy, the fixed runtime identity and the desktop export checks.
+* Count reply styles at the first ending. A care share of at least two thirds produces the community ending. At most one third produces the studio ending. All other ratios produce the balanced ending. Keep the recorded ending when the player takes optional jobs later.
+
+## Verification
+
+Run `pnpm verify` with the workspace launcher. Use a Windows environment that supports actual junctions for the desktop fixtures. Do not skip failing fixtures on exFAT. Test the offline renderer, native startup, window sizing, terminal focus, context menus, persistence, undo, project snapshots and the exported file. Run the campaign, alternate solutions, lab and project flows in Korean, English, Japanese and Simplified Chinese. Verify the public web demo independently. Passing automated tests cannot establish enjoyment, long-term retention or commercial performance.
+
+## 0.7 notes
+
+The section below describes the early browser campaign under the CODE:SHIFT working title. Treat its chapter counts, rewards, acceptance criteria and distribution assumptions as a historical record.
 
 ## Player route and interaction
 

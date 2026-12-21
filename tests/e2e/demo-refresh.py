@@ -44,7 +44,21 @@ with sync_playwright() as pw:
    command=prompt.inner_text().removeprefix('$ ').strip()
    assert command and command not in commands,commands
    field=page.locator('.cafe-coach .terminal-form input')
-   field.fill(command);field.press('Enter')
+   # A manually revealed example and both Tab controls must agree.
+   # Completion never executes, so the user can inspect and change the line.
+   shell=page.get_by_test_id('coach-terminal')
+   entries=shell.locator('.terminal-entry').count()
+   for prefix in ('',command[:2],command):
+    field.fill(prefix)
+    field.press('Tab')
+    expect(field).to_have_value(command)
+    expect(field).to_be_focused()
+    field.fill(prefix)
+    shell.locator('.terminal-form button[type=button]').click()
+    expect(field).to_have_value(command)
+    expect(field).to_be_focused()
+    expect(shell.locator('.terminal-entry')).to_have_count(entries)
+   field.press('Enter')
    page.wait_for_function('(v)=>JSON.parse(localStorage.getItem(v.key)).history.at(-1)?.command===v.command',arg={'key':KEY,'command':command})
    page.wait_for_function("(c)=>!document.querySelector('[data-testid=coach-next-command] code') || document.querySelector('[data-testid=coach-next-command] code').textContent.trim()!=='$ '+c",arg=command)
    commands.append(command)

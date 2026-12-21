@@ -12,9 +12,9 @@ for (const name of ['starts-fullscreen', 'F11-roundtrip', 'Escape-keeps-native-f
 const terminal = await read('full-version-quality/terminal-editing-final.json');
 assert.equal(terminal.passed, true, 'Terminal suite did not finish successfully');
 assert.deepEqual(terminal.errors, []);
-for (const language of ['en', 'ko', 'ja']) {
+for (const language of ['en', 'ko', 'ja', 'zh']) {
   const checks = terminal.checks.filter(check => check.name.startsWith(language + ':'));
-  assert.ok(checks.length >= 10 && checks.every(check => check.passed), language + ' terminal evidence incomplete');
+  assert.ok(new Set(checks.map(check => check.name)).size >= 12 && checks.every(check => check.passed), language + ' terminal evidence incomplete');
 }
 const context = await read('context-menu-qa/native-report.json');
 assert.equal(context.passed, true);

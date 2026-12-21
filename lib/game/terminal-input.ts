@@ -1,5 +1,6 @@
 import {resolvePath,tokenize,type GameState} from './engine.ts';
 import {commandCompletions} from './input-tools.ts';
+import {KNOWN_COMMANDS} from './terminal-suggest.ts';
 
 export function visibleTerminalHistory(history:GameState['history']):GameState['history']{
  const clear=history.findLastIndex(h=>{if(h.error)return false;try{const args=tokenize(h.command);return args.length===1&&args[0]==='clear';}catch{return false;}});
@@ -35,9 +36,8 @@ export function terminalCompletions(state:GameState,input:string):string[]{
 
 export type TerminalCompletion={value:string;caret:number};
 
-/** Replace the active shell token, leaving subsequent operands exactly as typed. */
-export function terminalCompletionsAtCursor(state:GameState,input:string,caret=input.length):TerminalCompletion[]{
- const cursor=Math.max(0,Math.min(input.length,Math.trunc(caret)));
+/** Return the first shell separator outside quotes at or after the caret. */
+function tokenEnd(input:string,cursor:number):number{
  let quote='',escape=false,end=cursor;
  for(let i=0;i<input.length;i++){
   const c=input[i];
@@ -48,6 +48,27 @@ export function terminalCompletionsAtCursor(state:GameState,input:string,caret=i
   else if(c==='"'||c==="'")quote=c;
   end=i+1;
  }
- const tail=input.slice(end);
- return terminalCompletions(state,input.slice(0,cursor)).map(value=>({value:value+tail,caret:value.length}));
+ return end;
+}
+
+/** An explicitly opened hint can complete a matching command. Otherwise complete only the active token. */
+export function terminalCompletionsAtCursor(state:GameState,input:string,caret=input.length,example?:string):TerminalCompletion[]{
+ const cursor=Math.max(0,Math.min(input.length,Math.trunc(caret)));
+ if(example&&cursor===input.length&&example.startsWith(input)){
+  return example===input?[]:[{value:example,caret:example.length}];
+ }
+ const prefix=input.slice(0,cursor);
+ if(!prefix.trim())return [];
+ const tail=input.slice(tokenEnd(input,cursor));
+ const command=/^(\s*)([^\s'"\\<>|&;]+)$/.exec(prefix);
+ if(command&&(!(KNOWN_COMMANDS as readonly string[]).includes(command[2])||tail)){
+  return KNOWN_COMMANDS.filter(word=>word.startsWith(command[2])).slice(0,12).map(word=>{
+   const value=command[1]+word;
+   return {value:value+tail,caret:value.length};
+  });
+ }
+ const choices=terminalCompletions(state,prefix);
+ // A preset may include a URL or message. Leave existing operands intact.
+ const values=tail?choices.map(value=>value.slice(0,tokenEnd(value,cursor))):choices;
+ return [...new Set(values)].map(value=>({value:value+tail,caret:value.length}));
 }

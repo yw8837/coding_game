@@ -42,3 +42,36 @@ test('cursor completion stays on the active virtual machine and safely handles m
  assert.ok(terminalCompletionsAtCursor(local,'cat only',8).some(item=>item.value==='cat only-local.txt'));
  local.machine='server';assert.deepEqual(terminalCompletionsAtCursor(local,'cat only',8),[]);
 });
+
+test('CR-09 a visible command example wins only at the end of a matching line, without execution',()=>{
+ const state=createGame();
+ const before=JSON.stringify(state);
+ const example='npm run dev';
+ for(const prefix of ['','n','np','npm ','npm r']){
+  assert.deepEqual(terminalCompletionsAtCursor(state,prefix,prefix.length,example),[{value:example,caret:example.length}]);
+ }
+ assert.deepEqual(terminalCompletionsAtCursor(state,example,example.length,example),[]);
+ assert.deepEqual(terminalCompletionsAtCursor(state,'cd menu-site',12,'cd menu-site'),[]);
+ assert.deepEqual(terminalCompletionsAtCursor(state,'',0),[]);
+ assert.deepEqual(terminalCompletionsAtCursor(state,'pw',2,example),[{value:'pwd',caret:3}]);
+ assert.deepEqual(terminalCompletionsAtCursor(state,'np test',2,example),[{value:'npm test',caret:3}]);
+ assert.equal(JSON.stringify(state),before);
+});
+
+test('CR-09 completion keeps the player’s arguments and suggests commands from the simulated shell',()=>{
+ const state=createGame();
+ for(const [line,cursor,match] of [
+  ['gi status',2,'git status'],
+  ['ca welcome.txt',2,'cat welcome.txt'],
+  ['git co -m "mine"',6,'git commit -m "mine"'],
+  ['npm ru test',6,'npm run test'],
+  ['who',3,'whoami'],
+  ['una',3,'uname'],
+  ['sql',3,'sqlite3']
+ ] as const){
+  const choices=terminalCompletionsAtCursor(state,line,cursor);
+  assert.ok(choices.some(choice=>choice.value===match),line);
+  assert.equal(choices.some(choice=>choice.value.includes('cathub.dev')||choice.value.includes('Fix cafe')),false);
+  assert.equal(choices.length,new Set(choices.map(choice=>choice.value)).size);
+ }
+});

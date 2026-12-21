@@ -42,8 +42,9 @@ export function TerminalView({state,onCommand,openFile,testing,queued,onQueued,c
  const complete=()=>{
   const element=field.current,cursor=element?.selectionStart??input.length;
   if(element&&element.selectionStart!==element.selectionEnd)return false;
-  const cycle=suggestions.length>1&&completion.current?.value===input&&completion.current.caret===cursor;
-  const options=cycle?suggestions:terminalCompletionsAtCursor(state,input,cursor);
+  if(fix&&!input&&!expected){applyFix();return true;}
+  const cycle=suggestions.length>1&&completion.current?.value===input&&completion.current.caret===cursor&&!expected?.startsWith(input);
+  const options=cycle?suggestions:terminalCompletionsAtCursor(state,input,cursor,expected);
   if(!options.length)return false;
   const next=cycle?(selected+1)%options.length:0;
   setSuggestions(options);setSelected(next);applyCompletion(options[next]);return true;
@@ -66,7 +67,7 @@ export function TerminalView({state,onCommand,openFile,testing,queued,onQueued,c
     const element=e.currentTarget,hasSelection=element.selectionStart!==element.selectionEnd||Boolean(window.getSelection()?.toString());
     if(!hasSelection){e.preventDefault();change('');}return;
    }
-   if(completionTab){if(fix&&!input&&!expected){applyFix();return;}complete();return;}
+   if(completionTab){complete();return;}
    if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'))close();
    if(e.key==='ArrowUp'){e.preventDefault();if(index===-1)draft.current=input;const n=Math.min(index+1,state.history.length-1);setIndex(n);setInput(state.history[state.history.length-1-n]?.command??draft.current);close();}
    if(e.key==='ArrowDown'){e.preventDefault();const n=Math.max(-1,index-1);setIndex(n);setInput(n<0?draft.current:state.history[state.history.length-1-n]?.command??'');close();}

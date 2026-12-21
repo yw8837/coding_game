@@ -40,7 +40,7 @@ async function command(value){await field.fill(value);await field.press('Enter')
    }
   });
  });
- for(const lang of ['en','ko','ja']){
+ for(const lang of ['en','ko','ja','zh']){
   if(lang!=='en'){
    await page.locator('.pc-tray-settings').click();await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(lang);await page.keyboard.press('Escape');
    await until(()=>page.locator('html').getAttribute('lang'),lang);
@@ -118,6 +118,17 @@ async function command(value){await field.fill(value);await field.press('Enter')
    await field.press('ArrowDown');assert.equal(await field.inputValue(),'clear');
    await field.press('ArrowDown');assert.equal(await field.inputValue(),'unsubmitted draft');
   });
+  await check(lang+': Tab never prepends a sample command to the current arguments',async()=>{
+   await command('clear');
+   for(const [draft,caretAt,completed] of [
+    ['gi status',2,'git status'],['npm ru test',6,'npm run test'],['who',3,'whoami']
+   ]){
+    await field.fill(draft);await caret(caretAt);await field.press('Tab');
+    assert.equal(await field.inputValue(),completed);
+    assert.equal(await field.evaluate(element=>document.activeElement===element),true);
+   }
+   assert.equal(await page.locator('.pc-window[data-active="true"] .terminal-entry').count(),0);
+  });
   await check(lang+': Tab without a match retains input focus; Shift+Tab leaves it',async()=>{
    await field.fill('cat no-such-file');await field.press('Tab');
    assert.equal(await field.inputValue(),'cat no-such-file');
@@ -126,7 +137,7 @@ async function command(value){await field.fill(value);await field.press('Enter')
    assert.equal(await field.evaluate(element=>document.activeElement===element),false);
   });
   await check(lang+': IME composition does not trigger completion or cancel the draft',async()=>{
-   const value=lang==='ja'?'cat メモ':lang==='ko'?'cat 메모':'cat composing';
+   const value=lang==='ja'?'cat メモ':lang==='ko'?'cat 메모':lang==='zh'?'cat 笔记':'cat composing';
    await field.fill(value);
    await field.evaluate(element=>{
     const tab=new KeyboardEvent('keydown',{key:'Tab',code:'Tab',bubbles:true,cancelable:true,isComposing:true});
