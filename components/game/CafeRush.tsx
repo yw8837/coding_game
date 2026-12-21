@@ -6,10 +6,11 @@ import {localizedCopy} from '@/lib/game/zh';
 import {useLanguage,type Language} from '@/lib/game/i18n';
 import {calculateTotal} from '@/lib/game/engine';
 import {effectiveLoadout,loadoutItem} from '@/lib/game/progression';
-import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,shiftIds,type RushBook,type RushId,type RushProblem,type ShiftResult} from '@/lib/game/cafe-rush';
+import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushFocus,rushOpen,rushRecord,shiftIds,type RushBook,type RushId,type RushProblem,type RushRun,type ShiftResult,type Stop} from '@/lib/game/cafe-rush';
 import {rushProblems,shiftBriefs,shiftHints,shiftNames,stopNames} from '@/lib/game/cafe-rush-copy';
 import type {GameProps} from './types';
 import {playGameFeedback} from './useGameFeedback';
+import {RushRecord,RushTrace} from './RushFeedback';
 import styles from './CafeRush.module.css';
 
 const stopIcon={bookshop:BookOpen,bus:Bus,flowers:Flower2,clinic:Hospital,museum:Landmark,bakery:Croissant};
@@ -39,10 +40,10 @@ function scoreLabel(score:number,result:ShiftResult){
  return collision||score===rounded?String(score):'≈'+String(rounded);
 }
 
-function TicketRail({result,lang}:{result:ShiftResult;lang:Language}){
+function TicketRail({result,lang,focus,onPick}:{result:ShiftResult;lang:Language;focus:Stop;onPick:(stop:Stop)=>void}){
  const tr=phrases(lang);
  return <div className={styles.rail} data-testid="rush-rail">
-  <h3>{tr('접수 순서','Incoming tickets','受付順','接单顺序')} <small>{tr('분','minutes','分','分钟')}</small></h3>
+  <h3>{tr('접수 순서','Incoming tickets','受付順','接单顺序')} <small>{tr('주문 선택 · 분','Pick a ticket · min','注文を選択・分','选择一单 · 分钟')}</small></h3>
   <div className={styles.labels}>
    <span>{tr('손님','Stop','お届け先','顾客')}</span>
    <span>cups<small>{tr('잔 수','cups','杯数','杯数')}</small></span>
@@ -53,15 +54,21 @@ function TicketRail({result,lang}:{result:ShiftResult;lang:Language}){
   {SHIFTS[result.id].tickets.map(ticket=>{
    const Icon=stopIcon[ticket.stop];
    const score=result.served.find(item=>item.stop===ticket.stop)!.score;
-   return <div className={styles.ticket} key={ticket.stop}>
+   return <button type="button" className={styles.ticket} key={ticket.stop}
+    data-testid={'rush-ticket-'+ticket.stop} aria-pressed={focus===ticket.stop}
+    aria-label={tr(`${stopNames[ticket.stop][lang]} 주문 따라가기 · ${ticket.cups}잔 · 약속 ${ticket.due}분 · 배달 ${ticket.walk}분 · 점수 ${score}`,
+     `Track ${stopNames[ticket.stop][lang]} · cups ${ticket.cups} · due ${ticket.due} · walk ${ticket.walk} · score ${score}`,
+     `${stopNames[ticket.stop][lang]}の注文を追う・${ticket.cups}杯・期限${ticket.due}分・配達${ticket.walk}分・${score}点`,
+     `跟踪${stopNames[ticket.stop][lang]}的订单 · ${ticket.cups}杯 · 期限${ticket.due}分钟 · 配送${ticket.walk}分钟 · ${score}分`)}
+    onClick={()=>onPick(ticket.stop)}>
     <span><Icon size={16} aria-hidden="true"/>{stopNames[ticket.stop][lang]}</span>
     <b>{ticket.cups}</b><b>{ticket.due}</b><b>{ticket.walk}</b><strong title={String(score)}>{scoreLabel(score,result)}</strong>
-   </div>;
+   </button>;
   })}
  </div>;
 }
 
-function Pickup({result,lang,animate}:{result:ShiftResult;lang:Language;animate:boolean}){
+function Pickup({result,lang,animate,focus}:{result:ShiftResult;lang:Language;animate:boolean;focus:Stop}){
  const tr=phrases(lang);
  const end=Math.max(...result.served.map(order=>Math.max(order.arrival,order.due)));
  const ratio=(value:number)=>value/end*100+'%';
@@ -70,7 +77,8 @@ function Pickup({result,lang,animate}:{result:ShiftResult;lang:Language;animate:
   <div className={styles.legend}>
    <span>{tr('준비','Brew','準備','制作')}</span><span>{tr('배달','Walk','配達','配送')}</span><span>{tr('약속 시각','Deadline','約束の時刻','约定时间')}</span>
   </div>
-  {result.served.map((item,i)=><div className={styles.served} data-on-time={item.onTime} key={item.stop} style={{animationDelay:i*110+'ms'}}>
+  {result.served.map((item,i)=><div className={styles.served} data-on-time={item.onTime} key={item.stop}
+    data-testid={'rush-brew-'+item.stop} data-focused={focus===item.stop} style={{animationDelay:i*110+'ms'}}>
    <div><i>{i+1}</i>{stopNames[item.stop][lang]}</div>
    <div className={styles.track} aria-hidden="true">
     <span style={{left:ratio(item.start),width:ratio(item.cups)}}/>
@@ -113,7 +121,8 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
  const lang=useLanguage(),tr=phrases(lang),book=state.gameplay.career.rush;
  const [id,setId]=useState<RushId>(()=>initialShift(book));
  const [drafts,setDrafts]=useState<Partial<Record<RushId,string>>>({});
- const [attempt,setAttempt]=useState(0),[tab,setTab]=useState(0);
+ const [turn,setTurn]=useState<{number:number;prior:RushRun;record:ReturnType<typeof rushRecord>}|null>(null);
+ const [tab,setTab]=useState(0),[picked,setPicked]=useState<Stop>();
  const [error,setError]=useState<RushProblem|null>(null);
  const input=useRef<HTMLInputElement>(null);
  const scorebook=useMemo(()=>stampBook(book),[book]);
@@ -127,11 +136,13 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
  const dirty=draft!==tested;
  const run=useMemo(()=>runRush(id,tested).run??runRush(id,'0').run!,[id,tested]);
  const shift=run.shifts[tab]??run.shifts[0];
+ const focus=rushFocus(shift,turn?.prior.shifts[tab],picked);
+ const showRecord=!dirty&&!error&&turn?.record;
  const next=scorebook.find(entry=>!entry.best)?.id;
  const source=state.repo?.deployed.files['app.js'];
  const total=useMemo(()=>receiptTotal(source,shift),[source,shift]);
  const select=(target:RushId)=>{
-  setId(target);setError(null);setAttempt(0);setTab(0);
+  setId(target);setError(null);setTurn(null);setTab(0);setPicked(undefined);
   input.current?.focus();requestAnimationFrame(()=>input.current?.select());
  };
  const change=(source:string)=>{setDrafts(old=>({...old,[id]:source}));setError(null);};
@@ -139,9 +150,11 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
   const result=runRush(id,draft);
   if(!result.run){setError(result.problem);playGameFeedback('retry');input.current?.focus();return;}
   setError(null);setTab(Math.max(0,result.run.shifts.findIndex(s=>s.onTime!==s.served.length)));
-  setAttempt(value=>value+1);
+  const record=rushRecord(result.run,best);
+  setTurn(previous=>({number:(previous?.number??0)+1,prior:run,record}));
+  setPicked(undefined);
   onAction({type:'career-rush',id,source:draft});
-  playGameFeedback(result.run.passed?best?'success':'reward':'eval-pulse');
+  playGameFeedback(record?'reward':result.run.passed?'success':'eval-pulse');
  };
  const waiting=tr('대기 합','Total wait','待ち時間の合計','总等待');
  return <section className={styles.game} data-testid="cafe-rush" data-shift={id} data-no-translate>
@@ -189,19 +202,21 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
   </section>
   <div className={styles.result} data-testid="rush-result" data-passed={run.passed} data-perfect={run.perfect} aria-live="polite">
    {dirty&&<small>{tr('이전 결과','Previous run','前回の結果','上次结果')}</small>}
-   <b>{tr('제시간에 도착','On time','時間内','准时')} {run.onTime} / {run.count}</b>
+   <b className={styles.tally} key={turn?.number} data-scored={!!turn&&!dirty}>{tr('제시간에 도착','On time','時間内','准时')} {run.onTime} / {run.count}</b>
    <span>{waiting} <strong>{run.wait}</strong> {tr('분','min','分','分钟')}</span>
    {best&&<span data-testid="rush-best">{tr('최고','Best','自己ベスト','最佳')} {best.wait} · <Star size={12} aria-label={tr('최단','Optimal','最短','最短')}/>{run.target}</span>}
+   {showRecord&&<RushRecord key={'stamp-'+turn?.number} record={showRecord} perfect={run.perfect} lang={lang}/>}
    {run.passed&&!dirty&&(next&&next!==id?<button type="button" data-testid="rush-next" onClick={()=>select(next)}>{shiftNames[next][lang]}<ArrowRight size={14}/></button>:<button type="button" data-testid="rush-done" onClick={onBack}>{tr('동네로','Back to town','まちへ','回到街区')}<ArrowRight size={14}/></button>)}
   </div>
   {id==='day'&&<nav className={styles.summary} aria-label={tr('시간대별 결과','Results by shift','時間帯別の結果','各班次结果')}>
-   {shiftIds('day').map((key,i)=><button key={key} type="button" aria-pressed={tab===i} onClick={()=>setTab(i)}>{shiftNames[key][lang]} {run.shifts[i].onTime}/{run.shifts[i].served.length}</button>)}
+   {shiftIds('day').map((key,i)=><button key={key} type="button" aria-pressed={tab===i} onClick={()=>{setTab(i);setPicked(undefined);}}>{shiftNames[key][lang]} {run.shifts[i].onTime}/{run.shifts[i].served.length}</button>)}
   </nav>}
   <ShiftNote result={shift} lang={lang}/>
   {run.passed&&!dirty&&!finished&&id==='festival'&&canPlayDay&&<p className={styles.note}>{tr('다음 도전 · 식 하나로 13건을 모두 배달하면 새 음악이 열려요.','Next · Use one rule for all 13 orders to earn another track.','次の挑戦・1つの式で13件を配達すると新しいBGMが手に入ります。','下一关 · 用一个表达式送达全部 13 单，解锁新音乐。')}</p>}
+  <RushTrace lang={lang} focus={focus} score={scoreLabel(focus.ticket.score,shift)} showReply={!!turn&&!dirty&&!error}/>
   <div className={styles.counter}>
-   <TicketRail result={shift} lang={lang}/>
-   <Pickup key={id+'-'+attempt+'-'+tab} result={shift} lang={lang} animate={attempt>0}/>
+   <TicketRail result={shift} lang={lang} focus={focus.ticket.stop} onPick={setPicked}/>
+   <Pickup key={id+'-'+turn?.number+'-'+tab} result={shift} lang={lang} animate={!!turn} focus={focus.ticket.stop}/>
   </div>
   <footer className={styles.foot}>
    <span>{tr('대기 합은 각 손님에게 도착한 시각의 합이에요.','Total wait adds up the arrival times.','合計待ち時間は、各注文の到着時刻の合計です。','总等待时间是各订单送达时刻之和。')}</span>

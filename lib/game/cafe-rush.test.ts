@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {act,createGame} from './engine.ts';
 import {effectiveLoadout} from './progression.ts';
 import {readSave,writeSave} from './save.ts';
-import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
+import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,rushFocus,rushRecord,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
 
 const gold='due - walk - (cups === 1 ? 3 : 0)';
 
@@ -36,6 +36,43 @@ test('the receipt rail uses stable ties, actual brew times and concurrent handof
  assert.deepEqual(rain.shifts[0].served.map(x=>x.arrival),[9,6,6,8]);
  assert.deepEqual(rain.shifts[0].served.map(x=>x.start),[0,3,5,6]);
  assert.equal(runRush('rain','due - walk + 2 * cups').run?.perfect,true);
+});
+
+test('the ticket in focus follows a late stop, an on-time rescue and the biggest time saving',()=>{
+ const first=runRush('bus','0').run!.shifts[0];
+ const served=runRush('bus','cups').run!.shifts[0];
+ assert.equal(rushFocus(first).ticket.stop,'bus');
+ const bus=rushFocus(served,first);
+ assert.equal(bus.ticket.stop,'bus');
+ assert.equal(bus.position,1);
+ assert.equal(bus.before?.arrival,4);
+ assert.equal(bus.ticket.arrival,1);
+ assert.equal(bus.rescued,true);
+ const late=runRush('rain','cups').run!.shifts[0];
+ const saved=runRush('rain','due - walk').run!.shifts[0];
+ const faster=runRush('rain',gold).run!.shifts[0];
+ assert.equal(rushFocus(late,first).ticket.stop,'clinic');
+ assert.equal(rushFocus(late,first).before,undefined,'never compare the same stop across shifts');
+ assert.equal(rushFocus(saved,late).rescued,true);
+ assert.equal(rushFocus(faster,saved).ticket.stop,'bakery');
+ const other=rushFocus(faster,saved,'flowers');
+ assert.equal(other.ticket.stop,'flowers');
+ assert.equal(other.position,3);
+ assert.equal(other.before?.arrival,6);
+ assert.equal(other.ticket.arrival,7);
+ assert.equal(other.rescued,false);
+ assert.equal(rushFocus(faster,saved,'bookshop').ticket.stop,'bakery');
+});
+
+test('record messages only celebrate a first clear or a strictly better successful run',()=>{
+ const rain=runRush('rain','due - walk').run!,fast=runRush('rain',gold).run!,late=runRush('rain','cups').run!;
+ assert.equal(rushRecord(late),null);
+ assert.equal(rushRecord(late,fast),null,'a shorter wait with a late delivery is not a record');
+ assert.deepEqual(rushRecord(rain),{first:true,saved:0});
+ assert.deepEqual(rushRecord(fast,rain),{first:false,saved:1});
+ assert.equal(rushRecord(rain,rain),null);
+ assert.equal(rushRecord(rain,fast),null);
+ assert.deepEqual(rushRecord(runRush('day',gold).run!,runRush('day','due - walk').run!),{first:false,saved:2});
 });
 
 test('observing and replaying cannot clear a shift, several different rules can',()=>{

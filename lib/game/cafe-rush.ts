@@ -78,6 +78,27 @@ export function runRush(id:RushId,source:string):RushResult{
  return {problem:null,run:{shifts,onTime,count,wait,target,passed,perfect:passed&&wait===target}};
 }
 
+/** A stop has one ticket per shift. Compare by stop, never by a row that can move. */
+export function rushFocus(result:ShiftResult,previous?:ShiftResult,picked?:Stop){
+ const tickets=result.served.map((ticket,index)=>{
+  const before=previous?.id===result.id?previous.served.find(order=>order.stop===ticket.stop):undefined;
+  return {ticket,before,position:index+1,rescued:before?.onTime===false&&ticket.onTime,
+   saved:before?before.arrival-ticket.arrival:0};
+ });
+ return tickets.find(row=>row.ticket.stop===picked)
+  ??tickets.find(row=>!row.ticket.onTime)
+  ??tickets.find(row=>row.rescued)
+  ??tickets.reduce((best,row)=>row.saved>best.saved?row:best);
+}
+
+/** Compare a successful attempt with the standing record before the run.
+ * The change from the previous attempt alone is never a personal best. */
+export function rushRecord(run:RushRun,standing?:RushRun|null){
+ if(!run.passed)return null;
+ if(!standing?.passed)return {first:true,saved:0};
+ return run.wait<standing.wait?{first:false,saved:standing.wait-run.wait}:null;
+}
+
 export function rushBest(book:RushBook|undefined,id:RushId):RushRun|null{
  const rule=book?.[id]?.best;
  if(!rule)return null;

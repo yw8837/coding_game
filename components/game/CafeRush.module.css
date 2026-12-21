@@ -135,3 +135,57 @@
 }
 @media (prefers-reduced-motion:reduce) { .pickup[data-animate=true] .served { animation:none; } }
 :global([data-game-reduced-motion=true]) .pickup[data-animate=true] .served { animation:none; }
+
+/* The chosen order keeps its accent as it moves from the rail to the queue. */
+.game .ticket {
+ width:100%; border:0; border-bottom:1px dashed #bcaa8b; border-radius:0;
+ background:transparent; padding-inline:3px; font-size:13px; line-height:1.35; color:#493522;
+}
+.game .ticket:hover { background:#e6d5b8; }
+.game .ticket[aria-pressed=true] { background:#ffdaa0; box-shadow:inset 3px 0 #9b540c; }
+.game .ticket:focus-visible { outline:2px solid #235449; outline-offset:-2px; }
+.served[data-focused=true] { background:#284a42; box-shadow:inset 3px 0 #ffcf80; }
+.served[data-focused=true] i,.game .ticket[aria-pressed=true] svg { margin-inline-start:4px; }
+.game .result .tally {
+ font:700 16px/1.4 var(--mono); font-variant-numeric:tabular-nums; letter-spacing:-.025em;
+ background:#402d26; color:#ffcb9b; padding:4px 10px; border-radius:5px;
+}
+.game .result[data-passed=true] .tally { background:#25493b; color:#c8f7cc; }
+.game .result[data-perfect=true] .tally { background:#f4d499; color:#253631; }
+.game .result .stamp {
+ gap:5px; color:#ffd787; border:1px dashed currentColor; padding:3px 8px; border-radius:5px;
+ font:700 12px/1.5 var(--sans,sans-serif); transform-origin:center;
+}
+.trace {
+ display:flex; flex-wrap:wrap; align-items:center; gap:3px 14px; min-height:30px; padding:5px 10px;
+ border-inline-start:3px solid #e9bd73; background:#183041; color:#c6dce2;
+ font:12px/1.45 var(--mono); font-variant-numeric:tabular-nums;
+}
+.trace b { color:#ffd28c; }
+.trace span { display:inline-flex; align-items:center; gap:4px; overflow-wrap:anywhere; }
+.trace span:last-child { font-family:var(--sans,sans-serif); color:#b9e6c8; }
+.trace[data-late=true] span:last-child { color:#ffc39d; }
+.trace[data-rescued=true] { background:#204234; border-color:#a1e5bc; }
+.trace[data-rescued=true] span:last-child { color:#f4efdd; }
+.game .trace { border-radius:5px 5px 0 0; }
+.trace+.counter { border-top-left-radius:0; border-top-right-radius:0; }
+.game .note { margin-bottom:7px; }
+.served .track { animation-delay:inherit; }
+@media (prefers-reduced-motion:no-preference) {
+ :global(html:not([data-game-reduced-motion=true])) .tally[data-scored=true] { animation:countDone .33s ease-out; }
+ :global(html:not([data-game-reduced-motion=true])) .stamp { animation:stampDone .43s cubic-bezier(.23,.76,.25,1.25) both; }
+ :global(html:not([data-game-reduced-motion=true])) .pickup[data-animate=true] .track span { transform-origin:left; animation:brewFill .5s ease-out backwards; animation-delay:inherit; }
+}
+@keyframes countDone { 0% {transform:scale(.94)} 55% {transform:scale(1.04)} 100% {transform:scale(1)} }
+@keyframes stampDone { from {opacity:0;transform:scale(1.28) rotate(-5deg)} to {opacity:1;transform:scale(1) rotate(0deg)} }
+@keyframes brewFill { from {transform:scaleX(0)} to {transform:scaleX(1)} }
+@media (max-height:900px) {
+ .game .ticket,.served { min-height:30px; padding-block:2px; }
+ .rail,.pickup { padding-block:9px; }
+ .labels,.legend { min-height:35px; }
+}
+@container (max-width:650px) {
+ .trace { gap:3px 10px; font-size:12px; }
+ .game .result { gap:4px 10px; }
+ .game .result .tally { font-size:14px; }
+}

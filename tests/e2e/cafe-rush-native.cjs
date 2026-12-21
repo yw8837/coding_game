@@ -74,6 +74,21 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  assert.equal(await by('rule').getAttribute('aria-invalid'),'true');
  assert.equal(await by('music').count(),0);
  await run('cups',true);
+ await by('reply').waitFor();
+ assert.equal(await by('trace').getAttribute('data-stop'),'bus');
+ assert.match(await by('arrival').innerText(),/4.*→.*1/);
+ assert.equal(await by('record').getAttribute('data-gain'),'0');
+ await by('ticket-flowers').click();
+ assert.equal(await by('ticket-flowers').getAttribute('aria-pressed'),'true');
+ assert.equal(await by('brew-flowers').getAttribute('data-focused'),'true');
+ assert.equal(await by('trace').getAttribute('data-stop'),'flowers');
+ assert.equal(await by('reply').count(),0);
+ await by('ticket-bus').focus();
+ await page.keyboard.press('Enter');
+ assert.equal(await by('trace').getAttribute('data-stop'),'bus');
+ await run(null,true);
+ await until(async()=>await by('record').count(),0);
+ assert.equal(await by('reply').count(),0);
  assert.equal((await read()).gameplay.loadout.bgm,unchanged.gameplay.loadout.bgm);
  await equip('window-seat');
  await page.getByTestId('tray-sound').click();
@@ -88,6 +103,8 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  assert.equal(await shift.getAttribute('data-shift'),'rain');
  await run('cups',false);
  await by('late').waitFor();
+ assert.equal(await by('trace').getAttribute('data-stop'),'clinic');
+ assert.equal(await by('record').count(),0);
  const geometry=await shift.evaluate(el=>{
   const box=id=>el.querySelector('[data-testid=rush-'+id+']').getBoundingClientRect();
   const toast=document.querySelector('[data-testid=achievement-toast]')?.getBoundingClientRect();
@@ -105,9 +122,17 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  await page.screenshot({path:path.join(out,'rush-rain-counterexample.png')});
  await run('due - walk',true);
  await until(async()=>await by('best').innerText().then(s=>s.includes('29')),true);
+ await by('reply').waitFor();
+ assert.match(await by('arrival').innerText(),/14.*→.*9/);
+ await page.screenshot({path:path.join(out,'rush-on-time-clinic.png'),animations:'disabled'});
  await run('due - walk + 2 * cups',true);
  await until(async()=>await by('result').getAttribute('data-perfect'),'true');
+ assert.equal(await by('record').getAttribute('data-gain'),'1');
+ assert.equal(await by('trace').getAttribute('data-stop'),'bakery');
+ assert.match(await by('arrival').innerText(),/6.*→.*4/);
+ await page.screenshot({path:path.join(out,'rush-new-best.png'),animations:'disabled'});
  await run('0',false);
+ assert.equal(await by('record').count(),0);
  await by('recall').click();
  assert.equal(await by('rule').inputValue(),'due - walk + 2 * cups');
  await by('rule').press('Enter');
@@ -124,7 +149,7 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  await equip('last-stop');
  assert.equal(await page.evaluate(()=>window.rushRecords.length),2);
  await page.evaluate(()=>window.endRecordTest());
- await page.screenshot({path:path.join(out,'rush-perfect-day.png')});
+ await page.screenshot({path:path.join(out,'rush-perfect-day.png'),animations:'disabled'});
  await by('done').click();
  await until(async()=>await by('count').innerText(),'4 / 4');
  const state=await read();
