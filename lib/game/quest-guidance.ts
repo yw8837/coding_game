@@ -1,6 +1,35 @@
 import {windowRect,type Bounds,type Rect,type WindowState} from './windows.ts';
 import type {Task} from './workflow.ts';
 import type {GameState} from './engine.ts';
+import {localizedCopy as copy} from './zh.ts';
+import {nextCoachCommand,SETUP_GOALS} from './terminal-coach.ts';
+import type {Language} from './translations.ts';
+
+export type WindowTask=Task&{exampleCommand?:string};
+
+/** Keep the Computer shortcut, unless the player is already setting up by hand.
+ * A hint is only revealed in details. It never pre-fills or runs a command. */
+export function terminalSetupTask(state:GameState,task:Task,visibleApps:readonly string[],lang:Language):WindowTask {
+ if(task.id!=='setup'||visibleApps.at(-1)!=='terminal')return task;
+ const next=nextCoachCommand(state);
+ if(!next)return task;
+ const folder=next.concept==='cd'?next.command.slice(3).replace(/^"|"$/g,''):'';
+ const tools=next.command.endsWith(' git')?'Git':'Node.js · npm';
+ const titles={
+  exit:copy('내 PC로 돌아가기','Return to your PC','自分のPCに戻る','返回本机'),
+  clone:copy('CatHub에서 카페 파일 가져오기','Get the café files from CatHub','CatHubからカフェのファイルを取得','从 CatHub 获取咖啡馆文件'),
+  cd:copy(`${folder} 폴더로 이동`,`Open the ${folder} folder`,`${folder} に移動`,`进入 ${folder} 目录`),
+  'apt-update':copy('설치할 프로그램 목록 갱신','Refresh the package list','パッケージ一覧を更新','更新软件包列表'),
+  'apt-install':copy(`${tools} 설치`,`Install ${tools}`,`${tools} をインストール`,`安装 ${tools}`),
+  'npm-install':copy('카페가 쓰는 라이브러리 설치','Install the café’s libraries','カフェ用のライブラリを導入','安装咖啡馆项目的依赖'),
+  'npm-dev':copy('카페 미리보기 시작','Start the café preview','カフェのプレビューを起動','启动咖啡馆预览'),
+  pkill:copy('다른 미리보기 서버 멈추기','Stop the other preview server','別のプレビューを停止','停止另一个预览服务器'),
+ };
+ const why=next.concept==='apt-install'&&tools==='Git'
+  ?copy('CatHub에서 프로젝트를 가져오려면 Git이 필요해요.','Git is needed to copy the project from CatHub.','CatHubからプロジェクトを取得するにはGitが必要です。','从 CatHub 获取项目需要 Git。')
+  :SETUP_GOALS[next.concept];
+ return {...task,id:'terminal-setup-'+next.concept,app:'terminal',title:titles[next.concept][lang],detail:why[lang],exampleCommand:next.command};
+}
 
 export function unreadWelcome(state:Pick<GameState,'mission'|'accepted'|'gameplay'>){
  return state.mission===0&&!state.accepted&&!state.gameplay.readMessages.includes('welcome');

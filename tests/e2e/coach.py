@@ -170,18 +170,85 @@ def check_map_cards(p, lang):
     expect(p.locator('.map-pin').nth(1)).to_have_attribute('aria-pressed', 'true')
 
 
+def fresh_game(browser, locale):
+    c = browser.new_context(viewport={'width': 1366, 'height': 768}, locale=locale)
+    p = c.new_page()
+    p.set_default_timeout(12000)
+    errors = []
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    p.on('console', lambda m: errors.append(f'{m.text} ({m.location.get("url", "unknown source")})') if m.type == 'error' and not (os.environ.get('CODESHIFT_STATIC_QA') == '1' and any(x in m.location.get('url', '') for x in ['/api/locale', '/cdn-cgi/trace'])) else None)
+    p.goto(base, wait_until='networkidle')
+    return c, p, errors
+
+
+def check_terminal_setup(p, lang):
+    """A fresh Direct Work save chooses Terminal instead of This PC."""
+    click(p, 'title-settings')
+    p.get_by_role('combobox', name='Language').select_option(lang)
+    p.keyboard.press('Escape')
+    click(p, 'title-new')
+    p.locator('.pc-tray-settings').click()
+    mode = p.get_by_test_id('guided-mode-toggle')
+    if mode.get_attribute('aria-pressed') == 'true':
+        mode.click()
+    expect(mode).to_have_attribute('aria-pressed', 'false')
+    p.keyboard.press('Escape')
+    p.locator('.pc-shortcuts button').filter(has=p.locator('svg.lucide-message-circle')).click()
+    p.locator('.message-body>.primary-button').click()
+    expect(p.locator('.cathub')).to_be_visible()
+    p.locator('.pc-start-button').click()
+    p.locator('.pc-start-apps button').filter(has=p.locator('svg.lucide-square-terminal,svg.lucide-terminal-square')).click()
+    field = p.locator('.pc-window[data-active=true] .terminal-form input')
+    side = p.locator('#mission-sidebar')
+    advice = side.get_by_test_id('setup-example')
+    expect(field).to_be_visible()
+    start = state(p)
+    commands = ['git clone https://cathub.dev/mono/menu-site.git', 'cd menu-site', 'sudo apt update',
+                'sudo apt install nodejs npm', 'npm install', 'npm run dev']
+    goals = []
+    for i, command in enumerate(commands):
+        expect(advice).to_have_text(command)
+        expect(advice).to_be_hidden()
+        expect(field).to_have_value('')
+        expect(side.get_by_test_id('quest-task-action')).to_have_count(0)
+        goal = side.locator('.quest-next>strong').inner_text()
+        assert command not in goal
+        goals.append(goal)
+        if lang != 'ko':
+            assert not re.search('[가-힣]', goal), goal
+        if i == 1:
+            field.fill('ls')
+            field.press('Enter')
+            expect(advice).to_have_text(command)
+            p.screenshot(path=str(out / f'{lang}-direct-folder.png'))
+            side.locator('.quest-help summary').click()
+            expect(advice).to_be_visible()
+            expect(field).to_have_value('')
+        field.fill(command)
+        field.press('Enter')
+        p.wait_for_function("cmd => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).history.at(-1)?.command===cmd", arg=command)
+        assert not state(p)['history'][-1]['error']
+    assert len(set(goals)) == 6
+    expect(advice).to_have_count(0)
+    expect(side.get_by_test_id('quest-task-action')).to_be_visible()
+    finish = state(p)
+    assert finish['machines']['local']['processes']['frontend']
+    assert finish['completed'] == start['completed'] == []
+    assert finish['credits'] == start['credits']
+    assert finish['gameplay']['inspected'] == []
+    assert not finish.get('tests')
+
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True)
     reports = []
     try:
         for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP'), ('zh', 'zh-CN')]:
-            c = b.new_context(viewport={'width': 1366, 'height': 768}, locale=locale)
-            p = c.new_page()
-            p.set_default_timeout(12000)
-            errors = []
-            p.on('pageerror', lambda e: errors.append(str(e)))
-            p.on('console', lambda m: errors.append(f'{m.text} ({m.location.get("url", "unknown source")})') if m.type == 'error' and not (os.environ.get('CODESHIFT_STATIC_QA') == '1' and any(x in m.location.get('url', '') for x in ['/api/locale', '/cdn-cgi/trace'])) else None)
-            p.goto(base, wait_until='networkidle')
+            c, p, errors = fresh_game(b, locale)
+            check_terminal_setup(p, lang)
+            assert not errors, errors
+            c.close()
+            c, p, errors = fresh_game(b, locale)
             click(p, 'title-settings')
             p.get_by_role('combobox', name='Language').select_option(lang)
             p.keyboard.press('Escape')
@@ -625,7 +692,7 @@ with sync_playwright() as pw:
             reports.append({'language': lang, 'cafeChapters': 3, 'customersServed': 3,
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
-                'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'alternateCssMeasured': True,
+                'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'manualTerminalSetup': True, 'alternateCssMeasured': True,
                 'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
                 'starterRetainsFault': True, 'counterOneVariableComparison': True,
                 'kitchenTraceHasNoSideEffects': True, 'kitchenSingleLiveTicket': True,

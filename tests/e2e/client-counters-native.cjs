@@ -17,6 +17,7 @@ module.exports=async function inspectCounter({id,page,w,read,until,out}){
  const expected=String(index);
  await until(async()=>(await read()).gameplay.career.accepted.includes(id),true);
  const start=await read();
+ assert.equal(await page.getByTestId('progress-moment').count(),0,'new client must be clear of the previous reward');
  assert.equal(await panel.getAttribute('data-kind'),id);
  const choose=async verdict=>{
   await customer.focus();
