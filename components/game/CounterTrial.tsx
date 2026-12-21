@@ -2,15 +2,17 @@
 
 import {useDeferredValue,useState} from 'react';
 import {cafeOrderResult,counterComparison} from '@/lib/game/guided-checkout';
+import type {CheckedOrder} from '@/lib/game/cafe-calculation';
 import {PRACTICE_CUSTOMERS} from '@/lib/game/customers';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
-export function CounterTrial({source}:{source:string}){
+export function CounterTrial({source,replay,onReturn}:{source:string;replay:CheckedOrder|null;onReturn:()=>void}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
- const [quantity,setQuantity]=useState(3);
- const [price,setPrice]=useState<number>(PRACTICE_CUSTOMERS[0].price);
+ const [menuQuantity,setQuantity]=useState(3);
+ const [menuPrice,setPrice]=useState<number>(PRACTICE_CUSTOMERS[0].price);
+ const {price,quantity}=replay??{price:menuPrice,quantity:menuQuantity};
  const [change,setChange]=useState<'cups'|'price'>('cups');
  const code=useDeferredValue(source);
  const pair=counterComparison(code,price,quantity,change);
@@ -31,8 +33,16 @@ export function CounterTrial({source}:{source:string}){
  const delta=(value:number)=>(value>0?'+':value<0?'−':'')+money(Math.abs(value));
  const names=[tr('아메리카노','Americano','アメリカーノ','美式咖啡'),tr('카페 라테','Café latte','カフェラテ','拿铁'),tr('바닐라 라테','Vanilla latte','バニララテ','香草拿铁')];
  return <section className="counter-trial" data-testid="counter-trial" aria-label={tr('카운터에서 계산해 보기','Try an order at the counter','カウンターで計算する','在柜台试算')}>
+  {replay?<div className="counter-replay" data-testid="counter-replay">
+    <div><span>{tr('검사 주문 다시 보기','Replaying a test order','検査の注文を再現中','重现测试订单')}</span>
+     <strong data-testid="counter-replay-order">{money(price)} × {quantity}</strong></div>
+    <button type="button" data-testid="counter-replay-return" onClick={onReturn}>
+     {tr('메뉴로 돌아가기','Back to menu','メニューに戻る','返回菜单')}
+    </button>
+   </div>:<>
   <fieldset className="counter-trial-menu"><legend><span aria-hidden="true">☕ </span>{tr('메뉴 · 한 잔 가격','Menu · price per cup','メニュー・1杯の価格','菜单 · 每杯价格')}</legend><div>{PRACTICE_CUSTOMERS.map((customer,index)=><button type="button" key={customer.price} aria-pressed={price===customer.price} data-testid={`counter-trial-price-${customer.price}`} onClick={()=>setPrice(customer.price)}><span>{names[index]}</span><b>{money(customer.price)}</b></button>)}</div></fieldset>
   <fieldset className="counter-trial-quantity"><legend>{tr('몇 잔 주문할까요?','How many cups?','何杯にする？','点几杯？')}</legend><div>{[0,1,2,3,4,5,6].map(cups=><button type="button" key={cups} aria-pressed={quantity===cups} aria-label={tr(`${cups}잔`,`${cups} ${cups===1?'cup':'cups'}`,`${cups}杯`,`${cups}杯`)} data-testid={`counter-trial-cups-${cups}`} onClick={()=>setQuantity(cups)}>{cups}</button>)}</div></fieldset>
+  </>}
   <div className="counter-trial-ticket" data-status={status} data-next-failed={masksFailure} data-testid="counter-trial-receipt" aria-live="polite" aria-atomic="true" aria-busy={code!==source}>
    <dl><div><dt>{tr('내 코드의 계산','Your code charges','コードの計算','代码收取')}</dt><dd data-testid="counter-trial-charged">{charged===null?'—':money(charged)}</dd></div><div><dt>{tr('받아야 할 금액','Expected charge','本来の金額','应收金额')}</dt><dd data-testid="counter-trial-correct">{money(correct)}</dd></div></dl>
    <p className="counter-trial-difference" data-testid="counter-trial-difference"><span aria-hidden="true">{masksFailure?'!':status==='match'?'✓':status==='invalid'?'!':'↔'}</span>{masksFailure?tr('이 주문만 맞아요. 아래 주문도 확인해요.','This one matches. The next one fails.','この注文は正解。次の注文は合いません。','这单算对了，换一单就不对了。'):difference===null?tr('계산할 수 없어요. 코드를 살펴봐요.','Cannot calculate. Check your code.','計算できません。コードを確認しよう。','无法计算，请检查代码。'):difference===0?tr('이 주문은 금액이 맞아요','This order matches','この注文の金額は合っています','本单金额正确'):difference>0?tr(`${money(difference)} 더 받고 있어요`,`${money(difference)} too much`,`${money(difference)} 多く請求中`,`多收 ${money(difference)}`):tr(`${money(-difference)} 덜 받고 있어요`,`${money(-difference)} too little`,`${money(-difference)} 足りません`,`少收 ${money(-difference)}`)}

@@ -1,10 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assist} from './assisted.ts';
-import {act,calculateTotal,createGame,runCodeChecks} from './engine.ts';
+import {act,calculateTotal,createGame,runCodeChecks,projectFiles,sourceHash} from './engine.ts';
 import {lessonFacts} from './lesson.ts';
 import {MISSIONS} from './content.ts';
 import {readSave} from './save.ts';
+import {failedMissionChecks} from './check-feedback.ts';
+import {translate} from './translations.ts';
+import {counterComparison} from './guided-checkout.ts';
+
+function checked(source:string){
+ const state=withRule(source);
+ state.tests={mission:1,hash:sourceHash(projectFiles(state)),checks:runCodeChecks(state)};
+ return state;
+}
+
+test('the failed order on screen matches the receipt tested, without renaming the evidence',()=>{
+ const state=checked('function calculateTotal(price, quantity) { return 13500; }');
+ for(const copy of [state,readSave(JSON.stringify(state))]){
+  const saved=JSON.stringify(copy.tests);
+  const row=failedMissionChecks(copy)[0];
+  assert.equal(row.name,'1,800 × 4 = 7,200 ₩');
+  assert.equal(row.detail,'실제 결과: 13,500원');
+  assert.deepEqual(row.order,{price:1800,quantity:4});
+  assert.equal(translate(row.detail!,'ja'),'実際の結果：13,500ウォン');
+  assert.equal(JSON.stringify(copy.tests),saved);
+ }
+});
+
+test('a failing extra price and large quantity can be compared on the counter',()=>{
+ const code='function calculateTotal(price, quantity) { return price * quantity; }';
+ assert.deepEqual(counterComparison(code,1800,4,'cups'),{price:1800,cups:5,charged:7200,next:9000,delta:1800,expected:1800});
+ assert.equal(counterComparison(code,5000,12,'cups')?.cups,11);
+ assert.equal(counterComparison(code,0,4,'price')?.price,4500);
+ assert.equal(counterComparison(code,100,55,'cups'),null);
+});
+
+test('parser diagnostics for the register and odd totals are readable in every shipped language',()=>{
+ const expressions=['return pric * quantity;', 'return price × quantity;', 'return (price;', 'return 2/0;', '',
+  'return;', 'return price; return 0;', 'let price=0; return price;', 'let = 3;', 'return -1.1;'];
+ for(const expression of expressions){
+  const failure=failedMissionChecks(checked('function calculateTotal(price, quantity) { '+expression+' }'))[0];
+  assert.ok(failure.detail);
+  for(const lang of ['en','ja','zh'] as const){
+   const detail=translate(failure.detail!,lang);
+   assert.doesNotMatch(detail,/[가-힣]/);
+   if(expression.includes('pric '))assert.match(detail,/pric/);
+  }
+ }
+});
 
 function withRule(source:string){
  let state=assist(createGame(),'prepare');state.mission=1;state.completed=[0];

@@ -84,6 +84,21 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
   const w=active();if(!await w.getByTestId(jobs[index]).isVisible())await w.locator('.career-list-toggle').click();await w.getByTestId(jobs[index]).click();await w.getByTestId('career-accept').click();
   const id=jobs[index].slice('career-job-'.length);
   const checkCounter=await require('./client-counters-native.cjs')({id,page,w,read,until,out});
+  if(id==='bakery-price'){
+   // A single roll already rings up correctly. Direct Work can investigate a broken
+   // order in one step, but a working control must never count as a diagnosis.
+   const select=w.getByTestId('career-scenario-select'),inspect=w.getByTestId('career-inspect');
+   const broken=await select.inputValue();
+   await select.selectOption({label:'낱개 1개'});
+   await inspect.click();
+   await w.locator('.career-scenario-ticket.matched').waitFor();
+   assert.ok(await inspect.isDisabled());
+   assert.equal((await read()).gameplay.career.inspected.includes(id),false);
+   assert.equal(await w.getByTestId('career-code-mode').count(),0);
+   await select.selectOption(broken);
+   assert.ok(await inspect.isEnabled());
+   report.directControlChecked=true;
+  }
   await w.getByTestId('career-inspect').click();assert.equal(await w.getByTestId('career-code-mode').getAttribute('aria-pressed'),'true','Direct Work must start in full code');
   const answers=Object.entries(exampleSolution(id));
   for(const [filename,source] of answers){await w.locator('.career-file-tabs button').filter({has:page.getByText(filename,{exact:true})}).click();await w.locator('.career-code-input textarea').fill(source);}

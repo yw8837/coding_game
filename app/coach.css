@@ -65,6 +65,21 @@
 .coach-source-editor>.coach-text-button{padding:10px 12px;text-align:left}
 .coach-source-editor>.coach-hint{margin:0 12px 12px}
 .coach-source-editor .coach-hint p{font-size:12px;margin:0}
+.coach-hint .cinema-example {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  margin-bottom:9px;font-size:12px;overflow-wrap:anywhere;
+}
+.cinema-example .example-script { display:grid;gap:3px;flex:1 1 136px;min-width:0; }
+.cinema-example small { color:#efc38a;font-size:11px; }
+.cinema-example code { white-space:pre-wrap;font:12px/1.4 var(--mono);color:#e4f3ff; }
+.cinema-example output { display:grid;place-items:center;min-height:36px;padding:6px 10px;
+  color:#253c35;background:#fff1ce;border-radius:3px;border-inline:2px dashed #bb9964;
+  font:600 13px/1.4 var(--mono);font-variant-numeric:tabular-nums; }
+.coach-source-editor .cinema-example button { min-height:38px;margin:0;padding:6px 9px;font-size:12px;white-space:normal; }
+@media (prefers-reduced-motion:no-preference) {
+  .cinema-example output b { animation:cinema-print .18s ease-out; }
+}
+@keyframes cinema-print { from { opacity:.45;transform:translateY(-3px) } to { opacity:1;transform:none } }
 .coach-customer-review h2{outline:none;margin:0 0 10px;font-size:17px;line-height:1.4}.coach-customer-review>p{margin:0 0 12px;font-size:12px;line-height:1.7}.coach-customer-receipts{display:grid;gap:10px;padding:0;list-style:none}.coach-customer-receipts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:10px;border:1px solid #8b9e7b;background:#172e28;border-radius:4px;overflow-wrap:anywhere}.coach-customer-receipts strong{color:#c4ddb0;font-size:13px}.coach-customer-receipts small{color:#a8c0b0;font-size:10px}.coach-customer-receipts code,.coach-customer-receipts span{grid-column:1/-1}.coach-customer-receipts small{text-align:end}.coach-customer-receipts code{color:#ece3c8;font:13px/1.6 var(--mono)}.coach-customer-receipts span{color:#c5d3cc;font-size:11px}.coach-customer-receipts li[data-passed=false]{border-color:#d2a871;background:#332d25}
 .coach-customer-review>.primary-button{scroll-margin-block:16px}
 .cafe-coach:has(.coach-customer-review) .coach-receipt{padding-block:16px}

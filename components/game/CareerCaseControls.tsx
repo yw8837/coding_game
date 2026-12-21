@@ -27,13 +27,17 @@ export function CareerCaseControls({jobId,lang,scene,source,index,run,guided,val
  const fresh=run?.source===source&&run.selected===index;
  const status=inspectionState(scene,source,index,run);
  const needsCase=status==='choose'||status==='compare';
- const canOpen=!guided||!needsCase;
+ // Direct Work can combine a trial and inspection. A passing control is only a trial.
+ const quickTrial=!guided&&status==='choose';
+ const canOpen=!needsCase||quickTrial;
  const discovery=!!brief&&status!=='repair'&&status!=='clear';
  const compare=status==='compare'&&!!onInspect;
  const track=()=>{
   if(!canOpen||!onInspect)return;
-  // Direct Work can run the selected input and open the source in one step.
-  if(!scene.unavailable&&!fresh)onRun(index);
+  if(quickTrial){
+   onRun(index);
+   if(check.passed)return;
+  }
   onInspect();
  };
  const next=()=>onRun((index+1)%scene.cases.length);
@@ -65,10 +69,10 @@ export function CareerCaseControls({jobId,lang,scene,source,index,run,guided,val
      </button>}
     </div>
    </>}
-   {onInspect&&<button type="button" className={canOpen&&fresh?'primary-button':'outline-button'} data-testid="career-inspect" disabled={!canOpen} onClick={track}>
+   {onInspect&&<button type="button" className={canOpen&&(fresh||quickTrial)?'primary-button':'outline-button'} data-testid="career-inspect" disabled={!canOpen} onClick={track}>
     {status==='repair'?tr('파일 형식 고치기','Repair the file format','ファイル形式を直す','修复文件格式')
      :status==='clear'?tr('파일 열고 전체 검사하기','Open files for a full check','ファイルを開いて全体を検査','打开文件进行完整检查')
-     :!guided&&!fresh?tr('실행하고 파일 열기','Run and open files','実行してファイルを開く','运行并打开文件')
+     :quickTrial?tr('실행하고 차이 추적하기','Run and trace a mismatch','実行して違いを追う','运行并追踪差异')
      :tr('이 상황을 보며 파일 열기','Track this case · open files','この場面を見ながらファイルを開く','跟踪此情境并打开文件')}<ArrowRight size={14}/>
    </button>}
   </div>

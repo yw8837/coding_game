@@ -216,7 +216,7 @@ const listErrors={
  missingSlot:'Add a catalog section or remove listRules.',
  extraSlot:'Use the items section in a web app instead of catalog.'
 } as const;
-export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
+export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];diagnosticByCheck:Partial<Record<"title"|"html"|"width"|"assets"|"items",string>>;format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
 export function validateAuthoredRelease(files:Record<string,string>,expectedFormat?:AuthoredFormat):AuthoredEvaluation{
  const format=expectedFormat??authoredProjectFormat(files)??'website',assets=validateAuthoredAssets(files['assets.json']),html=passiveHtml(files['index.html']??'',assets.assets),css=validateAuthoredCss(files['style.css']??'');
  let data:Record<string,unknown>={};try{const value=JSON.parse(files['project.json']);if(object(value))data=value;}catch{/* Report below. */}
@@ -237,9 +237,22 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
  const authored=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase())&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
  const widgetsReady=format==='website'||html.widgets.has('items')&&html.widgets.has('inquiry')&&parsed.authored;
  const exportFits=new TextEncoder().encode(bodyHtml+css.css+JSON.stringify(product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
- const diagnostics=[...(!exportFits?['The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.']:[]),...html.diagnostics,...css.diagnostics,...assets.diagnostics,...(!projectValid?[listIssue?listErrors[listIssue]:'project.json needs version 1, format, language and the supported project fields.']:[]),...(!authored?['Write your own title and some body content, or add your own photo.']:[]),...(!widgetsReady?['Web apps need authored items and sections with data-app="items" and data-app="inquiry".']:[])];
+ const limitError=exportFits?undefined:'The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.';
+ const projectError=projectValid?undefined:listIssue?listErrors[listIssue]:'project.json needs version 1, format, language and the supported project fields.';
+ const storyError=authored?undefined:'Write your own title and some body content, or add your own photo.';
+ const widgetError=widgetsReady?undefined:'Web apps need authored items and sections with data-app="items" and data-app="inquiry".';
+ // Keep the combined list for export validation, but send each repair button to its own error.
+ const diagnostics=[limitError,...html.diagnostics,...css.diagnostics,...assets.diagnostics,projectError,storyError,widgetError]
+  .filter((reason):reason is string=>!!reason);
+ const diagnosticByCheck={
+  title:projectError??html.diagnostics[0]??limitError??storyError,
+  html:html.diagnostics[0]??limitError,
+  width:css.diagnostics[0],
+  assets:assets.diagnostics[0]??limitError,
+  items:widgetError,
+ };
  // Studio achievements inspect only the player's own markup, never generated details or paragraphs.
- return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,format,product,widgetsReady};
+ return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,diagnosticByCheck,format,product,widgetsReady};
 }
 
 const APP_WORDS={ko:{search:'목록 검색',category:'분류',all:'모두',empty:'조건에 맞는 항목이 없어요.',inquiry:'문의',save:'문의 보관',saved:'이 브라우저에 보관했습니다.',memory:'브라우저 저장소를 사용할 수 없어 이 미리보기 동안만 보관됩니다.',corrupt:'저장된 문의 형식을 읽을 수 없습니다. 기존 자료를 덮어쓰지 않았습니다.',invalid:'공백이 아닌 1~1,000자의 문의를 써 주세요.',limit:'문의 보관함이 가득 찼습니다 (최대 50개).',message:'문의 내용'},en:{search:'Search items',category:'Category',all:'All',empty:'No items match.',inquiry:'Inquiry',save:'Keep inquiry',saved:'Kept in this browser.',memory:'Browser storage is unavailable. Kept only during this preview.',corrupt:'Stored inquiries could not be read. Existing data was not overwritten.',invalid:'Write a nonblank message of 1–1,000 characters.',limit:'The inquiry box is full (maximum 50).',message:'Your message'},ja:{search:'一覧を検索',category:'分類',all:'すべて',empty:'条件に合う項目がありません。',inquiry:'問い合わせ',save:'問い合わせを保存',saved:'このブラウザに保存しました。',memory:'保存領域を使えないため、このプレビュー中だけ保持します。',corrupt:'保存された問い合わせを読めません。既存のデータは上書きしていません。',invalid:'空白以外の1～1,000文字で書いてください。',limit:'問い合わせが上限に達しました（最大50件）。',message:'問い合わせ内容'},zh:{search:'搜索条目',category:'分类',all:'全部',empty:'没有符合条件的条目。',inquiry:'留言',save:'保存留言',saved:'已保存在此浏览器中。',memory:'浏览器存储不可用，留言仅在本次预览中保留。',corrupt:'无法读取已保存的留言。原有数据已保留。',invalid:'请输入1至1000个字符的非空留言。',limit:'留言箱已满（最多50条）。',message:'留言内容'}};
@@ -255,7 +268,7 @@ export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredL
  const csp=extras?.csp?extras.csp.replace(/script-src ([^;]*)/,(_match,policy:string)=>'script-src '+policy.replace("'unsafe-inline'","'nonce-"+AUTHORED_NONCE+"'")):AUTHORED_CSP;
  const tail=extras?.tail?.replaceAll('<script>','<script nonce="'+AUTHORED_NONCE+'">')??'';
  const script=parsed.format==='webapp'&&parsed.htmlValid&&parsed.projectValid&&parsed.widgetsReady?`<script nonce="${AUTHORED_NONCE}" id="authored-app-data" type="application/json">${scriptJson(data)}</script><script nonce="${AUTHORED_NONCE}">${AUTHORED_RUNTIME}</script>`:'';
- const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${parsed.htmlValid?body:'<main><p>'+escape(authoredDiagnostic(parsed.diagnostics[0]??'Check your HTML.',language))+'</p></main>'}${script}${tail}</body>\n</html>\n`;
+ const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${parsed.htmlValid?body:'<main><p>'+escape(authoredDiagnostic(parsed.diagnosticByCheck.html??'Check your HTML.',language))+'</p></main>'}${script}${tail}</body>\n</html>\n`;
  if(new TextEncoder().encode(result).byteLength>MAX_AUTHORED_HTML_BYTES){if(options?.draft)return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escape(AUTHORED_CSP)}"></head><body><p>The preview exceeds 512 KiB. Import smaller images or shorten the content.</p></body></html>`;throw Error('The exported HTML exceeds 512 KiB. Import smaller images or shorten the content.');}
  return result;
 }

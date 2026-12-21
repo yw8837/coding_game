@@ -688,6 +688,16 @@ CatHub에서 검토받기¦Request a CatHub review¦CatHubで確認してもら�
 CatHub 검토 열기¦Open CatHub review¦CatHubの確認画面を開く
 민서에게 물어보기¦Ask Minseo¦ミンソに聞く
 모노 카페 이야기 · 0.4¦Mono Cafe story · 0.4¦モノカフェの物語 · 0.4
+지원 범위: calculateTotal(price, quantity) 함수, 숫자·사칙연산·변수·return.¦Use calculateTotal(price, quantity) with numbers, arithmetic, variables and return.¦calculateTotal(price, quantity) に数値・四則演算・変数・return を使ってください。
+지원하지 않는 연산 또는 문법입니다.¦Unsupported operator or syntax. Check the signs in the expression.¦使えない演算子か構文です。式の記号を確認してください。
+닫는 괄호가 필요합니다.¦Add the closing parenthesis ).¦閉じ括弧 ) が必要です。
+정의되지 않은 값: 빈 표현식¦This expression is empty. Add a number or a variable.¦式が空です。数値か変数を入れてください。
+유효한 숫자 결과가 필요합니다.¦The calculation must return a finite number. Check the expression and any division by zero.¦有限の数値が必要です。式や、0 で割っていないかを確認してください。
+이 실습에서는 20개 이하의 문장을 지원합니다.¦Use at most 20 statements in this function.¦この関数は 20 文以内にまとめてください。
+return 다음 문장은 이 실습에서 지원하지 않습니다.¦Move the calculations before return. The function ends there.¦計算は return の前に書きましょう。そこで関数が終了します。
+이미 선언한 변수입니다.¦A variable with this name already exists. Choose a different name.¦同じ名前の変数があります。別の名前に変えてください。
+지원 범위: const/let 변수 선언과 return 산술식.¦Declare variables with const or let. Put the calculation after return.¦変数は const か let で宣言し、計算式は return の後に書きましょう。
+return으로 합계를 돌려주세요.¦Use return to send back the total.¦return で合計を返してください。
 타이틀로 돌아가기¦Return to title¦タイトルへ戻る
 타이틀 화면¦Title screen¦タイトル画面
 모노 카페 이야기¦The Mono Cafe story¦モノカフェの物語
@@ -718,7 +728,8 @@ export function translate(input:string,language:Language):string{
  const patterns:[RegExp,(m:RegExpMatchArray)=>[string,string,string]][]=[
   [/^(.+) 배경을 적용했어요\.$/,m=>[`${translate(m[1],'en')} wallpaper applied.`,`${translate(m[1],'ja')}の壁紙を適用しました。`,`已应用壁纸：${translate(m[1],'zh')}。`]],
   [/^(.+) 배경을 구입하고 적용했어요\.$/,m=>[`${translate(m[1],'en')} wallpaper purchased and applied.`,`${translate(m[1],'ja')}の壁紙を購入して適用しました。`,`已购买并应用壁纸：${translate(m[1],'zh')}。`]],
-  [/^실제 결과: ([\d,]+)원$/,m=>[`Actual result: ${m[1]} KRW`,`実際の結果：${m[1]}ウォン`,`实际结果：${m[1]} 韩元`]],
+  [/^정의되지 않은 값: (.+)$/,m=>[`Unknown value: ${m[1]}`,`未定義の値：${m[1]}`,`未定义的值：${m[1]}`]],
+  [/^실제 결과: ([-+\d.,eE\s]+)원$/,m=>[`Actual result: ${m[1]} KRW`,`実際の結果：${m[1]}ウォン`,`实际结果：${m[1]} 韩元`]],
   [/^현재 보관된 주문: (\d+)건$/,m=>[`Stored orders: ${m[1]}`,`保存された注文：${m[1]}件`,`已保存订单：${m[1]} 笔`]],
   [/^모노 카페\. (\d+)\/3 오픈 준비 완료\. (.+)$/,m=>[`Mono Cafe. ${m[1]}/3 ready. ${translate(m[2],'en')}`,`モノカフェ。${m[1]}/3準備完了。${translate(m[2],'ja')}`,`莫诺咖啡馆。已完成 ${m[1]}/3 项开业准备。${translate(m[2],'zh')}`]],
   [/^화면 360px \/ 콘텐츠 (\d+)px · 메뉴 (\d+)개$/,m=>[`Screen 360px / content ${m[1]}px · ${m[2]} items`,`画面360px / 内容${m[1]}px・メニュー${m[2]}個`,`屏幕 360px / 内容 ${m[1]}px · ${m[2]} 项菜单`]],

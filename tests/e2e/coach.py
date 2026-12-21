@@ -23,6 +23,46 @@ def source(p):
     return p.get_by_test_id('coach-source-input').locator('textarea')
 
 
+def check_example(p, stage, lang, opened=False):
+    """Experiments should demonstrate a rule, never solve or save the café job."""
+    def progress():
+        saved = state(p)
+        return {k: saved[k] for k in ('mission', 'completed', 'xp', 'credits', 'machines',
+                                        'tests', 'orders', 'apiEvidence', 'gameplay')}
+    draft, before = source(p).input_value(), progress()
+    if not opened:
+        click(p, 'coach-hint-toggle')
+        click(p, 'coach-hint-code')
+    example = p.get_by_test_id('cinema-example')
+    expect(example).to_have_attribute('data-experiment', stage)
+    expect(example.locator('small')).to_have_text({
+        'ko': '동네 극장 예시', 'ja': '映画館の例', 'en': 'Cinema example', 'zh': '影院示例'
+    }[lang])
+    result = example.locator('output')
+    change = example.get_by_test_id('cinema-change')
+    first = result.inner_text()
+    assert first and not re.search(r'Mono Cafe|モノカフェ|모노 카페|莫诺咖啡馆|100%|price \* quantity|/api/menu|SAVE_ORDERS', example.inner_text())
+    expected = {'size': ('300px → 150px', '600px → 300px'),
+                'rule': ('2 × 4 = 8', '3 × 4 = 12'),
+                'route': ('GET /shows → 404', 'GET /shows → 200')}
+    if stage in expected:
+        assert first == expected[stage][0]
+    change.click()
+    expect(result).not_to_have_text(first)
+    if stage in expected:
+        expect(result).to_have_text(expected[stage][1])
+    assert example.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+    expect(change).to_be_in_viewport(ratio=0.98)
+    expect(p.locator('.coach-code-lines [data-target=true]')).to_be_in_viewport(ratio=0.95)
+    assert progress() == before and source(p).input_value() == draft
+    p.screenshot(path=str(out / f'{lang}-cinema-{stage}.png'), animations='disabled')
+    change.press('Enter')
+    expect(result).to_have_text(first)
+    click(p, 'coach-hint-toggle')
+    expect(p.get_by_test_id('coach-hint')).to_have_count(0)
+    assert progress() == before and source(p).input_value() == draft
+
+
 def write(p, content, save=True):
     source(p).fill(content)
     if save:
@@ -672,8 +712,7 @@ with sync_playwright() as pw:
             click(p, 'coach-hint-code')
             p.screenshot(path=str(out / f'{lang}-hint-code.png'))
             assert source(p).input_value() == original
-            click(p, 'coach-hint-toggle')
-            assert p.get_by_test_id('coach-hint').count() == 0
+            check_example(p, 'sign', lang, opened=True)
 
             wrong = re.sub(r'(<h1\b[^>]*>).*?(</h1>)', r'\1달빛 빵집\2', original)
             write(p, wrong)
@@ -724,6 +763,7 @@ with sync_playwright() as pw:
             write(p, css.replace('width: 960px', 'width: 100%'), save=False)
             expect(fit.locator('span[data-ok=true]')).to_have_count(2)
             assert p.get_by_test_id('coach-hint').count() == 0
+            check_example(p, 'size', lang)
             write(p, css.replace('width: 960px', 'width: 130%'))
             click(p, 'coach-source-test')
             p.get_by_test_id('coach-check-feedback').wait_for()
@@ -813,8 +853,43 @@ with sync_playwright() as pw:
             assert any(not check['passed'] for check in state(p)['tests']['checks'])
             assert state(p)['completed'] == [0]
             assert p.get_by_test_id('coach-hint').count() == 0
+            check_example(p, 'rule', lang)
+            failure = p.get_by_test_id('coach-check-feedback').locator('li').first
+            expect(failure).to_contain_text('1,800 × 4 = 7,200 ₩')
+            expect(failure).to_contain_text({
+                'ko': '실제 결과: 13,500원', 'en': 'Actual result: 13,500 KRW',
+                'ja': '実際の結果：13,500ウォン', 'zh': '实际结果：13,500 韩元'
+            }[lang])
+            if lang != 'ko':
+                assert not re.search('[가-힣]', failure.inner_text())
+            before_replay = state(p)
+            regular_request = request.inner_text()
+            click(p, 'coach-revisit-0')
+            expect(source(p)).to_be_focused()
+            expect(request).not_to_have_text(regular_request)
+            expect(p.get_by_test_id('counter-replay-order')).to_have_text('1,800 ₩ × 4')
+            expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-status', 'mismatch')
+            expect(p.get_by_test_id('counter-trial-charged')).to_have_text('13,500 ₩')
+            expect(p.get_by_test_id('counter-trial-correct')).to_have_text('7,200 ₩')
+            expect(p.get_by_test_id('counter-replay-order')).to_be_in_viewport(ratio=0.98)
+            p.screenshot(path=str(out / f'{lang}-replay-failure.png'), animations='disabled')
             alternate = '// alternate authored program\nfunction calculateTotal(price, quantity) {\n  const cups = quantity\n  const amount = cups * price\n  return amount\n}\n'
             write(p, alternate, save=False)
+            expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-status', 'match')
+            expect(p.get_by_test_id('counter-trial-charged')).to_have_text('7,200 ₩')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('+1,800 ₩')
+            click(p, 'compare-price')
+            expect(p.get_by_test_id('compare-expected')).to_have_text('+10,800 ₩')
+            p.screenshot(path=str(out / f'{lang}-replay-draft.png'), animations='disabled')
+            click(p, 'compare-cups')
+            click(p, 'counter-replay-return')
+            expect(p.get_by_test_id('counter-replay')).to_have_count(0)
+            expect(request).to_have_text(regular_request)
+            expect(p.get_by_test_id('counter-trial-price-5000')).to_have_attribute('aria-pressed', 'true')
+            expect(p.get_by_test_id('counter-trial-cups-2')).to_have_attribute('aria-pressed', 'true')
+            assert source(p).input_value() == alternate
+            for key in ('machines', 'tests', 'completed', 'credits', 'xp', 'gameplay'):
+                assert state(p)[key] == before_replay[key], (lang, key)
             for price, cups in [(4500, 0), (4500, 1), (4500, 6), (5000, 2), (5000, 5), (5500, 3), (5500, 4)]:
                 assert_counter_order(p, price, cups, price*cups, 'match')
                 expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-next-failed', 'false')
@@ -889,6 +964,7 @@ with sync_playwright() as pw:
                 assert not state(p)['orders'] and state(p)['apiEvidence'] == {'menu': False, 'order': False}
             click(p, 'kitchen-step-store')
             skipped = p.get_by_test_id('kitchen-explanation').inner_text()
+            check_example(p, 'route', lang)
             replace_after_deletion(p, '"/menu"', '"/api/menu"')
             expect(kitchen).to_have_attribute('data-mode', 'draft')
             expect(p.get_by_test_id('kitchen-get')).to_have_text('200')
@@ -896,6 +972,7 @@ with sync_playwright() as pw:
             click(p, 'coach-apply')
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-apply').is_disabled()
+            check_example(p, 'keep', lang)
             replace_after_deletion(p, 'False', 'True')
             expect(p.get_by_test_id('kitchen-ticket')).to_be_visible()
             click(p, 'kitchen-step-store')
@@ -1051,6 +1128,7 @@ with sync_playwright() as pw:
                 'counterDraftBrokenConstantAndCorrect': True, 'counterZeroCups': True, 'actionableCalculationErrors': True,
                 'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
                 'constantAnswerRejected': True, 'hintsManualOnly': True,
+                'isolatedCinemaExamples': 5, 'failedReceiptDraftReplay': True,
                 'deviceExperiment320_360_414': True, 'inspectionDoesNotGrantProgress': True,
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,

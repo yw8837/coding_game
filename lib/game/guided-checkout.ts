@@ -1,4 +1,5 @@
 import {calculateTotal,checkoutStartSource,projectFiles,type Action,type GameState} from './engine.ts';
+import {knownCounterOrder} from './cafe-calculation.ts';
 import {CAFE_TICKET} from './coach-display.ts';
 import {PRACTICE_CUSTOMERS} from './customers.ts';
 import {lessonFacts} from './lesson.ts';
@@ -26,9 +27,9 @@ export function cafeOrderResult(source:string,price:number,quantity:number):{val
 /** Test two receipts on the same revision. An invalid result is not zero. */
 export function counterComparison(source:string,price:number,cups:number,change:'cups'|'price'){
  const index=PRACTICE_CUSTOMERS.findIndex(item=>item.price===price);
- if(index<0||!Number.isInteger(cups)||cups<0||cups>6)return null;
+ if((index<0||!Number.isInteger(cups)||cups<0||cups>6)&&!knownCounterOrder(price,cups))return null;
  const nextPrice=change==='cups'?price:PRACTICE_CUSTOMERS[(index+1)%PRACTICE_CUSTOMERS.length].price;
- const nextCups=change==='price'?cups:cups===6?5:cups+1;
+ const nextCups=change==='price'?cups:cups>=6?cups-1:cups+1;
  const charged=cafeOrderResult(source,price,cups).value;
  const next=cafeOrderResult(source,nextPrice,nextCups).value;
  if(charged===null||next===null)return null;

@@ -66,13 +66,13 @@ function evaluateAuthoredRelease(files:Record<string,string>,expectedFormat?:Aut
  const parsed=validateAuthoredRelease(files,expectedFormat),mapValid=releaseSourceMapValid(files),request=simulateReleaseRequest(files,'An inquiry');
  const check=(id:string,title:Localized,expected:string,passed:boolean,actual:string):ReleaseEvaluation['checks'][number]=>({id,title,expected,passed:mapValid&&passed,actual});
  const checks:ReleaseEvaluation['checks']=[
-  check('title',parsed.listIssue?localizedCopy('공개 목록','Published list','公開する一覧','展示列表'):l('내 제목과 이야기','My title and story','自分のタイトルと内容'),'Your own title and body content or personal photo',parsed.htmlValid&&parsed.authored&&parsed.projectValid,(parsed.listIssue?parsed.diagnostics[0]:parsed.title)||parsed.diagnostics[0]||'Missing heading'),
-  check('html',l('HTML 구조','HTML structure','HTML構造'),'Passive semantic HTML; local image references',parsed.htmlValid,parsed.htmlValid?'HTML accepted':parsed.diagnostics[0]||'Check HTML'),
-  check('width',l('반응형 CSS','Responsive CSS','レスポンシブCSS'),'Fluid widths; check the preview at 320/360/960px',parsed.cssValid&&parsed.responsive,parsed.cssValid&&parsed.responsive?'Responsive declarations accepted':parsed.diagnostics.join(' · ')),
-  check('assets',l('내 사진','My images','自分の画像'),'Optional PNG/JPEG/WebP images, bounded embedded data',parsed.assetsValid,parsed.assetsValid?'Images accepted':parsed.diagnostics.join(' · ')),
+  check('title',parsed.listIssue?localizedCopy('공개 목록','Published list','公開する一覧','展示列表'):l('내 제목과 이야기','My title and story','自分のタイトルと内容'),'Your own title and body content or personal photo',parsed.htmlValid&&parsed.authored&&parsed.projectValid,parsed.diagnosticByCheck.title||parsed.title||'Missing heading'),
+  check('html',l('HTML 구조','HTML structure','HTML構造'),'Passive semantic HTML; local image references',parsed.htmlValid,parsed.htmlValid?'HTML accepted':parsed.diagnosticByCheck.html||'Check HTML'),
+  check('width',l('반응형 CSS','Responsive CSS','レスポンシブCSS'),'Fluid widths; check the preview at 320/360/960px',parsed.cssValid&&parsed.responsive,parsed.cssValid&&parsed.responsive?'Responsive declarations accepted':parsed.diagnosticByCheck.width||'Check CSS rules.'),
+  check('assets',l('내 사진','My images','自分の画像'),'Optional PNG/JPEG/WebP images, bounded embedded data',parsed.assetsValid,parsed.assetsValid?'Images accepted':parsed.diagnosticByCheck.assets||'Check image data.'),
  ];
  if(parsed.format==='webapp'){
-  checks.push(check('items',l('내 검색 목록','My searchable list','自分の検索一覧'),'Authored items and items/inquiry sections',parsed.widgetsReady,parsed.widgetsReady?'App sections ready':'Add your items and data-app sections'));
+  checks.push(check('items',l('내 검색 목록','My searchable list','自分の検索一覧'),'Authored items and items/inquiry sections',parsed.widgetsReady,parsed.widgetsReady?'App sections ready':parsed.diagnosticByCheck.items||'Add your items and data-app sections'));
   checks.push(check('route',l('목록 요청','List request','一覧リクエスト'),'GET /api/places → 200',request.status===200,'GET /api/places → '+request.status));
   checks.push(check('storage',l('문의 보관','Keep inquiries','問い合わせ保存'),'saveRequests: true',request.stored,request.stored?'Inquiry configured':'Enable inquiry storage'));
  }

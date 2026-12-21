@@ -5,6 +5,21 @@ import {assist} from './assisted.ts';
 import {coachStage,coachRepair,COACH_COPY,type CoachStage} from './coach.ts';
 import {coachCue} from './coach-cue.ts';
 import {coachDraftEdit} from './coach-edit.ts';
+import {localizedCopy} from './zh.ts';
+
+test('the second hint teaches the same idea with a different example in every language',()=>{
+ const answer=/<h1>\s*(?:Mono Cafe|모노 카페|モノカフェ|莫诺咖啡馆)|\b100\s*%|price\s*\*\s*quantity|\/api\/menu|SAVE_ORDERS\s*(?:=|가|is|が|为)\s*True/i;
+ for(const stage of ['sign','size','rule','route','keep'] as const){
+  const repair=coachRepair(stage)!;
+  const copy=localizedCopy(...repair.hints[1]);
+  for(const lang of ['ko','en','ja','zh'] as const){
+   assert.doesNotMatch(copy[lang],answer,stage+' '+lang+' gives away the line');
+   assert.ok(copy[lang].length>0&&copy[lang].length<=138,stage+' '+lang+' must fit the clue');
+   if(lang!=='ko')assert.doesNotMatch(copy[lang],/[가-힣]/);
+   if(lang==='zh')assert.match(copy[lang],/[\p{Script=Han}]/u);
+  }
+ }
+});
 
 test('each café task suggests an action in the chosen language without filling in the answer',()=>{
  const stages=Object.keys(COACH_COPY) as CoachStage[];
