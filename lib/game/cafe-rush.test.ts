@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {act,createGame} from './engine.ts';
+import {readSave,writeSave} from './save.ts';
+import {RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
+
+const gold='due - walk - (cups === 1 ? 3 : 0)';
+
+test('independent exhaustive schedules prove all waits are attainable, non-unique and minimal',()=>{
+ for(const [id,shift] of Object.entries(SHIFTS)){
+  const waits:number[]=[];
+  const enumerate=(pending:readonly Ticket[],t:number,sum:number)=>{
+   if(!pending.length){waits.push(sum);return;}
+   for(const ticket of pending){
+    const ready=t+ticket.cups;
+    if(ready+ticket.walk<=ticket.due)enumerate(pending.filter(el=>el!==ticket),ready,sum+ready+ticket.walk);
+   }
+  };
+  enumerate(shift.tickets,0,0);
+  assert.ok(waits.length>1,id+' has several valid queues');
+  assert.equal(Math.min(...waits),shift.target,id);
+  assert.ok(Math.max(...waits)>shift.target,id+' can be improved after a clear');
+ }
+});
+
+test('the receipt rail uses stable ties, actual brew times and concurrent handoffs',()=>{
+ const baseline=runRush('bus','0').run!;
+ assert.deepEqual(baseline.shifts[0].served.map(x=>x.stop),['bookshop','bus','flowers']);
+ assert.deepEqual(baseline.shifts[0].served.map(x=>x.arrival),[3,4,6]);
+ assert.equal(baseline.onTime,2);
+ const rain=runRush('rain','due - walk').run!;
+ assert.equal(rain.onTime,4);
+ assert.equal(rain.wait,29);
+ assert.equal(rain.perfect,false);
+ assert.deepEqual(rain.shifts[0].served.map(x=>x.arrival),[9,6,6,8]);
+ assert.deepEqual(rain.shifts[0].served.map(x=>x.start),[0,3,5,6]);
+ assert.equal(runRush('rain','due - walk + 2 * cups').run?.perfect,true);
+});
+
+test('observing and replaying cannot clear a shift, several different rules can',()=>{
+ for(const id of RUSH_IDS){
+  for(const same of ['0','1','42','cups - cups','due / due'])assert.equal(runRush(id,same).run?.passed,false,id+' constant '+same);
+  for(const rule of ['due - walk','(due - walk) / 2',gold]){
+   const result=runRush(id,rule);
+   assert.equal(result.problem,null,rule);
+   assert.ok(result.run?.passed,id+' '+rule);
+  }
+  assert.equal(runRush(id,gold).run?.perfect,true,id);
+ }
+ assert.equal(runRush('bus','cups').run?.passed,true);
+ assert.equal(runRush('rain','cups').run?.passed,false);
+ assert.equal(runRush('rain','due').run?.passed,false);
+ assert.equal(runRush('day',gold).run?.count,13);
+ assert.equal(runRush('day',gold).run?.wait,95);
+});
+
+test('bad expressions explain a retry and never replace the saved record',()=>{
+ const old=recordRush({},'bus','cups');
+ for(const bad of ['','  ','x','cups +','1/0','cups < due','return 0;','cups // due','"hi"','1'.repeat(RUSH_RULE_LIMIT+1)]){
+  assert.ok(runRush('bus',bad).problem,bad);
+  assert.deepEqual(recordRush(old,'bus',bad),old);
+ }
+ assert.equal(runRush('bus','cupps').problem,'name');
+ assert.equal(runRush('bus','cups +').problem,'syntax');
+ assert.equal(runRush('bus','true').problem,'number');
+ assert.equal(runRush('bus','0').problem,null);
+ assert.equal(rushBest({bus:{last:'0',best:'0'}},'bus'),null);
+ assert.equal(recordRush(undefined,'bad' as RushId,'cups'),undefined);
+});
+
+test('a clean shift unlocks a stamp, faster code beats it, and a retry cannot erase it',()=>{
+ let book:RushBook={};
+ assert.equal(rushOpen(book,'day'),false);
+ assert.equal(recordRush(book,'day',gold),book);
+ book=recordRush(book,'bus','due - cups')!;
+ assert.equal(rushBest(book,'bus')?.wait,11);
+ book=recordRush(book,'bus','cups')!;
+ book=recordRush(book,'bus','0')!;
+ assert.deepEqual(book.bus,{last:'0',best:'cups'});
+ assert.equal(rushBest(book,'bus')?.wait,10);
+ book=recordRush(book,'rain','due - walk')!;
+ book=recordRush(book,'festival','due - walk')!;
+ assert.equal(rushOpen(book,'day'),true);
+ assert.equal(rushBest(recordRush(book,'day',gold),'day')?.perfect,true);
+});
+
+test('opening, full-edition and save boundaries protect the main story and rewards',()=>{
+ const request={type:'career-rush' as const,id:'bus' as const,source:'cups'};
+ const fresh=createGame();
+ assert.equal(act(fresh,request).gameplay.career.rush,undefined);
+ assert.deepEqual(readSave(JSON.stringify(fresh)).gameplay.career,fresh.gameplay.career);
+ fresh.completed=[0,1,2];fresh.mission=2;
+ const opened=act(fresh,{type:'celebrate-opening'});
+ assert.equal(act(opened,request,'demo').gameplay.career.rush,undefined);
+ const result=act(act(opened,request),request);
+ assert.deepEqual(result.completed,opened.completed);
+ assert.deepEqual(result.gameplay.career.completed,[]);
+ assert.equal(result.credits,opened.credits);assert.equal(result.xp,opened.xp);
+ assert.equal(result.gameplay.career.rush?.bus?.best,'cups');
+ let raw='';
+ writeSave({setItem:(_key,value)=>{raw=value;}},result);
+ assert.equal(rushBest(readSave(raw).gameplay.career.rush,'bus')?.perfect,true);
+ const corrupt=JSON.parse(raw);
+ corrupt.gameplay.career.rush.bus.last='0'.repeat(RUSH_RULE_LIMIT+1);
+ assert.throws(()=>readSave(JSON.stringify(corrupt)));
+ corrupt.gameplay.career.rush={bogus:{last:'0'}};
+ assert.throws(()=>readSave(JSON.stringify(corrupt)));
+});

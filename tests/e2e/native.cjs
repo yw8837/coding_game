@@ -72,6 +72,7 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  await until(async()=>(await read()).gameplay.openingCelebrated,true);report.nativeCafeUI=3;
  await page.getByTestId('opening-first-client').click();
  await active().getByRole('button',{name:'창 최대화 또는 복원',exact:true}).click();
+ report.rush=await require('./cafe-rush-native.cjs')({page,w:active(),read,until,out});
  const {exampleSolution}=await import(pathToFileURL(path.join(root,'lib/game/career-evaluation.ts')).href);
  const jobs=await active().locator('[data-testid^=career-job-]').evaluateAll(elements=>elements.map(el=>el.dataset.testid));
  assert.equal(jobs.length,18);
@@ -104,6 +105,7 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  report.nativeTerminalFiles=true;report.nativeCalendar=true;await close();
 
  const first=await read();assert.equal(first.gameplay.lab.proofs.receipt.passed,true);assert.equal(first.accepted,true);assert.equal(first.gameplay.career.completed.length,18);report.closeSave=true;
+ assert.equal(first.gameplay.career.rush.day.best,'due - walk - (cups === 1 ? 3 : 0)');
  await launch();assert.equal(await page.locator('html').getAttribute('lang'),'ko');await page.locator('.pc-play').click();
  await page.locator('.pc-tray-settings').click();assert.equal(await page.getByTestId('audio-settings').getByRole('slider',{name:'전체 음량',exact:true}).inputValue(),'64');assert.equal(await page.getByTestId('audio-settings').getByRole('slider',{name:'조작음',exact:true}).inputValue(),'30');assert.equal(await page.getByTestId('reduce-motion').getAttribute('aria-pressed'),'true');report.nativeFeedbackPersist=true;await page.screenshot({animations:'disabled',path:path.join(out,'native-audio-settings.png')});await page.getByRole('button',{name:'설정 닫기',exact:true}).click();
  await page.locator('.pc-shortcuts').getByRole('button',{name:'터미널',exact:true}).click();await command('code /home/dev/code-lab/receipt.js');await page.getByTestId('virtual-file-editor').waitFor({state:'visible'});

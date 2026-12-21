@@ -1,4 +1,5 @@
 import {localizedCopy} from './zh.ts';
+import {recordRush,type RushBook,type RushId} from './cafe-rush.ts';
 import {CAREER_JOBS,type CareerJob,type Localized} from './career-content.ts';
 import {evaluateCareer} from './career-evaluation.ts';
 import {allowedCareerFile,careerCodeSpec,CAREER_CODE_FILE,CAREER_CODE_MODE_FILE,type CareerCodeMode} from './career-code.ts';
@@ -6,9 +7,9 @@ import {careerActReady,careerPriorActsReady,careerRouteReady,careerEndingFor} fr
 import {createRelease,applyRelease,releasePublishedFresh,type ReleaseProgress,type ReleaseAction} from './release.ts';
 
 import {applyStudio,type StudioAction,type StudioProgress} from './studio.ts';
-export type CareerProgress={rulesRevision:1|2;active:string|null;accepted:string[];inspected:string[];completed:string[];proofs:Record<string,{hash:string;passed:boolean}>;choices:Record<string,string>;upgrades:string[];checkpoints:Record<string,Record<string,string>>;ending:'community'|'studio'|'balanced'|null;endingJobs:string[];release:ReleaseProgress;studio?:StudioProgress|null};
+export type CareerProgress={rush?:RushBook;rulesRevision:1|2;active:string|null;accepted:string[];inspected:string[];completed:string[];proofs:Record<string,{hash:string;passed:boolean}>;choices:Record<string,string>;upgrades:string[];checkpoints:Record<string,Record<string,string>>;ending:'community'|'studio'|'balanced'|null;endingJobs:string[];release:ReleaseProgress;studio?:StudioProgress|null};
 export const createCareer=():CareerProgress=>({rulesRevision:2,active:null,accepted:[],inspected:[],completed:[],proofs:{},choices:{},upgrades:[],checkpoints:{},ending:null,endingJobs:[],release:createRelease(),studio:null});
-export type CareerAction=StudioAction|ReleaseAction|{type:'career-accept'|'career-inspect'|'career-test'|'career-checkpoint'|'career-restore';id:string}|{type:'career-code-mode';id:string;mode:CareerCodeMode}|{type:'career-edit';id:string;file:string;content:string}|{type:'career-deliver';id:string;choice:string}|{type:'career-upgrade';id:string}|{type:'career-ending'};
+export type CareerAction=StudioAction|ReleaseAction|{type:'career-rush';id:RushId;source:string}|{type:'career-accept'|'career-inspect'|'career-test'|'career-checkpoint'|'career-restore';id:string}|{type:'career-code-mode';id:string;mode:CareerCodeMode}|{type:'career-edit';id:string;file:string;content:string}|{type:'career-deliver';id:string;choice:string}|{type:'career-upgrade';id:string}|{type:'career-ending'};
 function isStudioAction(action:CareerAction):action is StudioAction{return action.type.startsWith('career-studio-');}
 function isReleaseAction(action:CareerAction):action is ReleaseAction{return action.type.startsWith('career-release-');}
 type Host={completed:number[];gameplay:{career:CareerProgress;openingCelebrated:boolean};machines:{local:{files:Record<string,string>;dirs:string[]}};credits:number;xp:number;notice:string};
@@ -33,6 +34,13 @@ export function applyCareer(s:Host,a:CareerAction):void{
  if(isReleaseAction(a)){applyRelease(s,a);return;}
  const c=s.gameplay.career;
  if(!s.gameplay.openingCelebrated)return;
+ if(a.type==='career-rush'){
+  if([0,1,2].every(m=>s.completed.includes(m))){
+   const book=recordRush(c.rush,a.id,a.source);
+   if(book)c.rush=book;
+  }
+  return;
+ }
  if(a.type==='career-ending'){
   if(c.ending||!careerRouteReady(c.completed)||!releasePublishedFresh(s))return;
   c.endingJobs=[...c.completed];c.ending=careerEndingFor(c.endingJobs,c.choices);return;
