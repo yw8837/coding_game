@@ -10,7 +10,7 @@ const moduleAt=file=>import(pathToFileURL(path.join(root,'lib/game',file)).href)
 async function until(read,expected){const end=Date.now()+10000;while(Date.now()<end){try{if(await read()===expected)return;}catch{}await new Promise(resolve=>setTimeout(resolve,50));}assert.equal(await read(),expected);}
 async function check(name,action){try{await action();report.checks.push({name,passed:true});}catch(error){report.checks.push({name,passed:false,error:String(error.stack||error)});}}
 async function nav(id){
- const backdrop=page.locator('.pc-quest-backdrop');if(await backdrop.isVisible())await backdrop.click();
+ await page.locator('.pc-quest-backdrop').waitFor({state:'hidden'});
  const target=page.getByTestId('career-job-'+id);
  if(!await target.isVisible()){await page.locator('.career-list-toggle').click();await target.waitFor({state:'visible'});}
  await target.click();await page.getByTestId('career-learning').waitFor({state:'visible'});

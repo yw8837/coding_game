@@ -66,7 +66,12 @@ async function openStudio(){
   report.studioViewports??=[];
   for(const size of [[960,640],[1600,900]]){
    const actual=await app.evaluate(({BrowserWindow},size)=>{const w=BrowserWindow.getAllWindows()[0];w.setSize(...size);return w.getSize();},size);
-   const backdrop=page.locator('.pc-quest-backdrop');if(await backdrop.isVisible())await backdrop.click();
+   // Native resize and the media query listener complete on different frames.
+   // Do not click a sheet that is about to close. Require an unobstructed workspace.
+   await page.waitForFunction(compact=>matchMedia('(max-width: 1000px)').matches===compact,size[0]<=1000);
+   await page.locator('.pc-quest-backdrop').waitFor({state:'hidden'});
+   if(size[0]<=1000)assert.equal(await page.locator('#mission-sidebar').count(),0);
+   else await page.locator('#mission-sidebar').waitFor({state:'visible'});
    await page.getByTestId('studio-test').scrollIntoViewIfNeeded();
    assert.equal(await page.locator('.studio-grid').evaluate(el=>Array.from(el.children).every(child=>child.getBoundingClientRect().width<=el.getBoundingClientRect().width+1)),true);
    await page.screenshot({path:path.join(out,'studio-'+lang+'-'+size[0]+'.png')});report.studioViewports.push({lang,requested:size,actual,viewport:await page.evaluate(()=>[innerWidth,innerHeight])});

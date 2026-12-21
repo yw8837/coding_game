@@ -135,10 +135,9 @@ def run_case(browser, lang, size, label):
     try:
         page.goto(args.url, wait_until='networkidle')
         page.get_by_test_id('title-continue').click()
-        # Dismiss the quest overlay through its topbar toggle if it is on screen.
-        overlay = page.locator('.pc-quest-backdrop')
-        if overlay.is_visible():
-            page.locator('.pc-topbar button[aria-expanded="true"]').click()
+        # A fresh load must not leave a quest sheet over the active workspace.
+        page.locator('.pc-quest-backdrop').wait_for(state='hidden')
+        checks['workspaceUnobstructed'] = True
         taskbar = page.locator('.pc-taskbar')
         assert inside(taskbar.bounding_box(), {'x': 0, 'y': 0, 'width': size[0], 'height': size[1]})
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

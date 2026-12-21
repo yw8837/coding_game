@@ -38,7 +38,7 @@ async function openCareer(lang){
  if(!(await active().getAttribute('class')).includes('arranged'))await active().getByRole('button',{name:/Maximize or restore window|창 최대화 또는 복원|ウィンドウを最大化または復元/}).click();
 }
 async function nav(testid){
- const backdrop=page.locator('.pc-quest-backdrop');if(await backdrop.isVisible())await backdrop.click();
+ await page.locator('.pc-quest-backdrop').waitFor({state:'hidden'});
  const button=page.getByTestId(testid);
  if(!await button.isVisible()){await page.locator('.career-list-toggle').click();await button.waitFor({state:'visible'});}
  await button.click();
@@ -137,7 +137,8 @@ async function assertNoHorizontalOverflow(locator){
   assert.deepEqual(nativeSize.requested,nativeSize.minimum);assert.deepEqual(nativeSize.minimum,[960,640]);
   assert.ok(nativeSize.size[0]>=nativeSize.minimum[0]&&nativeSize.size[1]>=nativeSize.minimum[1]);
   nativeSize.viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,devicePixelRatio}));
-  const backdrop=page.locator('.pc-quest-backdrop');if(await backdrop.isVisible())await backdrop.click();
+  await page.locator('#mission-sidebar').waitFor({state:'detached'});
+  assert.equal(await page.locator('.pc-quest-backdrop').count(),0);
   const proof=await assertDiagnostic(evaluation,lang);await hintsClosed();await diagnostic().scrollIntoViewIfNeeded();
   const feedbackLayout=await assertNoHorizontalOverflow(diagnostic());await screenshot('career-feedback-'+lang+'-minimum.png');
   await nav('career-portfolio-button');await page.getByTestId('career-portfolio').waitFor({state:'visible'});
