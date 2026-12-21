@@ -57,7 +57,10 @@ const repairTargets:Partial<Record<CoachStage,RegExp>>={
 
 /** Select existing source or put the caret in the blank. Never write a solution. */
 export function coachRepairSelection(stage:CoachStage,source:string):[number,number]|null {
- const match=repairTargets[stage]?.exec(source);
+ // Point at the code that actually controls the request, including inline alternatives.
+ const inline=stage==='route'?/^(@app\.(?:get|route)\(\s*)(["'][^"'\r\n]*["'])/m
+  :stage==='keep'?/^([ \t]+if\s+)(True|False)\b/m:null;
+ const match=inline?.exec(source)??repairTargets[stage]?.exec(source);
  if(!match)return null;
  const start=match.index+match[1].length;
  return [start,start+match[2].trimEnd().length];

@@ -1,0 +1,57 @@
+.kitchen {
+  margin: 12px 0;
+  border: 1px solid #456174;
+  background: #102130;
+  border-radius: 9px;
+  overflow: hidden;
+  text-align: left;
+  color: #e4eff2;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.kitchen header, .trace h3, .menu li, .paper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kitchen header {
+  background: #1c3445;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.kitchen header small { margin-left: auto; color: #b6cdda; font-size: 12px; font-weight: 400; }
+.kitchen[data-mode=live] header { background: #21483e; color: #c2eada; }
+.trace article { padding: 13px 14px; }
+.trace article + article { border-top: 1px dashed #476274; }
+.trace h3 { color: #eaf1ea; font: 600 14px var(--mono); margin: 0; }
+.trace h3 b { margin-left: auto; border-radius: 4px; padding: 2px 6px; font-size: 13px; background: #263c50; }
+.trace [data-state=ok] h3 b { background: #214b3f; color: #bff1cc; }
+.trace [data-state=lost]:first-child h3 b { background: #563931; color: #ffd4bc; }
+.kitchen p { color: #c9d9e5; margin: 7px 0 0; line-height: 1.55; font-size: 14px; }
+.kitchen>p { margin: 0; padding: 10px 14px; }
+.kitchen p code, .kitchen p strong { color:#f6e3b7; font: 600 14px var(--mono); }
+.kitchen p.issue { color: #ffc49d; }
+.kitchen p.ready { background: #183b34; color: #ccf6d9; }
+.menu { padding: 0; margin: 7px 0 0; list-style: none; color: #bde7c7; }
+.menu span, .paper strong { margin-left: auto; font: 600 14px var(--mono); }
+.paper {
+  background: #f1e5cb;
+  color: #3b3021;
+  border-block: 2px dashed #ac9575;
+  padding: 10px 11px;
+  margin-top: 9px;
+}
+.paper b { color: #346349; font: 700 14px var(--mono); }
+.paper span { flex: 1; min-width: 72px; }
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-game-reduced-motion=true])) .paper { animation: printOrder .26s ease-out; }
+  @keyframes printOrder { from { opacity:.4; transform:translateY(-8px); } }
+}
+@container (max-width:285px) {
+ .trace article { padding: 11px 8px; }
+ .trace h3 { font-size: 13px; gap:4px; }
+ .kitchen header small { margin:0; }
+}

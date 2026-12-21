@@ -448,13 +448,30 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-apply').is_disabled()
             assert p.get_by_test_id('coach-storage').count() == 0
             assert 'MENU_PATH = "/menu"' in server
+            kitchen = p.get_by_test_id('cafe-kitchen')
+            expect(kitchen).to_have_attribute('data-mode', 'saved')
+            expect(p.get_by_test_id('kitchen-get')).to_have_text('404')
+            expect(p.get_by_test_id('kitchen-post')).to_have_text('201')
+            expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
+            p.screenshot(path=str(out / f'{lang}-kitchen-missing.png'))
             replace_after_deletion(p, '"/menu"', '"/api/menu"')
+            expect(kitchen).to_have_attribute('data-mode', 'draft')
+            expect(p.get_by_test_id('kitchen-get')).to_have_text('200')
+            expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
             click(p, 'coach-apply')
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-apply').is_disabled()
             replace_after_deletion(p, 'False', 'True')
+            expect(p.get_by_test_id('kitchen-ticket')).to_be_visible()
+            expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
+            assert not state(p)['orders']
+            assert state(p)['apiEvidence'] == {'menu': False, 'order': False}
+            p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'))
             click(p, 'coach-apply')
+            expect(kitchen).to_have_attribute('data-mode', 'connect')
+            expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
             click(p, 'coach-connect')
+            expect(kitchen).to_have_attribute('data-mode', 'live')
             click(p, 'coach-menu')
             menu = p.get_by_test_id('coach-returned-menu')
             expect(menu).to_be_visible()
@@ -463,7 +480,11 @@ with sync_playwright() as pw:
             click(p, 'coach-order')
             assert state(p)['orders']
             assert state(p)['orders'][-1]['quantity'] == 3
-            assert state(p)['orders'][-1]['item'] == '아메리카노'
+            drink = {'ko': '아메리카노', 'en': 'Americano', 'ja': 'アメリカーノ', 'zh': '美式咖啡'}[lang]
+            assert drink in menu.inner_text()
+            assert state(p)['orders'][-1]['item'] == drink
+            expect(p.get_by_test_id('kitchen-ticket')).to_contain_text(drink)
+            expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
             assert state(p)['apiEvidence'] == {'menu': True, 'order': True}
             p.screenshot(path=str(out / f'{lang}-order.png'))
             finish(p)

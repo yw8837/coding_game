@@ -38,6 +38,7 @@ export type CommandResult={state:GameState;output:string;error:boolean;openFile?
 function machine():Machine{return {cwd:HOME,tools:['git'],updated:false,files:{[HOME+'/welcome.txt']:'CODE:SHIFT 작업실에 오신 것을 환영합니다.\nhelp로 지원 명령을 확인하세요.\n'},dirs:['/','/home',HOME],dependencies:[],pythonDeps:[],processes:{frontend:false,backend:false},frontendRoot:null,backendRoot:null,backendSource:null,cloned:false};}
 export function createGame():GameState{return {gameplay:createGameplay(),version:1,mission:0,accepted:false,credits:120,xp:0,completed:[],badges:[],machine:'local',machines:{local:machine(),server:{...machine(),tools:[]}},serverReady:false,discovered:{search:false,repo:false,preview:false},repo:null,tests:null,testRequest:0,orders:[],localOrders:[],apiEvidence:{menu:false,order:false},notice:'',logs:['[system] 워크스테이션이 시작되었습니다.'],history:[]};}
 import {starterFiles} from './starter-files.ts';
+import {cafeService,parseBackend} from './cafe-backend.ts';
 import type {Language} from './translations.ts';
 
 export function clone<T>(data:T):T{return JSON.parse(JSON.stringify(data));}
@@ -80,14 +81,7 @@ export function calculateTotal(code:string,price:number,quantity:number):number{
  if(!returned)throw new Error('return으로 합계를 돌려주세요.');return result;
 }
 
-export function parseBackend(code:string):{route:string;save:boolean}{
- const strip=(c:string)=>c.replace(/#[^\n]*/g,'').replace(/\s+/g,' ').trim();
- const p=code.match(/^\s*MENU_PATH\s*=\s*(["'])([^"'\n]+)\1\s*$/m),save=code.match(/^\s*SAVE_ORDERS\s*=\s*(True|False)\s*$/m);
- if(!p||!save)throw new Error('SyntaxError: MENU_PATH 문자열과 SAVE_ORDERS의 True/False 값을 확인하세요.');
- const normalize=(c:string)=>strip(c.replace(/^\s*MENU_PATH\s*=.*$/m,'MENU_PATH = ROUTE').replace(/^\s*SAVE_ORDERS\s*=.*$/m,'SAVE_ORDERS = SAVE'));
- if(!(['ko','en','ja','zh'] as const).some(language=>normalize(code)===normalize(starterFiles(language)['server.py'])))throw new Error('이 실습의 Python 실행기는 제공된 템플릿의 MENU_PATH, SAVE_ORDERS 설정만 지원합니다.');
- if(!p[2].startsWith('/'))throw new Error('ValueError: URL rule must start with a slash.');return {route:p[2],save:save[1]==='True'};
-}
+export {parseBackend};
 
 export function act(state:GameState,action:Action,edition:GameEdition='full'):GameState{
  if(!editionAllowsAction(state,action,edition))return {...clone(state),notice:DEMO_LOCKED_MESSAGE};
@@ -302,9 +296,9 @@ export function apiRequest(state:GameState,method:string,path:string,body:string
  const s=clone(state);s.notice='';let url:URL;try{url=new URL(path.startsWith('/')?'http://mono-server:8000'+path:path);}catch{return {state:s,status:0,data:{error:'INVALID_URL'}};}
  const id:MachineId=url.hostname==='mono-server'?'server':'local';const m=s.machines[id];
  if(!['mono-server','localhost','127.0.0.1'].includes(url.hostname)||url.port!=='8000'||!m.processes.backend||!m.backendSource)return {state:s,status:0,data:{error:'ERR_CONNECTION_REFUSED',hint:'해당 가상 컴퓨터의 8000번 포트에 API 서버가 실행 중인지 확인하세요.'}};
- let config;try{config=parseBackend(m.backendSource);}catch{return {state:s,status:500,data:{error:'INVALID_BACKEND_SOURCE'}};}
+ let config;try{config=cafeService(m.backendSource);}catch{return {state:s,status:500,data:{error:'INVALID_BACKEND_SOURCE'}};}
  let status=404,data:unknown={error:'Not Found',path:url.pathname};
- if(url.pathname===config.route&&method==='GET'){status=200;data=[{id:1,name:'아메리카노',price:4500}];if(id==='server'&&url.pathname==='/api/menu')s.apiEvidence.menu=true;}
+ if(url.pathname===config.route&&method==='GET'){status=200;data=[{id:1,name:config.drink,price:4500}];if(id==='server'&&url.pathname==='/api/menu')s.apiEvidence.menu=true;}
  else if(url.pathname==='/api/orders'&&method==='POST'){let order;try{order=JSON.parse(body);}catch{return {state:s,status:400,data:{error:'Invalid JSON'}};}
   if(!order||typeof order.item!=='string'||!order.item.trim()||!Number.isInteger(order.quantity)||order.quantity<1||order.quantity>99)return {state:s,status:422,data:{error:'item 문자열과 1~99 정수 quantity가 필요합니다.'}};
   status=201;const store=id==='server'?s.orders:s.localOrders;const record={id:store.length+1,item:order.item,quantity:order.quantity};data={...record,stored:config.save};if(config.save){store.push(record);if(id==='server')s.apiEvidence.order=true;}
