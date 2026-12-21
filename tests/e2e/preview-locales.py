@@ -45,6 +45,34 @@ with sync_playwright() as pw:
                 }
                 expect((await inspectMenu(html,css,lang)).phone.width===360,lang+': default customer stays at 360');
             }
+            const parse=markup=>new DOMParser().parseFromString(markup,'text/html');
+            expect(!parse(previewDocument(fixed)).querySelector('[popover]'),'Normal previews and the grading document have no test cart');
+            for(const [lang,caption] of [['ko','테스트 장바구니'],['en','Test basket'],['ja','テスト用カート'],['zh','试用购物车']]){
+                const code=starterFiles(lang);
+                const old=code['index.html'];
+                const doc=parse(previewDocument(code,lang,{drink:0}));
+                expect(doc.querySelectorAll('[popover]').length===3,lang+': three separate test orders');
+                for(const card of doc.querySelectorAll('.menu-card')){
+                    const target=card.querySelector('.order-button').getAttribute('popovertarget');
+                    const basket=doc.getElementById(target);
+                    expect(basket?.textContent.includes(caption)&&basket.textContent.includes(card.querySelector('h2').textContent)
+                        &&basket.textContent.includes(card.querySelector('strong').textContent),lang+': actual item and price in basket');
+                    expect(basket.querySelector('button[popovertargetaction="hide"]').getAttribute('popovertarget')===target,lang+': clear own test order');
+                }
+                expect(old===code['index.html']&&!doc.querySelector('script,[onclick]'),lang+': no script or file edit');
+            }
+            const asText={...fixed,'index.html':fixed['index.html'].replace('아메리카노','&lt;em&gt;Coffee&lt;/em&gt;')};
+            const firstBasket=parse(previewDocument(asText,'en',{drink:0})).querySelector('[popover]');
+            expect(!firstBasket.querySelector('em')&&firstBasket.textContent.includes('<em>Coffee</em>'),'Drink names stay text, including escaped tags');
+            for(const [label,replacement] of [
+                ['disabled', '<button disabled'],['inert','<button inert'],['aria-disabled','<button aria-disabled="true"'],
+                ['decoration','<div']
+            ]){
+                const invalid={...fixed,'index.html':fixed['index.html'].replace('<button',replacement).replace('</button>',replacement==='<div'?'</div>':'</button>')};
+                expect(!(await checkLayout(invalid))[1].passed,label+' order target fails');
+                const doc=parse(previewDocument(invalid,'ko',{drink:0}));
+                expect(!doc.querySelector('.order-button').hasAttribute('popovertarget'),label+' order target stays unbound');
+            }
             const phoneWidth=fixed['style.css'].replace('width: 100%;','width: 360px;');
             const measured=await inspectMenu(fixed['index.html'],phoneWidth,'ja');
             expect(measured.phone.room.available===312&&measured.phone.room.grid===360,'Parent padding is measured on a 360px phone');

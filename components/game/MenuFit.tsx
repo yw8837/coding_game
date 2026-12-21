@@ -18,10 +18,12 @@ export function useMenuInspection(html?:string,css?:string,width:CafePhoneWidth=
   },250);
   return ()=>{active=false;window.clearTimeout(timer);};
  },[html,css,lang,width]);
- return last?.html===html&&last?.css===css&&last?.lang===lang&&last.width===width?last.fit:undefined;
+ const sameMenu=last?.html===html&&last?.lang===lang;
+ const fit=sameMenu&&last.css===css&&last.width===width?last.fit:undefined;
+ return {fit,previousDrinks:sameMenu?last.fit?.phone.boxes:undefined};
 }
 
-function MenuFitNote({fit}:{fit:MenuInspection}){
+function MenuFitNote({fit,draft}:{fit:MenuInspection;draft:boolean}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const {room}=fit.phone;
@@ -47,14 +49,18 @@ function MenuFitNote({fit}:{fit:MenuInspection}){
  }
  if(issue==='target')return tr('세 버튼을 모두 누를 수 있어야 해요. 최소 44 × 44px.','Each of the three buttons needs a 44 × 44px tap area.','3つのボタンをそれぞれ44 × 44px以上にしよう。','三个按钮的点击区域都要至少 44 × 44px。');
  if(issue==='overlap')return tr('이름과 버튼 사이를 띄워 주세요.','Leave space between names and buttons.','商品名とボタンの間を空けよう。','请给名称和按钮留出间距。');
- if(!issue)return tr('휴대폰에 세 음료가 다 보이고, PC에선 한 줄이에요.','All three fit on the phone and line up on desktop.','スマホで全部見えて、PCでは横一列だね。','手机上完整显示，电脑上正好排成一行。');
+ if(!issue)return <span className={styles.ready} data-testid="menu-fit-ready" data-draft={draft}>
+  {fit.phone.width!==360?tr('연습 화면에 맞아요. 손님 화면도 확인해 보세요.','Looks good here. Try the customer’s phone too.','この幅では大丈夫。お客さんのスマホも見てみよう。','这个宽度没问题。再看看顾客的手机吧。')
+   :draft?tr('초안이 두 화면에 맞아요. 음료를 담아 보고 저장하세요.','The draft fits both. Try adding a drink, then save.','下書きは両方に収まったよ。ドリンクを追加してみて、保存しよう。','草稿适配了两个屏幕。试着加入一杯饮品，然后保存。')
+   :tr('저장한 메뉴가 두 화면에 맞아요. 결과 검사를 눌러 보세요.','Your saved menu fits both. Run the check.','保存したメニューは両方に収まったよ。「結果を検査」を押そう。','保存的菜单适配了两个屏幕。点击检查结果。')}
+ </span>;
  return tr('각 음료의 이름과 버튼, PC에서 한 줄 배치를 확인해요.','Check each name and button, and one row on desktop.','商品名とボタン、PCでの横一列を確認しよう。','检查每个名称和按钮，电脑上应排成一行。');
 }
 
-export function MenuFit({html,css,width=360}:{html:string;css:string;width?:CafePhoneWidth}){
+export function MenuFit({html,css,width=360,draft}:{html:string;css:string;width?:CafePhoneWidth;draft:boolean}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
- const fit=useMenuInspection(html,css,width);
+ const {fit}=useMenuInspection(html,css,width);
  return <div className={'menu-fit '+styles.comparison} data-testid="menu-fit" role="status" aria-live="polite" aria-atomic="true" aria-busy={fit===undefined}>
   {!fit?<span>{fit===null?tr('화면을 읽지 못했어요.','Preview unavailable.','画面を読み込めません。','无法读取预览。'):tr('화면 확인 중…','Measuring…','確認中…','正在测量…')}</span>:<>
    <div className={styles.heading}><strong>{tr('같은 코드, 다른 화면','Same code. Two screens.','同じコード、違う画面','相同代码，不同屏幕')}</strong><small>{width===360?tr('손님 화면','Customer devices','お客さんの画面','顾客屏幕'):tr('추가 실험 · 검사는 360px와 PC','Extra test · Graded at 360px and desktop','追加テスト・判定は360pxとPC','额外实验 · 检查以 360px 和电脑为准')}</small></div>
@@ -83,7 +89,7 @@ export function MenuFit({html,css,width=360}:{html:string;css:string;width?:Cafe
      </div>;
     })}
    </div>
-   <p className={styles.effect} data-testid="menu-fit-effect"><MenuFitNote fit={fit}/></p>
+   <p className={styles.effect} data-testid="menu-fit-effect"><MenuFitNote fit={fit} draft={draft}/></p>
   </>}
  </div>;
 }

@@ -1,22 +1,32 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
-import type {CafePhoneWidth} from '@/lib/game/preview';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {previewDocument,type CafePhoneWidth} from '@/lib/game/preview';
+import type {Files} from '@/lib/game/engine';
 import {useMenuInspection} from './MenuFit';
 import styles from './MenuFit.module.css';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
 /** Change the real viewport for an experiment. Shrinking the game window only scales the picture. */
-export function CafePhone({document:content,initial=false,draft=false,html,css,focusMenu=false,width=360,onWidth}:{document:string;initial?:boolean;draft?:boolean;html?:string;css?:string;focusMenu?:boolean;width?:CafePhoneWidth;onWidth?:(width:CafePhoneWidth)=>void}){
+export function CafePhone({files,initial=false,draft=false,focusMenu=false,width=360,onWidth}:{
+ files:Files;initial?:boolean;draft?:boolean;focusMenu?:boolean;width?:CafePhoneWidth;onWidth?:(width:CafePhoneWidth)=>void;
+}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const screen=useRef<HTMLDivElement>(null);
- const fit=useMenuInspection(html,css,width);
  const [drink,setDrink]=useState(0);
- const drinks=fit?.phone.boxes;
+ const html=files['index.html']??'',css=files['style.css']??'';
+ const content=useMemo(()=>previewDocument({'index.html':html,'style.css':css},lang,focusMenu?{drink}:undefined),[html,css,lang,focusMenu,drink]);
+ const {fit,previousDrinks}=useMenuInspection(focusMenu?html:undefined,focusMenu?css:undefined,width);
+ const drinks=fit===undefined?previousDrinks:fit?.phone.boxes;
  const canBrowse=focusMenu&&drinks?.length===3&&drinks.every(box=>box.height>0);
  const target=canBrowse?drinks[drink]:undefined;
+ const chooseDrink=(index:number)=>{
+  setDrink(index);
+  // Only an explicit inspection can scroll the window. Typing must never move the editor.
+  screen.current?.scrollIntoView({block:'nearest',inline:'nearest'});
+ };
  // Keep the last picture position while the next draft is being measured.
  // Move the picture, never the player's focus or the surrounding window.
  useEffect(()=>{
@@ -46,18 +56,30 @@ export function CafePhone({document:content,initial=false,draft=false,html,css,f
      aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客様 ','顾客 '):''}{size}px</button>)}
    </div>
   </div>:<span>{label} · {width}px</span>}
+  {focusMenu&&!fit&&<p className={styles.edgeCaption} aria-busy={fit===undefined}>
+   {fit===null?tr('미리보기를 확인할 수 없어요.','Preview unavailable.','プレビューを表示できません。','无法显示预览。')
+    :tr('메뉴 크기 확인 중…','Measuring the menu…','メニューの幅を確認中…','正在检查菜单宽度…')}
+  </p>}
   {focusMenu&&fit&&<p className={styles.edgeCaption} data-testid="coach-phone-fit" data-ok={!fit.overflow&&fit.visible}>
    {width!==360&&<strong data-testid="phone-experiment">{tr('연습용 · 360px로 검사','Trial · Graded at 360px','練習用・判定は360px','试验 · 按 360px 检查')}</strong>}
    {fit.overflow?tr(`여기가 화면 끝 → 오른쪽 ${fit.overflow}px의 메뉴가 잘려요.`,`Screen edge → ${fit.overflow}px of the menu is clipped on the right.`,`ここが画面の端 → 右側の${fit.overflow}pxが見切れています。`,`屏幕边缘 → 右侧 ${fit.overflow}px 的菜单被截断。`)
     :fit.visible?tr('메뉴 이름과 주문 버튼이 화면 안에 들어왔어요.','Drink names and order buttons now fit the screen.','商品名と注文ボタンが画面に収まりました。','饮品名称和下单按钮已完整显示。')
     :tr('화면 끝까지 음료 이름과 주문 버튼을 확인해요.','Check every drink name and order button at the edge.','端まで商品名と注文ボタンを確認しよう。','请检查屏幕边缘的饮品名称和下单按钮。')}
   </p>}
-  {canBrowse&&<div className={styles.drinkRail} role="group" data-testid="phone-drinks"
+  {canBrowse&&<div className={styles.drinkRail} role="toolbar" data-testid="phone-drinks"
    aria-label={tr('메뉴에서 음료 찾아보기','Find a drink on the menu','メニューでドリンクを探す','查看菜单上的饮品')}>
    {drinks.map((box,i)=>{
     const name=box.name||tr('음료','Drink','ドリンク','饮品')+' '+(i+1);
     return <button key={i} type="button" title={name} data-testid={'phone-drink-'+i}
-     aria-pressed={i===drink} onClick={()=>setDrink(i)}>{name}</button>;
+     aria-pressed={i===drink} tabIndex={i===drink?0:-1} onClick={()=>chooseDrink(i)}
+     onKeyDown={event=>{
+      const next=event.key==='ArrowRight'?(i+1)%3:event.key==='ArrowLeft'?(i+2)%3:
+       event.key==='Home'?0:event.key==='End'?2:null;
+      if(next===null)return;
+      event.preventDefault();
+      chooseDrink(next);
+      event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus({preventScroll:true});
+     }}>{name}</button>;
    })}
   </div>}
   <div className={'coach-phone-viewport '+styles.viewport} ref={screen} data-menu-focused={focusMenu&&!!fit}>

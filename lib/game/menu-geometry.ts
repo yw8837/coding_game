@@ -1,3 +1,5 @@
+import {orderControl} from './menu-basket.ts';
+
 /** The content area excludes the parent's padding. This is where percentages resolve. */
 export type MenuRoom={available:number;grid:number;left:number;right:number;start:number;end:number};
 export type MenuIssue='overflow'|'hidden'|'target'|'overlap'|'row'|'narrow'|null;
@@ -49,7 +51,7 @@ export function menuIssue(cards:Element[],buttons:Element[],win:Window,width:num
  if(!cards.every(card=>legible(card,win,width))||
     !labels.every((el):el is Element=>!!el&&!!el.textContent?.trim()&&legible(el,win,width)))return 'hidden';
  if(buttons.some(el=>!legible(el,win,width)||el.getBoundingClientRect().height<43.5||
-     win.getComputedStyle(el).pointerEvents==='none'||el.hasAttribute('disabled')))return 'target';
+     win.getComputedStyle(el).pointerEvents==='none'||!orderControl(el)))return 'target';
  if(overlap([...buttons,...labels].map(el=>el.getBoundingClientRect())))return 'overlap';
  if(width>600){
   const boxes=cards.map(el=>el.getBoundingClientRect());

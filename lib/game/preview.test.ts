@@ -14,7 +14,7 @@ test('menu comparison shares in-flight frames, reports measured geometry, and re
  let phoneContent=768;
  const rect=(left:number,top:number,width:number,height:number)=>({left,top,width,height,right:left+width,bottom:top+height});
  const element=(left:number,top:number,width:number,height:number,name='')=>({
-  getBoundingClientRect:()=>rect(left,top,width,height),textContent:name,hasAttribute:()=>false,
+  getBoundingClientRect:()=>rect(left,top,width,height),textContent:name,matches:()=>true,closest:()=>null,
   querySelector:()=>element(left+8,top+8,width-16,24,name),
  });
  replace('DOMParser',class {parseFromString(html:string){return {body:{innerHTML:html},querySelectorAll:()=>[]};}});

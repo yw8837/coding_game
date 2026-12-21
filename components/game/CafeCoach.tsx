@@ -15,7 +15,7 @@ import {CafeDelivery} from './CafeHandoff';
 import {CAFE_TICKET,receiptGoal,menuFromResponse} from '@/lib/game/coach-display';
 import {nextCoachCommand,SETUP_GOALS,setupMilestones,exploreCommands} from '@/lib/game/terminal-coach';
 import {starterFiles} from '@/lib/game/starter-files';
-import {previewDocument,type CafePhoneWidth} from '@/lib/game/preview';
+import type {CafePhoneWidth} from '@/lib/game/preview';
 import {CounterTrial} from './CounterTrial';
 import {CafePhone} from './CafePhone';
 import {MenuFit} from './MenuFit';
@@ -173,15 +173,20 @@ export function CafeCoach(props:GameProps){
   <header className="coach-heading"><div><small>{tr('모노 카페','MONO CAFE','モノカフェ')} · {state.mission+1}/3</small><h1 ref={heading} tabIndex={-1}>{title}</h1></div><button className="coach-code-link" onClick={()=>repair?props.openFile(repair.file):props.onOpen('editor')}><Code2 size={15}/>{tr('전체 코드 보기','View full code','コード全体を見る')}</button></header>
   {stage==='deliver'?<CafeDelivery onDeliver={()=>onAssist?.('publish')}/>:<p className="coach-goal" data-testid="coach-goal">{goal}</p>}
   {state.mission===0&&<ul className="coach-client-brief" data-testid="client-brief" aria-label={tr('지우의 요청','Jiwoo’s request','ジウの依頼','智友的委托')}>
+   {(stage==='sign'||stage==='size')&&<li className="coach-brief-status" data-testid="client-brief-state"
+    data-evidence={checked?'checked':'saved'}>
+    {checked?tr('저장본 검사','Saved file checks','保存版の検査','已保存版本的检查结果')
+     :tr('저장본 · 검사 전','Saved · Not checked yet','保存版・未検査','已保存 · 待检查')}
+   </li>}
    <li data-done={facts.sign}><span>{facts.sign?'✓':'○'}</span>{tr('가게 이름 표시','Show the shop name','店名を表示','显示店名')}</li>
    <li data-done={phoneOK}><span>{phoneOK?'✓':'○'}</span>{tr('휴대폰에 세 음료','All drinks on phone','スマホで3品を表示','手机上显示三款饮品')}</li>
    <li data-done={desktopOK}><span>{desktopOK?'✓':'○'}</span>{tr('PC에서 한 줄','One row on desktop','PCで横一列','电脑上排成一行')}</li>
   </ul>}
   <div className="coach-layout">{firstBrief&&!manualSetup?<section className="coach-play">
    <div className="coach-character"><CharacterPortrait name="지우"/><p>{tr('손님이 방금 보내 준 사진이에요. 이걸 보고 우리 가게인 줄 몰랐대요.','A customer just sent me this. They couldn’t tell it was our cafe.','お客さんからこの画面が届きました。うちの店だと分からなかったそうです。','顾客刚发来这张图，说看不出这是我们店。')}</p></div>
-   <CafePhone initial document={previewDocument(starterFiles(lang),lang)}/>
+   <CafePhone initial files={starterFiles(lang)}/>
   </section>:stage==='prepare'?<section className="coach-play coach-shell" data-testid="coach-terminal" aria-label={tr('내 PC 터미널','Your PC terminal','自分のPCのターミナル')}><header><TerminalSquare size={16}/><strong>{tr('내 PC 터미널','YOUR PC TERMINAL','自分のPCのターミナル')}</strong><span>{tr('직접 입력 · Enter로 실행','Type it · Enter to run','自分で入力 · Enterで実行')}</span></header>{shell}</section>:<section className="coach-play"><div className="coach-character"><CharacterPortrait name={state.mission===0?'지우':'민서'}/><p data-testid="coach-request" role="status">{state.mission===0?jiwooRequest(facts)[lang]:state.mission===1?(facts.rule?tr('계산은 이제 맞아요. 손님의 주문과 파일 검사로 확인하고 지우에게 전달해 주세요.','The calculation is correct now. Verify it with customer orders and file checks, then send it to Jiwoo.','計算はもう合っています。お客さんの注文とファイル検査で確かめ、ジウに届けましょう。'):tr('세 잔 주문이에요. 한 잔 4,500원이라 정상 합계는 13,500원인데 계산대는 다르게 보여요.','Three cups at 4,500 each should cost 13,500. Your checkout shows something else.','3杯の注文です。1杯4,500なので正しい合計は13,500。でもレジの表示が違います。')):facts.route&&facts.keep?tr('주소와 주문 보관 설정이 맞아요. 실제 메뉴와 주문 요청으로 확인한 뒤 전달해 주세요.','The address and order storage settings match. Verify the menu and order requests, then deliver.','アドレスと注文保存設定は合っています。実際のメニューと注文で確かめて提出しましょう。'):tr('메뉴가 손님에게 가고, 주문은 카페에 남아야 해요. 길과 주문함을 하나씩 고쳐 봐요.','The menu needs to reach the customer, and orders need to stay at the cafe. Fix one at a time.','メニューはお客さんへ、注文はお店へ。道と注文箱を1つずつ直しましょう。')}</p></div>
-   {state.mission===0?<CafePhone width={stage==='size'?phoneWidth:360} onWidth={setPhoneWidth} focusMenu={stage==='size'} html={stage==='size'?phoneFiles['index.html']:undefined} css={stage==='size'?phoneFiles['style.css']:undefined} draft={!!livePhone} document={previewDocument(phoneFiles,lang)}/>
+   {state.mission===0?<CafePhone width={stage==='size'?phoneWidth:360} onWidth={setPhoneWidth} focusMenu={stage==='size'} files={phoneFiles} draft={!!livePhone}/>
     :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''}/>
     :state.mission===1?<div className="coach-receipt"><Coffee size={30}/><small>{tr('카페 계산대','CAFE CHECKOUT','カフェのレジ')}</small><h2>{reviewingCustomers?tr('내가 건넨 첫 주문','Your first served order','渡した最初の注文','你完成的第一单'):stage==='serve'&&customer?tr(`손님 ${state.gameplay.servedCustomers+1}: ${customer.quantity}잔 부탁해요.`,`Customer ${state.gameplay.servedCustomers+1}: ${customer.quantity} cups, please.`,`お客さん${state.gameplay.servedCustomers+1}：${customer.quantity}杯ください。`,`顾客${state.gameplay.servedCustomers+1}：请给我${customer.quantity}杯。`):tr('커피 세 잔 주세요.','Three coffees, please.','コーヒーを3杯ください。')}</h2><p>{receipt.price.toLocaleString()} × {receipt.prepared}</p><span data-testid="coach-order-target">{tr('주문서 목표 금액','Order target total','注文の目標金額')}: {receipt.total.toLocaleString()}</span><strong data-testid="coach-total">{total===null?'—':total.toLocaleString()}</strong><span>{tr('현재 파일로 계산한 합계','Total calculated by your current file','現在のファイルで計算した合計')}</span>{((stage==='serve'&&!reviewingCustomers)||stage==='inspect')&&<div className="coach-counter"><button aria-label={tr('한 잔 빼기','Remove one cup','1杯減らす')} onClick={()=>{setQuantity(q=>Math.max(0,q-1));setError('');}}><Minus/></button><b>{quantity}</b><button aria-label={tr('한 잔 더하기','Add one cup','1杯増やす')} data-testid="coach-add-cup" onClick={()=>{setQuantity(q=>Math.min(9,q+1));setError('');}}><Plus/></button></div>}</div>:<CafeKitchen
       source={previewDraft??serverSource}
@@ -303,7 +308,7 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
    {stage==='route'&&<p>{tr('다른 길도 있어요. @app.get에 주소를 직접 적어도 돼요.','Another approach is to put the path directly in @app.get.','別解として @app.get に直接パスを書いても動きます。','也可以直接在 @app.get 里填写路径。')}</p>}
    {stage==='keep'&&<p>{tr('조건을 없애고, 주문을 읽은 다음 줄에서 바로 보관해도 돼요. 들여쓰기를 맞춰 보세요.','You can also remove the condition and store every order immediately after reading it. Match the indentation.','条件を外して、注文を読み取った直後に保存する方法もあります。字下げをそろえてね。','也可以去掉条件，在读取订单后直接保存。注意缩进。')}</p>}
   </>}</div>}
-  {stage==='size'&&<MenuFit html={html} css={draft} width={phoneWidth}/>}
+  {stage==='size'&&<MenuFit html={html} css={draft} width={phoneWidth} draft={dirty}/>}
   <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
   {externalChange&&<p role="status">{tr('다른 에디터에서 파일이 바뀌었어요. 내 초안을 저장하면 그 파일을 덮어씁니다.','Another editor changed this file. Saving your draft will replace that file.','別のエディターでファイルが変わりました。下書きを保存すると上書きします。')}</p>}
 

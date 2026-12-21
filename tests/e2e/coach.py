@@ -44,6 +44,59 @@ def assert_phone_viewport(p, test_id, scaled=False):
     assert p.frame_locator(selector).locator('html').evaluate('() => window.innerWidth') == 360
 
 
+def phone_control(p, frame, selector):
+    """Measure inside the phone without installing a pointer listener in its script-free sandbox."""
+    item = frame.evaluate("""selector => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {x:r.left, y:r.top, w:r.width, h:r.height, text:el.innerText};
+    }""", selector)
+    assert item and item['w'] > 0 and item['h'] > 0, selector
+    # A nested locator's unscaled bounding box does not represent the painted position.
+    hit = p.get_by_test_id('coach-saved-preview').evaluate("""(iframe,{x,y,w,h}) => {
+        const r=iframe.getBoundingClientRect(),scale=r.width/iframe.clientWidth;
+        const rect={x:r.left+x*scale,y:r.top+y*scale,w:w*scale,h:h*scale};
+        const box=iframe.parentElement.getBoundingClientRect();
+        const inside=rect.x>=box.left-1&&rect.x+rect.w<=box.right+1&&rect.y>=box.top-1&&rect.y+rect.h<=box.bottom+1;
+        const center=[rect.x+rect.w/2,rect.y+rect.h/2];
+        return inside&&document.elementFromPoint(...center)===iframe?center:null;
+    }""", item)
+    assert hit, ('Phone control clipped or covered', selector, item)
+    return item['text'], hit
+
+
+def try_drink(p, tab, index, lang):
+    phone = p.get_by_test_id('coach-saved-preview').element_handle().content_frame()
+    phone.wait_for_load_state()
+    card = f'.menu-card:nth-of-type({index+1})'
+    name, _ = phone_control(p, phone, card+' h2')
+    assert name == tab.inner_text()
+    button = card+' .order-button'
+    _, add = phone_control(p, phone, button)
+    opened = '[popover]:popover-open'
+    count = lambda: phone.evaluate("() => document.querySelectorAll('[popover]:popover-open').length")
+    assert count() == 0
+    if index == 1:
+        p.keyboard.press('Tab')
+        assert phone.evaluate("(selector) => document.activeElement.matches(selector)", button)
+        p.keyboard.press('Enter')
+    else:
+        p.mouse.click(*add)
+    assert count() == 1, (lang, index)
+    basket, _ = phone_control(p, phone, opened)
+    assert '1 × ' + name in basket
+    assert phone.evaluate("s => document.querySelector(s).innerText", card+' strong') in basket
+    if index == 2:
+        p.screenshot(path=str(out / f'{lang}-test-basket.png'), animations='disabled')
+    if index == 1:
+        p.keyboard.press('Escape')
+    else:
+        _, clear = phone_control(p, phone, opened+' button')
+        p.mouse.click(*clear)
+    assert count() == 0
+
+
 def assert_repair_target(p, filename):
     expect(p.get_by_test_id('coach-source-editor').locator('header strong')).to_have_text(filename)
     heading = p.locator('.coach-heading h1').inner_text()
@@ -270,6 +323,7 @@ with sync_playwright() as pw:
             assert_repair_target(p, 'style.css')
             request = p.get_by_test_id('coach-request')
             first_request = request.inner_text()
+            expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')
             expect(request).to_be_in_viewport(ratio=0.98)
             expect(p.get_by_test_id('coach-overflow-edge')).to_be_visible()
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'false')
@@ -320,6 +374,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('320px')
             click(p, 'coach-source-test')
             expect(p.get_by_test_id('phone-width-360')).to_have_attribute('aria-pressed', 'true')
+            expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'checked')
             assert len(state(p)['tests']['checks']) == 3
             assert all(not row['passed'] for row in state(p)['tests']['checks'])
             if lang != 'ko':
@@ -351,20 +406,24 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('coach-phone-fit')).to_have_attribute('data-ok', 'true')
             expect(p.locator('.coach-file-state')).to_have_attribute('data-dirty', 'true')
             expect(p.get_by_test_id('menu-fit-edge')).to_have_count(0)
+            expect(p.get_by_test_id('menu-fit-ready')).to_have_attribute('data-draft', 'true')
+            expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')
+            expect(p.get_by_test_id('client-brief').locator('[data-done=true]')).to_have_count(0)
             # Visit actual drinks on the same unsaved draft without changing files or earning progress.
             before_browse = state(p)
             draft_before_browse = source(p).input_value()
+            expect(p.get_by_test_id('coach-saved-preview')).to_have_attribute('sandbox', '')
             for card_index in (1, 2, 0):
                 tab = p.get_by_test_id(f'phone-drink-{card_index}')
-                tab.click()
+                if card_index == 1:
+                    p.get_by_test_id('phone-drink-0').press('ArrowRight')
+                else:
+                    tab.click()
                 expect(tab).to_have_attribute('aria-pressed', 'true')
                 expect(tab).to_be_focused()
-                card = p.frame_locator('[data-testid="coach-saved-preview"]').locator('.menu-card').nth(card_index)
-                expect(card.locator('h2')).to_have_text(tab.inner_text())
-                expect(card.locator('h2')).to_be_in_viewport(ratio=0.98)
-                expect(card.locator('.order-button')).to_be_in_viewport(ratio=0.95)
                 if card_index == 2:
                     p.screenshot(path=str(out / f'{lang}-third-drink.png'), animations='disabled')
+                try_drink(p, tab, card_index, lang)
             assert state(p) == before_browse
             assert source(p).input_value() == draft_before_browse
             p.screenshot(path=str(out / f'{lang}-menu-repaired.png'))
@@ -464,6 +523,8 @@ with sync_playwright() as pw:
             assert p.get_by_test_id('coach-source-editor').locator('header strong').inner_text() == 'style.css'
             assert p.get_by_test_id('coach-hint').count() == 0
             write(p, source(p).input_value().replace('width: 130%', 'width: calc(100% - 0px)'))
+            expect(p.get_by_test_id('menu-fit-ready')).to_have_attribute('data-draft', 'false')
+            expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')
             click(p, 'coach-source-test')
             assert_delivery_visible(p)
             assert all(check['passed'] for check in state(p)['tests']['checks'])
@@ -728,6 +789,7 @@ with sync_playwright() as pw:
                 'oneManualCustomerThenActualReceipts': True, 'noRewardsFromReceiptReview': True,
                 'constantAnswerRejected': True, 'hintsManualOnly': True,
                 'deviceExperiment320_360_414': True, 'inspectionDoesNotGrantProgress': True,
+                'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,

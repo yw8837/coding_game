@@ -1,21 +1,23 @@
+import {attachTestBaskets} from './menu-basket.ts';
 import {isCafeName} from './cafe-name.ts';
 import {legible,menuIssue,menuRoom,type MenuIssue,type MenuRoom} from './menu-geometry.ts';
 import type {Check,Files} from './engine.ts';
 import {MISSIONS} from './content.ts';
 import type {Language} from './translations.ts';
 
-function safeHtml(html:string):string {
+function safeHtml(html:string,language:Language,trial?:{drink:number}):string {
  const doc=new DOMParser().parseFromString(html,'text/html');
  doc.querySelectorAll('script,iframe,object,embed,link,meta,base,form,video,audio,source,animate,animateMotion,animateTransform,set').forEach(el=>el.remove());
  doc.querySelectorAll('*').forEach(el=>{for(const attr of Array.from(el.attributes)){if(/^on/i.test(attr.localName)||['src','srcset','href','action','formaction'].includes(attr.localName.toLowerCase()))el.removeAttribute(attr.name);}});
  // Learner-authored text must match the saved source in every UI language.
  // Translating only the rendered page hides the relationship between HTML and output.
+ if(trial)attachTestBaskets(doc,language,trial.drink);
  return doc.body.innerHTML;
 }
 
-export function previewDocument(files:Files,language:Language='ko'):string {
+export function previewDocument(files:Files,language:Language='ko',trial?:{drink:number}):string {
  const css=(files['style.css']??'').replace(/<\/style/gi,'<\\/style');
- return '<!doctype html><html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src \'none\'; form-action \'none\'; base-uri \'none\'"><style>'+css+'</style></head><body>'+safeHtml(files['index.html']??'')+'</body></html>';
+ return '<!doctype html><html lang="'+language+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src \'none\'; form-action \'none\'; base-uri \'none\'"><style>'+css+'</style></head><body>'+safeHtml(files['index.html']??'',language,trial)+'</body></html>';
 }
 
 export type MenuBox={left:number;top:number;width:number;height:number;name:string};
