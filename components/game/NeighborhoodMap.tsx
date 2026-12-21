@@ -5,7 +5,8 @@ import Image from 'next/image';
 import {Check,Lock,ArrowRight,MapPin,Trophy} from 'lucide-react';
 import {useLanguage,type Language} from '@/lib/game/i18n';
 import {CAREER_JOBS,type CareerJob} from '@/lib/game/career-content';
-import {CAREER_ACT_TARGET,careerActCount,careerPriorActsReady,careerRouteReady} from '@/lib/game/career-progress';
+import {districtProgress,careerRouteReady} from '@/lib/game/career-progress';
+import {districtGoal,DISTRICT_NAMES} from '@/lib/game/district-copy';
 import {careerFiles,careerNext,careerUnlocked} from '@/lib/game/career';
 import {CAREER_TRACK_LABELS,careerExperience,careerSolvedWithCode,careerTags} from '@/lib/game/career-tags';
 import type {GameState} from '@/lib/game/engine';
@@ -87,26 +88,29 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
  const selectedBadges=badges(job);
  const bonus=done?labFollowUp(job.id):null;
  const lab=bonus?labJob(bonus):null;
- const titles=[tr('골목의 첫 의뢰','Local requests','路地の最初の依頼'),tr('동네의 공용 도구','Shared tools','まちの共用ツール'),tr('나의 작업실','Your studio','自分の作業場')];
+ const chooseDistrict=(value:CareerJob['act'])=>{
+  setAct(value);
+  const clients=CAREER_JOBS.filter(item=>item.act===value);
+  setSelected((clients.find(item=>!career.completed.includes(item.id))??clients[0]).id);
+ };
+ const {blockedBy}=districtProgress(career.completed,act);
+ const note=districtGoal(career.completed,act)[lang];
  return <section className="neighborhood-view" data-testid="neighborhood-map">
   <header>
    <div>
-    <h2>{tr('누구를 도울까요?','Who needs a hand?','誰を手伝いますか？','这次帮谁呢？')}</h2>
-    <p>{tr('구역마다 6건 중 4건을 골라 해결하세요. 남은 의뢰도 보상은 같아요.','Solve any 4 of 6 jobs per district. The rest still pay in full.','各エリアで6件のうち4件を選んで解決。残りの依頼も報酬は同じです。','每个街区任选 6 个委托中的 4 个。剩余委托的报酬不变。')}</p>
+    <h2>{blockedBy?tr('다음 구역 미리보기','District preview','エリアの下見','街区预览'):tr('누구를 도울까요?','Who needs a hand?','誰を手伝いますか？','这次帮谁呢？')}</h2>
+    <p aria-live="polite" data-testid="district-goal">{note}</p>
    </div>
    {onRush&&state.gameplay.openingCelebrated&&<RushInvite book={career.rush} onOpen={onRush}/>}
   </header>
   {careerRouteReady(career.completed)&&<div className="map-final-call"><div><strong>{career.release.published?tr('내 첫 1.0 배포 완료','Your first 1.0 is released','初めての1.0を公開しました'):tr('세 구역에서 경험을 쌓았어요. 이제 내 첫 프로젝트를 배포할 수 있어요.','Your route is complete. You can now release your own project.','3エリアで経験を積みました。自分の作品を公開できます。')}</strong></div><button className="primary-button" data-testid="map-final-project" onClick={onRelease}>{career.release.published?tr('마지막 편지 보기','View final letter','最後の手紙を見る'):tr('최종 프로젝트 열기','Open final project','最後の作品を開く')}<ArrowRight size={16}/></button></div>}
   <nav className="map-chapters" aria-label={tr('의뢰 지도 장 선택','Map chapter','マップの章を選択')}>
    {([1,2,3] as const).map(value=>{
-    const count=careerActCount(career.completed,value);
-    const locked=!careerPriorActsReady(career.completed,value);
-    return <button key={value} type="button" aria-pressed={act===value} onClick={()=>{
-     setAct(value);
-     setSelected((CAREER_JOBS.find(item=>item.act===value&&!career.completed.includes(item.id))??CAREER_JOBS.find(item=>item.act===value))!.id);
-    }}>
-     <span>{count>=CAREER_ACT_TARGET?<Check size={16}/>:locked?<Lock size={13} aria-label={tr('아직 잠김','Locked','未解放','未解锁')}/>:value}</span>
-     <b>{titles[value-1]}</b><small>{count} / 6</small>
+    const progress=districtProgress(career.completed,value);
+    return <button key={value} type="button" aria-pressed={act===value} onClick={()=>chooseDistrict(value)}>
+     <span>{progress.blockedBy?<Lock size={13} aria-label={tr('아직 잠김','Locked','未解放','未解锁')}/>:!progress.needed?<Check size={16} aria-label={tr('목표 달성','Goal met','目標達成','已达标')}/>:value}</span>
+     <b>{DISTRICT_NAMES[value-1][lang]}</b>
+     <small data-testid={'district-meter-'+value}>{progress.earned} / {progress.target}</small>
     </button>;
    })}
   </nav>
@@ -139,7 +143,10 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
      <div><small>{job.client[lang]} · {done?tr('전달 완료','Delivered','提出済み'):`+${job.credits} cr · +${job.xp} XP`}</small><h3>{job.title[lang]}</h3><ul className="map-tags" aria-label={tr('의뢰 태그','Job tags','依頼のタグ')}>{selectedBadges.list.map(badge=><li key={badge.key}><MapTag badge={badge}/></li>)}</ul></div>
      <button type="button" className="primary-button" disabled={!unlocked} data-testid="map-open-request" onClick={()=>onSelect(job.id)}>{done?tr('작업 기록 보기','View your work','仕事の記録を見る'):tr('의뢰 열기','Open request','依頼を開く')}<ArrowRight size={17}/></button>
     </div>
-    <p>{unlocked?job.request[lang]:tr('앞선 구역마다 의뢰를 4건씩 전달하면 열려요.','Finish four jobs in each earlier district to unlock this request.','前の各エリアで4件ずつ提出すると開きます。','在之前的每个街区各完成 4 个委托即可解锁。')}</p>
+    {unlocked?<p>{job.request[lang]}</p>:blockedBy?<button type="button" className="outline-button small map-return"
+      data-testid="map-return-district" onClick={()=>chooseDistrict(blockedBy)}>
+      {tr(blockedBy+'구역에서 고르기','Choose in District '+blockedBy,'エリア'+blockedBy+'で選ぶ','去第 '+blockedBy+' 区选择')}
+     </button>:<p>{tr('먼저 모노 카페를 여세요.','Open Mono Cafe first.','まずモノカフェを開こう。','请先让莫诺咖啡馆开业。')}</p>}
    </article>
   </div>
   {onCafe&&returns.length>0&&<div className="cafe-return-invite"><p>{tr('지우의 초대: 고친 규칙으로 빵 주문이나 독서 모임 예약을 해 볼래요? 원하는 때 들러도 좋아요.','Jiwoo’s invitation: try a bread order or a reading-table reservation with your repaired rules. Visit whenever you like.','ジウからのお誘い：直したルールでパンの注文や読書会の席予約を試しませんか？好きな時に寄れます。','智友的邀请：用修好的规则试试点面包或预订读书会座位吧。想来时再来就好。')}</p><button type="button" className="outline-button" data-testid="map-cafe-return" onClick={onCafe}>{tr('선택 방문 · 모노 카페','Optional visit · Mono Cafe','寄り道 · モノカフェ','可选拜访 · 莫诺咖啡馆')}</button></div>}

@@ -47,10 +47,29 @@ def check_example(p, stage, lang, opened=False):
                 'route': ('GET /shows → 404', 'GET /shows → 200')}
     if stage in expected:
         assert first == expected[stage][0]
+    if stage == 'rule':
+        seats = example.get_by_test_id('cinema-seats')
+        expect(seats.locator('i')).to_have_count(8)
+        expect(seats).to_be_in_viewport(ratio=0.98)
+    if stage == 'size':
+        frame = example.get_by_test_id('cinema-frame')
+        expect(frame).to_be_in_viewport(ratio=0.98)
+        initial = frame.bounding_box()['width']
+        assert initial > 0 and abs(frame.locator('i').bounding_box()['width'] * 2 - initial) < 1
     change.click()
     expect(result).not_to_have_text(first)
     if stage in expected:
         expect(result).to_have_text(expected[stage][1])
+    if stage == 'rule':
+        expect(seats.locator('i')).to_have_count(12)
+        assert seats.evaluate("""root => {
+            const boxes = [...root.children].map(el => el.getBoundingClientRect());
+            return new Set(boxes.map(r => r.x)).size === 4 && new Set(boxes.map(r => r.y)).size === 3
+                && boxes.every(r => r.width > 0 && r.height > 0);
+        }""")
+    if stage == 'size':
+        assert abs(frame.bounding_box()['width'] - initial * 2) < 1
+        assert abs(frame.locator('i').bounding_box()['width'] - initial) < 1
     assert example.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
     expect(change).to_be_in_viewport(ratio=0.98)
     expect(p.locator('.coach-code-lines [data-target=true]')).to_be_in_viewport(ratio=0.95)
@@ -58,6 +77,10 @@ def check_example(p, stage, lang, opened=False):
     p.screenshot(path=str(out / f'{lang}-cinema-{stage}.png'), animations='disabled')
     change.press('Enter')
     expect(result).to_have_text(first)
+    if stage == 'rule':
+        expect(seats.locator('i')).to_have_count(8)
+    if stage == 'size':
+        assert frame.bounding_box()['width'] == initial
     click(p, 'coach-hint-toggle')
     expect(p.get_by_test_id('coach-hint')).to_have_count(0)
     assert progress() == before and source(p).input_value() == draft
@@ -381,6 +404,16 @@ def check_map_cards(p, lang):
             fields.every((rect, i) => i === 0 || rect.top >= fields[i - 1].bottom);
     })"""), lang
     p.screenshot(path=str(out / f'{lang}-map-cards.png'), animations='disabled')
+    # A look ahead at the last district is free. It names the nearest
+    # reachable unlock, and returns without accepting a random job.
+    p.locator('.map-chapters button').last.click()
+    expect(p.get_by_test_id('map-open-request')).to_be_disabled()
+    expect(p.get_by_test_id('district-goal')).to_contain_text('2')
+    expect(p.get_by_test_id('map-return-district')).to_contain_text('1')
+    p.get_by_test_id('map-return-district').press('Enter')
+    expect(p.locator('.map-chapters button').first).to_have_attribute('aria-pressed','true')
+    expect(p.get_by_test_id('map-open-request')).to_be_enabled()
+    assert not state(p)['gameplay']['career']['accepted']
     # Selecting a card used to clip the client name and hide adjacent map pins.
     for chapter in range(3):
         p.locator('.map-chapters button').nth(chapter).click()
@@ -864,6 +897,10 @@ with sync_playwright() as pw:
             if lang != 'ko':
                 assert not re.search('[가-힣]', failure.inner_text())
             before_replay = state(p)
+            saved_checks = p.locator('#mission-sidebar').get_by_test_id('quest-saved-checks')
+            saved_label = {'ko': '저장본 검사', 'en': 'Saved file checks',
+                           'ja': '保存版の検査', 'zh': '已保存版本的检查结果'}[lang]
+            expect(saved_checks).to_have_text(saved_label+' · 0 / 4')
             regular_request = request.inner_text()
             click(p, 'coach-revisit-0')
             expect(source(p)).to_be_focused()
@@ -878,6 +915,7 @@ with sync_playwright() as pw:
             write(p, alternate, save=False)
             expect(p.get_by_test_id('counter-trial-receipt')).to_have_attribute('data-status', 'match')
             expect(p.get_by_test_id('counter-trial-charged')).to_have_text('7,200 ₩')
+            expect(saved_checks).to_have_text(saved_label+' · 0 / 4')
             expect(p.get_by_test_id('compare-expected')).to_have_text('+1,800 ₩')
             click(p, 'compare-price')
             expect(p.get_by_test_id('compare-expected')).to_have_text('+10,800 ₩')
@@ -927,6 +965,7 @@ with sync_playwright() as pw:
                 assert after_quick['tests']['hash'] != failed['tests']['hash']
                 assert len(after_quick['tests']['checks']) == 4
                 assert all(c['passed'] for c in after_quick['tests']['checks'])
+                expect(saved_checks).to_have_text(saved_label+' · 4 / 4')
                 assert after_quick['gameplay']['servedCustomers'] == 0
                 assert after_quick['completed'] == [0] and after_quick['credits'] == before_quick['credits']
             else:
@@ -972,12 +1011,15 @@ with sync_playwright() as pw:
             if quick_check:
                 assert_delivery_visible(p)
                 expect(p.get_by_test_id('coach-test')).to_have_count(0)
-                checkout_goal = p.get_by_test_id('coach-deliver').inner_text()
+                expect(p.get_by_test_id('cafe-coach')).to_have_attribute('data-stage', 'deliver')
+                expect(p.get_by_test_id('coach-goal')).to_have_count(0)
+                expect(p.get_by_test_id('coach-deliver')).to_be_enabled()
                 click(p, 'coach-deliver')
                 acknowledge_reward(p)
             else:
                 expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
-                checkout_goal = p.get_by_test_id('coach-goal').inner_text()
+                expect(p.get_by_test_id('cafe-coach')).to_have_attribute('data-stage', 'trial')
+                expect(p.get_by_test_id('coach-goal')).to_contain_text({'en':'last cup','zh':'最后一杯'}[lang])
                 finish(p)
 
             p.locator('.message-body>.primary-button').click()
@@ -1043,7 +1085,11 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('kitchen-ticket')).to_contain_text(drink)
             expect(p.get_by_test_id('kitchen-count')).to_have_text('1')
             assert state(p)['apiEvidence'] == {'menu': True, 'order': True}
-            expect(p.get_by_test_id('coach-goal')).not_to_have_text(checkout_goal)
+            expect(p.get_by_test_id('cafe-coach')).to_have_attribute('data-stage', 'trial')
+            expect(p.get_by_test_id('coach-goal')).to_contain_text({
+                'ko':'서버 기록', 'en':'server log', 'ja':'サーバーの記録', 'zh':'服务器记录'
+            }[lang])
+            expect(p.get_by_test_id('coach-deliver')).to_have_count(0)
             expect(p.get_by_test_id('coach-test')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-order.png'))
             finish(p)
@@ -1129,6 +1175,18 @@ with sync_playwright() as pw:
                 expect(p.locator('.neighborhood-view > header h2')).to_be_in_viewport(ratio=0.99)
                 expect(p.get_by_test_id('map-open-request')).to_be_in_viewport(ratio=0.99)
                 expect(p.get_by_test_id('map-client-count')).to_contain_text('0 / 18')
+                for act in (1, 2, 3):
+                    expect(p.get_by_test_id('district-meter-'+str(act))).to_have_text('0 / 4')
+                    expect(p.get_by_test_id('career-meter-'+str(act))).to_have_text('0 / 4')
+                expect(p.locator('.career-unlock-note')).to_have_count(2)
+                expect(p.get_by_test_id('district-goal')).to_contain_text('6')
+                expect(p.get_by_test_id('district-goal')).to_contain_text('4')
+                stamps = p.get_by_test_id('quest-district')
+                expect(stamps).to_have_attribute('data-district','1')
+                expect(stamps.get_by_role('progressbar')).to_have_attribute('aria-valuemax','4')
+                expect(stamps.locator('[data-filled=false]')).to_have_count(4)
+                expect(p.get_by_test_id('career-map-button')).to_be_in_viewport(ratio=0.99)
+                expect(p.get_by_test_id('career-tools-button')).to_be_in_viewport(ratio=0.99)
                 p.locator('.map-canvas > img').evaluate('img => img.decode()')
                 expect(p.locator('.map-pin')).to_have_count(6)
                 for pin in p.locator('.map-pin').all():

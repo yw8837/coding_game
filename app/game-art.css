@@ -50,7 +50,7 @@
 .studio-item{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#132335eb;border:1px solid #a5b6c556;box-shadow:0 4px 15px #0004;border-radius:4px;color:#e4e9eb;font-size:11px;animation:stamp-settle .3s ease-out}
 .studio-item b{font-size:17px;color:#dfbc8b}.studio-item.sign{color:#f5d1a2;border-color:#d3a978;background:#342b21ef;font-weight:700;letter-spacing:1px}
 .studio-finished{box-shadow:0 0 0 1px #d9b78144}.studio-finished>img{animation:environment-arrive .7s ease-out}
-.career-list-footer>button[aria-pressed=true]{background:#304c66;border-color:#7392ad;color:#fff}
+.career-links>button[aria-pressed=true]{background:#304c66;border-color:#7392ad;color:#fff}
 .neighborhood-view{container:neighborhood / inline-size;max-width:1180px;margin:0 auto;padding:12px clamp(14px,2cqw,24px) 24px}
 .career-main:has(> .neighborhood-view) { padding:0; }
 .neighborhood-view>header {
@@ -155,6 +155,7 @@
 .map-board .map-request button { width:100%; justify-content:center; min-height:40px; white-space:normal; }
 .map-board .map-request p { font-size:12px; line-height:1.7; margin:10px 0 0; }
 .map-summary { scroll-margin-block:12px; }
+.map-board .map-request button.map-return { margin-top:10px; color:#c3e6d0; }
 .map-chapters > button { min-width:0; text-wrap:balance; }
 .map-chapters > button b { word-break:keep-all; overflow-wrap:anywhere; }
 .map-chapters > button small { white-space:nowrap; }

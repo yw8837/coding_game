@@ -1,7 +1,7 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {localizeUI,useLanguage} from '@/lib/game/i18n';
-import {careerRouteCount} from '@/lib/game/career-progress';
+import {careerRouteCount,districtProgress,nextDistrict} from '@/lib/game/career-progress';
 import {careerCurrent} from '@/lib/game/career';
 import {CAREER_JOBS} from '@/lib/game/career-content';
 import {DEMO_SAMPLE_JOB} from '@/lib/game/edition';
@@ -39,9 +39,46 @@ function CurrentWork({title,detail,task,target}:{title:string;detail:string;task
   {task.cue?<p className="quest-goal" data-testid="quest-cue">{task.cue}</p>:<WorkDetails task={task} detail={detail}/>}
  </div>);
 }
+function DistrictStamps({completed}:{completed:readonly string[]}){
+ const lang=useLanguage();
+ const district=nextDistrict(completed);
+ if(!district)return null;
+ const {earned,target}=districtProgress(completed,district);
+ const jobs=CAREER_JOBS.filter(job=>job.act===district&&completed.includes(job.id));
+ const label=localizedCopy(
+  `${district}구역 전달`,`District ${district} deliveries`,`エリア${district}の納品`,`第 ${district} 区已交付`
+ )[lang];
+ return <div className="quest-evidence quest-district" data-testid="quest-district" data-district={district} data-no-translate>
+  <div className="progress-label"><span>{label}</span><b>{earned} / {target}</b></div>
+  <div className="district-stamps" role="progressbar" aria-label={label} aria-valuemin={0}
+   aria-valuenow={earned} aria-valuemax={target}>
+   {Array.from({length:target},(_,index)=><span key={index} data-filled={index<earned} aria-hidden="true">
+    {index<earned?<Check size={17}/>:index+1}
+   </span>)}
+  </div>
+  {jobs.length>0&&<details className="quest-trail">
+   <summary>{localizedCopy('도와준 이웃','Neighbors helped','手伝った人たち','帮过的邻居')[lang]}</summary>
+   <ol>{jobs.map(item=><li key={item.id} className="done"><Check size={13} aria-hidden="true"/><span>{item.client[lang]}</span></li>)}</ol>
+  </details>}
+ </div>;
+}
 function ProgressTrail({progress}:{progress:QuestProgress}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
- const summary=<><div className="progress-label"><span>{tr('확인된 진행','Verified progress','確認済みの進捗')}</span><b>{progress.completed} / {progress.total}</b></div><div className="desk-progress" role="progressbar" aria-label={tr('확인된 진행','Verified progress','確認済みの進捗')} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.completed}><span style={{width:(progress.total?progress.completed/progress.total*100:0)+'%'}}/></div>{progress.evidence?<p className="quest-proof-status">{progress.evidence[lang]}</p>:progress.checks&&<p className="quest-proof-status">{tr('현재 파일 검사','Current file checks','現在のファイル検査')} · {progress.checks.passed} / {progress.checks.total}</p>}</>;
+ const label=tr('확인된 진행','Verified progress','確認済みの進捗');
+ const saved=progress.kind==='cafe';
+ const checkLabel=saved
+  ?tr('저장본 검사','Saved file checks','保存版の検査','已保存版本的检查结果')
+  :tr('현재 파일 검사','Current file checks','現在のファイル検査');
+ const summary=<>
+  <div className="progress-label"><span>{label}</span><b>{progress.completed} / {progress.total}</b></div>
+  <div className="desk-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.completed}>
+   <span style={{width:(progress.total?progress.completed/progress.total*100:0)+'%'}}/>
+  </div>
+  {progress.evidence?<p className="quest-proof-status">{progress.evidence[lang]}</p>
+   :progress.checks&&<p className="quest-proof-status" data-testid={saved?'quest-saved-checks':undefined}>
+    {checkLabel} · {progress.checks.passed} / {progress.checks.total}
+   </p>}
+ </>;
  return <div className="quest-evidence">
   {summary}
   <details className="quest-trail">
@@ -142,7 +179,9 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
    <WorkDetails task={task} detail={detail}/>
   </section>
   <div className="quest-chapter">{chapter} · {chapterCount}</div>
-  <ProgressTrail progress={progress}/>
+  {task.id==='career-next'
+   ?<DistrictStamps completed={state.gameplay.career.completed}/>
+   :<ProgressTrail progress={progress}/>}
   {!handoff&&task.id!=='demo-complete'&&(!task.localized||reward)&&<div className="sidebar-reward">
    <Coins size={18}/><b>+{reward?.credits??MISSIONS[state.mission].reward} cr</b><span>+{reward?.xp??MISSIONS[state.mission].xp} XP</span>
   </div>}

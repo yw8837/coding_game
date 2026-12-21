@@ -561,6 +561,19 @@ with sync_playwright() as pw:
                 w.get_by_test_id('career-deliver').click()
                 wait_saved(p,'completed.length',index+1)
                 assert state(p)['credits']>before['credits']
+                # Story stamps stop at four, even if all six clients get help.
+                district=index//6+1
+                earned=min(4,index%6+1)
+                expect(w.get_by_test_id('career-meter-'+str(district))).to_have_text(f'{earned} / 4')
+                stamps=p.get_by_test_id('quest-district')
+                if index>=15:
+                    expect(stamps).to_have_count(0)
+                else:
+                    target=district+int(earned==4)
+                    expect(stamps).to_have_attribute('data-district',str(target))
+                    expect(stamps.locator('[data-filled=true]')).to_have_count(earned if earned<4 else 0)
+                if index in (2,3,5):
+                    p.screenshot(path=str(out/f'{lang}-district-after-{index+1}.png'),animations='disabled')
             before_release=state(p)
             (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
             publish(p,w,lang)
@@ -571,6 +584,7 @@ with sync_playwright() as pw:
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
+                districtGoalSeparatesOptionalWork=True,pairingAndCssErrorRecovery=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

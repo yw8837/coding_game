@@ -18,12 +18,14 @@ function demonstration(stage:CoachStage,lang:Language,changed:boolean) {
       const width=changed?600:300;
       const share=50;
       return {code:'width: '+share+'%;', result:width+'px → '+(width*share/100)+'px',
+        frame:{width,share},
         action:changed?tr('좁은 창','Narrow frame','枠を狭く','缩小窗口'):tr('넓은 창','Wider frame','枠を広く','放大窗口')};
     }
     case 'rule': {
       const rows=changed?3:2, seats=4;
       const total=rows*seats;
       return {code:'return rows * seats;', result:rows+' × '+seats+' = '+total,
+        seating:{rows,seats},
         action:changed?tr('한 줄 빼기','Remove a row','1列減らす','减少一排'):tr('한 줄 더','Add a row','1列増やす','增加一排')};
     }
     case 'route': {
@@ -50,7 +52,18 @@ export function CinemaExample({stage}:{stage:CoachStage}){
       <code>{sample.code}</code>
       {sample.input&&<code>{sample.input}</code>}
     </div>
-    <output aria-live="polite" aria-atomic="true"><b key={String(changed)}>{sample.result}</b></output>
+    <output aria-live="polite" aria-atomic="true">
+      {sample.seating&&<span aria-hidden="true" className="cinema-seats" data-testid="cinema-seats"
+        style={{gridTemplateColumns:'repeat('+sample.seating.seats+', 1fr)'}}>
+        {Array.from({length:sample.seating.rows*sample.seating.seats},(_,index)=><i key={index}/>)}
+      </span>}
+      {sample.frame&&<span aria-hidden="true" className="cinema-scale">
+        <span className="cinema-frame" data-testid="cinema-frame" style={{width:sample.frame.width/6+'%'}}>
+          <i style={{width:sample.frame.share+'%'}}/>
+        </span>
+      </span>}
+      <b key={String(changed)}>{sample.result}</b>
+    </output>
     <button className="outline-button small" type="button" data-testid="cinema-change"
       onClick={()=>setChanged(value=>!value)}>{sample.action}</button>
   </div>;

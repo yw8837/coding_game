@@ -8,15 +8,31 @@ export function careerActCount(completed:readonly string[],act:number):number {
 export function careerActReady(completed:readonly string[],act:number):boolean {
  return careerActCount(completed,act)>=CAREER_ACT_TARGET;
 }
+const DISTRICTS=[1,2,3] as const;
+export function nextDistrict(completed:readonly string[]){
+ return DISTRICTS.find(value=>!careerActReady(completed,value))??null;
+}
+/** Count the story stamps separately from all deliveries. Optional work in
+ * one district never fills a stamp in the next one. */
+export function districtProgress(completed:readonly string[],act:1|2|3){
+ const count=careerActCount(completed,act);
+ const target=CAREER_ACT_TARGET,earned=Math.min(count,target);
+ const first=nextDistrict(completed);
+ return {
+  count,total:CAREER_JOBS.filter(job=>job.act===act).length,
+  target,earned,needed:target-earned,extra:count-earned,
+  blockedBy:first!==null&&first<act?first:null,
+ };
+}
 export function careerPriorActsReady(completed:readonly string[],act:number):boolean {
- return [1,2,3].filter(value=>value<act).every(value=>careerActReady(completed,value));
+ return DISTRICTS.filter(value=>value<act).every(value=>careerActReady(completed,value));
 }
 export function careerRouteReady(completed:readonly string[]):boolean {
- return [1,2,3].every(act=>careerActReady(completed,act));
+ return nextDistrict(completed)===null;
 }
 /** Extra commissions never conceal how close the chosen route is to release. */
 export function careerRouteCount(completed:readonly string[]):number {
- return [1,2,3].reduce((sum,act)=>sum+Math.min(CAREER_ACT_TARGET,careerActCount(completed,act)),0);
+ return DISTRICTS.reduce<number>((sum,act)=>sum+Math.min(CAREER_ACT_TARGET,careerActCount(completed,act)),0);
 }
 export function careerEndingFor(completed:readonly string[],choices:Record<string,string>):'community'|'studio'|'balanced' {
  const jobs=CAREER_JOBS.filter(job=>completed.includes(job.id));

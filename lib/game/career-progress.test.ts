@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
-import {careerActCount,careerRouteCount,careerRouteReady,careerPriorActsReady,careerEndingFor} from './career-progress.ts';
+import {careerActCount,careerRouteCount,careerRouteReady,careerPriorActsReady,careerEndingFor,districtProgress,nextDistrict} from './career-progress.ts';
 import {act,createGame,type GameState} from './engine.ts';
 import {careerNext} from './career.ts';
 import {exampleSolution} from './career-evaluation.ts';
@@ -22,6 +22,31 @@ test('any four distinct contracts per district advance; extra early contracts ca
  assert.equal(careerPriorActsReady(selected.filter(id=>CAREER_JOBS.find(j=>j.id===id)!.act!==2),3),false);
  const wrong=CAREER_JOBS.filter((_,index)=>index<12).map(job=>job.id);
  assert.equal(careerRouteReady(wrong),false);assert.equal(careerRouteCount(wrong),8);
+});
+
+test('the district meter separates four story jobs, optional deliveries and the first actual gate',()=>{
+ const ids=CAREER_JOBS.map(job=>job.id);
+ const order=[2,5,3,0,4,1,7,9,8,10,11,6,17,14,12,13,15,16].map(index=>ids[index]);
+ for(let step=0;step<=order.length;step++){
+  const completed=order.slice(0,step);
+  const current=step<4?1:step<10?2:step<16?3:null;
+  assert.equal(nextDistrict(completed),current);
+  let progress=0,extras=0;
+  for(const district of [1,2,3] as const){
+   const status=districtProgress(completed,district);
+   assert.equal(status.total,6);
+   assert.equal(status.target,4);
+   assert.equal(status.earned+status.needed,status.target);
+   assert.equal(status.earned+status.extra,careerActCount(completed,district));
+   assert.equal(status.blockedBy,current&&current<district?current:null);
+   assert.equal(!status.blockedBy,careerPriorActsReady(completed,district));
+   progress+=status.earned;
+   extras+=status.extra;
+  }
+  assert.equal(progress,careerRouteCount(completed));
+  assert.equal(progress+extras,step);
+ }
+ assert.deepEqual(districtProgress(['invalid',...order,...order],1),districtProgress(order,1));
 });
 test('choosing a district never assigns the first listed client and extra jobs cannot pay down the next district',()=>{
  let s=opened();

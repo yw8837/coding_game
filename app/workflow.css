@@ -35,3 +35,36 @@
 .quest-ribbon-compact .quest-help p{margin:5px 0}.quest-compact .quest-chapter{margin:0;font-size:11px}
 .quest-compact .sidebar-reward{margin:0}.quest-campaign{margin-top:auto}
 @media(prefers-reduced-motion:reduce){.quest-compact .desk-progress span,.quest-trail li{transition:none;animation:none}}
+.quest-district .district-stamps {
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:6px;
+ margin-top:10px;
+}
+.quest-district .district-stamps > span {
+ display:grid;
+ place-content:center;
+ min-height:30px;
+ border:1px dashed #718a9d;
+ border-radius:4px;
+ background:#101f30;
+ color:#abc1d2;
+ font:12px var(--mono);
+}
+.quest-district .district-stamps > [data-filled=true] {
+ color:#dfefce;
+ border:1px solid #81b59a;
+ background:#244838;
+}
+.quest-district .quest-trail li.done {
+ overflow-wrap:anywhere;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .quest-district .district-stamps > [data-filled=true]:has(+ [data-filled=false]) svg {
+  animation:district-stamp-in .2s ease-out;
+ }
+}
+@keyframes district-stamp-in {
+ from { transform:scale(1.25) rotate(-12deg); opacity:.25 }
+ to { transform:none; opacity:1 }
+}
