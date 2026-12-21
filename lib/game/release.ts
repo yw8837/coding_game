@@ -28,7 +28,7 @@ export const isReleaseFile=(file:string)=>Object.hasOwn(RELEASE_START_FILES,file
 export function releaseSourceMapValid(files:Record<string,string>):boolean{return !!files&&typeof files==='object'&&!Array.isArray(files)&&Object.keys(files).every(isReleaseFile)&&Object.keys(RELEASE_FILES).every(file=>Object.hasOwn(files,file))&&(!Object.hasOwn(files,'assets.json')||!!authoredProjectFormat(files))&&Object.entries(files).every(([file,source])=>typeof source==='string'&&source.length<=(file==='assets.json'?MAX_ASSETS_SOURCE:20000));}
 export type ReleaseProgress={formatRevision:1|2;authoredFormat?:AuthoredFormat;started:boolean;proof:{hash:string;passed:boolean}|null;build:{hash:string;version:'1.0.0'}|null;published:{hash:string;version:'1.0.0'}|null};
 export const createRelease=():ReleaseProgress=>({formatRevision:2,started:false,proof:null,build:null,published:null});
-export type ReleaseAction={type:'career-release-start'|'career-release-test'|'career-release-build'|'career-release-publish';format?:AuthoredFormat;language?:AuthoredLanguage;starter?:'delivered'}|{type:'career-release-edit';file:string;content:string};
+export type ReleaseAction={type:'career-release-start'|'career-release-test'|'career-release-build'|'career-release-publish';format?:AuthoredFormat;language?:AuthoredLanguage;starter?:'delivered';selectedJobs?:readonly string[]}|{type:'career-release-edit';file:string;content:string};
 type Host={notice?:string;completed:number[];gameplay:{openingCelebrated:boolean;career:{completed:string[];release:ReleaseProgress}};machines:{local:{files:Record<string,string>;dirs:string[]}}};
 export type ReleaseEvaluation={passed:boolean;checks:{id:string;title:Localized;expected:string;actual:string;passed:boolean}[];preview:{title:string;width:string;style:ReleaseStyle;apiReady:boolean;storageReady:boolean;product:ReleaseProduct;personalized:boolean;productValid:boolean;authored?:AuthoredEvaluation}};
 const l=(ko:string,en:string,ja:string,zh?:string):Localized=>localizedCopy(ko,en,ja,zh);
@@ -66,7 +66,7 @@ function evaluateAuthoredRelease(files:Record<string,string>,expectedFormat?:Aut
  const parsed=validateAuthoredRelease(files,expectedFormat),mapValid=releaseSourceMapValid(files),request=simulateReleaseRequest(files,'An inquiry');
  const check=(id:string,title:Localized,expected:string,passed:boolean,actual:string):ReleaseEvaluation['checks'][number]=>({id,title,expected,passed:mapValid&&passed,actual});
  const checks:ReleaseEvaluation['checks']=[
-  check('title',l('내 제목과 이야기','My title and story','自分のタイトルと内容'),'Your own title and body content or personal photo',parsed.htmlValid&&parsed.authored&&parsed.projectValid,parsed.title||parsed.diagnostics[0]||'Missing heading'),
+  check('title',parsed.listIssue?localizedCopy('공개 목록','Published list','公開する一覧','展示列表'):l('내 제목과 이야기','My title and story','自分のタイトルと内容'),'Your own title and body content or personal photo',parsed.htmlValid&&parsed.authored&&parsed.projectValid,(parsed.listIssue?parsed.diagnostics[0]:parsed.title)||parsed.diagnostics[0]||'Missing heading'),
   check('html',l('HTML 구조','HTML structure','HTML構造'),'Passive semantic HTML; local image references',parsed.htmlValid,parsed.htmlValid?'HTML accepted':parsed.diagnostics[0]||'Check HTML'),
   check('width',l('반응형 CSS','Responsive CSS','レスポンシブCSS'),'Fluid widths; check the preview at 320/360/960px',parsed.cssValid&&parsed.responsive,parsed.cssValid&&parsed.responsive?'Responsive declarations accepted':parsed.diagnostics.join(' · ')),
   check('assets',l('내 사진','My images','自分の画像'),'Optional PNG/JPEG/WebP images, bounded embedded data',parsed.assetsValid,parsed.assetsValid?'Images accepted':parsed.diagnostics.join(' · ')),
@@ -100,11 +100,18 @@ export function invalidateRelease(s:Host):void{const progress=s.gameplay.career.
 export function applyRelease(s:Host,action:ReleaseAction):void{
  if(!releaseUnlocked(s))return;const progress=s.gameplay.career.release;if(progress.published)return;
  if(action.type==='career-release-start'){
-  if(progress.started)return;progress.started=true;progress.formatRevision=2;
-  for(const directory of ['/home/dev/studio',RELEASE_ROOT])if(!s.machines.local.dirs.includes(directory))s.machines.local.dirs.push(directory);
-  if(action.format&&['website','webapp'].includes(action.format))progress.authoredFormat=action.format;
+  if(progress.started)return;
+  const format=action.format==='website'||action.format==='webapp'?action.format:undefined;
   const language=action.language&&['ko','en','ja','zh'].includes(action.language)?action.language:'ko';
-  const startFiles=action.format&&['website','webapp'].includes(action.format)?action.starter==='delivered'?deliveredStartFiles(s,action.format,language):authoredStartFiles(action.format,language):RELEASE_START_FILES;
+  if(action.selectedJobs!==undefined&&(!format||action.starter!=='delivered'))return;
+  const startFiles=!format?RELEASE_START_FILES:action.starter==='delivered'
+   ?deliveredStartFiles(s,format,language,action.selectedJobs)
+   :authoredStartFiles(format,language);
+  if(!startFiles)return;
+  progress.started=true;
+  progress.formatRevision=2;
+  if(format)progress.authoredFormat=format;
+  for(const directory of ['/home/dev/studio',RELEASE_ROOT])if(!s.machines.local.dirs.includes(directory))s.machines.local.dirs.push(directory);
   for(const [file,content] of Object.entries(startFiles))s.machines.local.files[RELEASE_ROOT+'/'+file]=content;return;
  }
  if(!progress.started)return;

@@ -7,6 +7,7 @@ type FileTarget='index.html'|'style.css'|'project.json'|'server.json'|'assets.js
  * the list check can fail in either the content file or the page markup. */
 export function authoredRepairFile(evaluation:ReleaseEvaluation,id:string):FileTarget{
  const page=evaluation.preview.authored;
+ if(id==='title'&&page?.listIssue)return page.listIssue==='empty'?'project.json':'index.html';
  if(id==='title'&&!page?.projectValid)return 'project.json';
  if(id==='width')return 'style.css';
  if(id==='assets')return 'assets.json';

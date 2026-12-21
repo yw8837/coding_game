@@ -4,6 +4,7 @@ import authoredRuntime from '../../desktop/authored-runtime.json' with {type:'js
 export const AUTHORED_RUNTIME=authoredRuntime.source;
 export const AUTHORED_RUNTIME_SHA256=authoredRuntime.sha256;
 import {parseReleaseProduct,RELEASE_PROJECT_START,type ReleaseProduct} from './release-product.ts';
+import {applyListRules} from './project-list.ts';
 
 export type AuthoredFormat='website'|'webapp';
 export type AuthoredLanguage='ko'|'en'|'ja'|'zh';
@@ -128,7 +129,7 @@ function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResu
   if(['title','meta','link'].includes(tag)&&!inHead)return bad('Put title, meta and link inside head.');
   if(inHead&&!['head','title','meta','link'].includes(tag))return bad('Only passive metadata belongs in head.');
   if(tag==='title')inTitle=true;
-  if(attrs['data-app']!==undefined){if(!['items','inquiry'].includes(attrs['data-app'])||tag!=='section'||widgets.has(attrs['data-app']))return bad('Use one section each for data-app="items" and "inquiry".');widgets.add(attrs['data-app']);}
+  if(attrs['data-app']!==undefined){if(!['items','inquiry','catalog'].includes(attrs['data-app'])||tag!=='section'||widgets.has(attrs['data-app']))return bad('Use one section per data-app value (items, inquiry or catalog).');widgets.add(attrs['data-app']);}
   if(attrs.href!==undefined&&!(tag==='a'&&/^#[a-zA-Z][a-zA-Z0-9_-]{0,79}$/.test(attrs.href)||tag==='link'&&attrs.href==='style.css'&&attrs.rel==='stylesheet'))return bad('Links may point to a local section (#id), or the style.css stylesheet.');
   if(tag==='link'&&(attrs.rel!=='stylesheet'||attrs.href!=='style.css'))return bad('Use only <link rel="stylesheet" href="style.css">.');
   if(tag==='meta'&&!((attrs.charset??'').toLowerCase()==='utf-8'&&Object.keys(attrs).length===1||['viewport','description'].includes(attrs.name)&&safeText(attrs.content,240)&&Object.keys(attrs).every(key=>['name','content'].includes(key))))return bad('Only UTF-8, viewport and description metadata are supported.');
@@ -169,8 +170,8 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
     css+=selector+' {\n'+parseRules(inner,media[1]==='min'?Math.max(minimumViewport,Number(media[2])):minimumViewport,media[1]==='max'?Math.min(maximumViewport,Number(media[2])):maximumViewport,depth+1)+'}\n';
    }else{
     if(!selector||!/^[:.#a-zA-Z0-9_\s,>+*()\[\]="'-]+$/.test(selector)||selector.length>240)throw Error('Use simple HTML, class or id CSS selectors.');
-    const selectorWithoutAttributes=selector.replace(/\[data-app=(?:"(?:items|inquiry)"|'(?:items|inquiry)')\]/g,'');
-    if(/[\[\]="']/.test(selectorWithoutAttributes))throw Error('Only [data-app="items"] and [data-app="inquiry"] attribute selectors are supported.');
+    const selectorWithoutAttributes=selector.replace(/\[data-app=(?:"(?:items|inquiry|catalog)"|'(?:items|inquiry|catalog)')\]/g,'');
+    if(/[\[\]="']/.test(selectorWithoutAttributes))throw Error('Only data-app attribute selectors for items, inquiry or catalog are supported.');
     if(/[{}]/.test(inner))throw Error('Nested CSS belongs inside an @media query.');
     let declarations='';
     const dimensions:Record<string,string>={};
@@ -203,21 +204,42 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
  return {valid:true,responsive,css,diagnostics:responsive?[]:['Use responsive widths (100%, auto, max-width) so narrow screens can fit the page.']};
 }
 
-export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;css:string;diagnostics:string[];format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
+/** Use only the canonical section from passiveHtml and escaped fields. No script for websites. */
+function staticCatalog(html:string,items:ReleaseProduct['items']):string{
+ const entries=items.map(row=>'<details><summary>'+escape(row.name)+'</summary><p>'+
+  escape(row.detail)+'</p><small>'+escape(row.category)+'</small></details>').join('');
+ return html.replace(/<section\b[^>]* data-app="catalog"[^>]*>/,tag=>tag+entries);
+}
+
+const listErrors={
+ empty:'No items match these list rules.',
+ missingSlot:'Add a catalog section or remove listRules.',
+ extraSlot:'Use the items section in a web app instead of catalog.'
+} as const;
+export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
 export function validateAuthoredRelease(files:Record<string,string>,expectedFormat?:AuthoredFormat):AuthoredEvaluation{
  const format=expectedFormat??authoredProjectFormat(files)??'website',assets=validateAuthoredAssets(files['assets.json']),html=passiveHtml(files['index.html']??'',assets.assets),css=validateAuthoredCss(files['style.css']??'');
  let data:Record<string,unknown>={};try{const value=JSON.parse(files['project.json']);if(object(value))data=value;}catch{/* Report below. */}
- const {format:declaredFormat,version,language,...productData}=data;
- const parsed=parseReleaseProduct(JSON.stringify(productData));
- const projectValid=declaredFormat===format&&version===1&&['ko','en','ja','zh'].includes(String(language))&&parsed.valid;
+ const {format:declaredFormat,version,language}=data;
+ const parsed=parseReleaseProduct(files['project.json']);
+ const product=parsed.listRules
+  ?{...parsed.product,items:applyListRules(parsed.product.items,parsed.listRules,String(language))}
+  :parsed.product;
+ const catalog=html.widgets.has('catalog');
+ const listIssue=parsed.listRules&&product.items.length===0?'empty'
+  :format==='website'&&parsed.listRules&&!catalog?'missingSlot'
+  :format==='webapp'&&catalog?'extraSlot':undefined;
+ const projectValid=declaredFormat===format&&version===1&&parsed.valid&&!listIssue;
+ const bodyHtml=format==='website'&&catalog&&projectValid?staticCatalog(html.bodyHtml,product.items):html.bodyHtml;
  const starterTitles=['내 프로젝트','My project','私のプロジェクト','我的项目','Untitled'];
  const starterBodies=['여기에 나만의 소개를 써 주세요.','Write your own introduction here.','ここに自分の紹介を書いてください。','在这里写下你自己的介绍。'];
  const ownText=starterBodies.reduce((text,placeholder)=>text.replaceAll(placeholder,''),html.text.replace(html.title,''));
  const authored=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase())&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
  const widgetsReady=format==='website'||html.widgets.has('items')&&html.widgets.has('inquiry')&&parsed.authored;
- const exportFits=new TextEncoder().encode(html.bodyHtml+css.css+JSON.stringify(parsed.product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
- const diagnostics=[...(!exportFits?['The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.']:[]),...html.diagnostics,...css.diagnostics,...assets.diagnostics,...(!projectValid?['project.json needs version 1, format, language and the supported project fields.']:[]),...(!authored?['Write your own title and some body content, or add your own photo.']:[]),...(!widgetsReady?['Web apps need authored items and sections with data-app="items" and data-app="inquiry".']:[])];
- return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,css:css.css,diagnostics,format,product:parsed.product,widgetsReady};
+ const exportFits=new TextEncoder().encode(bodyHtml+css.css+JSON.stringify(product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
+ const diagnostics=[...(!exportFits?['The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.']:[]),...html.diagnostics,...css.diagnostics,...assets.diagnostics,...(!projectValid?[listIssue?listErrors[listIssue]:'project.json needs version 1, format, language and the supported project fields.']:[]),...(!authored?['Write your own title and some body content, or add your own photo.']:[]),...(!widgetsReady?['Web apps need authored items and sections with data-app="items" and data-app="inquiry".']:[])];
+ // Studio achievements inspect only the player's own markup, never generated details or paragraphs.
+ return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,format,product,widgetsReady};
 }
 
 const APP_WORDS={ko:{search:'목록 검색',category:'분류',all:'모두',empty:'조건에 맞는 항목이 없어요.',inquiry:'문의',save:'문의 보관',saved:'이 브라우저에 보관했습니다.',memory:'브라우저 저장소를 사용할 수 없어 이 미리보기 동안만 보관됩니다.',corrupt:'저장된 문의 형식을 읽을 수 없습니다. 기존 자료를 덮어쓰지 않았습니다.',invalid:'공백이 아닌 1~1,000자의 문의를 써 주세요.',limit:'문의 보관함이 가득 찼습니다 (최대 50개).',message:'문의 내용'},en:{search:'Search items',category:'Category',all:'All',empty:'No items match.',inquiry:'Inquiry',save:'Keep inquiry',saved:'Kept in this browser.',memory:'Browser storage is unavailable. Kept only during this preview.',corrupt:'Stored inquiries could not be read. Existing data was not overwritten.',invalid:'Write a nonblank message of 1–1,000 characters.',limit:'The inquiry box is full (maximum 50).',message:'Your message'},ja:{search:'一覧を検索',category:'分類',all:'すべて',empty:'条件に合う項目がありません。',inquiry:'問い合わせ',save:'問い合わせを保存',saved:'このブラウザに保存しました。',memory:'保存領域を使えないため、このプレビュー中だけ保持します。',corrupt:'保存された問い合わせを読めません。既存のデータは上書きしていません。',invalid:'空白以外の1～1,000文字で書いてください。',limit:'問い合わせが上限に達しました（最大50件）。',message:'問い合わせ内容'},zh:{search:'搜索条目',category:'分类',all:'全部',empty:'没有符合条件的条目。',inquiry:'留言',save:'保存留言',saved:'已保存在此浏览器中。',memory:'浏览器存储不可用，留言仅在本次预览中保留。',corrupt:'无法读取已保存的留言。原有数据已保留。',invalid:'请输入1至1000个字符的非空留言。',limit:'留言箱已满（最多50条）。',message:'留言内容'}};
@@ -227,7 +249,8 @@ export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredL
  const parsed=validateAuthoredRelease(files,options?.format);if(!parsed.valid&&!options?.draft)throw Error(parsed.diagnostics.join('\n'));if(!Object.hasOwn(APP_WORDS,language)||!/^[a-f0-9]{16}$/.test(appId))throw Error('Invalid authored export identity or language');
  // A fragment in srcdoc normally inherits the host game's URL. Keep it inside the preview.
  // Only canonical anchor attributes are adjusted. File exports retain their portable #links.
- const body=options?.srcDoc?parsed.bodyHtml.replace(/<a [^>]+>/g,tag=>tag.replace(' href="#',' href="about:srcdoc#')):parsed.bodyHtml;
+ const rendered=parsed.catalogHtml??parsed.bodyHtml;
+ const body=options?.srcDoc?rendered.replace(/<a [^>]+>/g,tag=>tag.replace(' href="#',' href="about:srcdoc#')):rendered;
  const data={items:parsed.product.items,words:APP_WORDS[language],key:'codeshift-app-'+appId};
  const csp=extras?.csp?extras.csp.replace(/script-src ([^;]*)/,(_match,policy:string)=>'script-src '+policy.replace("'unsafe-inline'","'nonce-"+AUTHORED_NONCE+"'")):AUTHORED_CSP;
  const tail=extras?.tail?.replaceAll('<script>','<script nonce="'+AUTHORED_NONCE+'">')??'';

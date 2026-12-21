@@ -76,3 +76,36 @@ test('optional starter creation is atomic and never overwrites started, edited o
  state=readSave(JSON.stringify(state));const released=JSON.stringify(releaseFiles(state));
  state=act(state,{type:'career-release-start',format:'website',starter:'delivered'});assert.equal(JSON.stringify(releaseFiles(state)),released);
 });
+
+test('CR-10 all districts appear in a full starter, and the player can curate and order a smaller selection',()=>{
+ let state=ready();
+ for(const job of CAREER_JOBS)if(!state.gameplay.career.completed.includes(job.id))state=delivered(state,job.id);
+ assert.equal(state.gameplay.career.completed.length,18);
+ const template=JSON.parse(deliveredStartFiles(state,'webapp','en')['project.json']);
+ assert.equal(template.items.length,12);
+ for(const act of [1,2,3]){
+  const group=CAREER_JOBS.filter(j=>j.act===act);
+  assert.equal(group.filter(j=>template.items.some((item:{name:string})=>item.name===j.title.en)).length,4);
+ }
+ const selectedJobs=['festival-report','bakery-price','museum-layout'];
+ const start={type:'career-release-start',format:'website',language:'en',starter:'delivered'} as const;
+ const own=act(state,{...start,selectedJobs});
+ const files=releaseFiles(own);
+ const selected=JSON.parse(files['project.json']);
+ assert.deepEqual(selected.items.map((item:{name:string})=>item.name),selectedJobs.map(id=>CAREER_JOBS.find(job=>job.id===id)?.title.en));
+ const restored=readSave(JSON.stringify(own));
+ assert.equal(restored.gameplay.career.release.started,true);
+ assert.deepEqual(releaseFiles(restored),files);
+ assert.deepEqual(releaseFiles(act(restored,{...start,selectedJobs:['bakery-price']})),files);
+ for(const invalid of [[],['unknown'],['bakery-price','bakery-price'],CAREER_JOBS.slice(0,13).map(j=>j.id)]){
+  const bad=act(state,{...start,selectedJobs:invalid});
+  assert.equal(bad.gameplay.career.release.started,false);
+  assert.deepEqual(releaseFiles(bad),{});
+  assert.deepEqual(bad.machines.local.dirs,state.machines.local.dirs);
+ }
+ const route=ready();
+ const unearned=act(route,{...start,selectedJobs:['festival-report']});
+ assert.equal(unearned.gameplay.career.release.started,false);
+ delete state.machines.local.files[careerRoot('bakery-price')+'/pricing.json'];
+ assert.equal(act(state,{...start,selectedJobs}).gameplay.career.release.started,false);
+});

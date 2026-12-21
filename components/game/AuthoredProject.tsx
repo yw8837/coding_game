@@ -13,6 +13,8 @@ import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
 import {ProjectImageLibrary} from './ProjectImageLibrary';
 import {CampaignGoal} from './CampaignGoal';
 import {ProjectStarter} from './ProjectStarter';
+import {defaultPortfolioJobs,deliveredWork} from '@/lib/game/neighborhood-followthrough';
+import {ProjectListTools} from './ProjectListTools';
 import {studioRequests,type StudioRequest} from '@/lib/game/studio-requests';
 import {StudioRequests,StudioStamp} from './StudioRequests';
 import type {GameProps} from './types';
@@ -50,6 +52,9 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const checked=(studio?work?.proof:release.proof)?.hash===hash;
  const fresh=useMemo(()=>studio?studioFresh(state):releaseFresh(state),[studio,state]),built=useMemo(()=>releaseBuildFresh(state),[state]);
  const [starter,setStarter]=useState<'custom'|'delivered'>('custom');
+ const [curated,setCurated]=useState<string[]|null>(null);
+ const works=useMemo(()=>studio||started?[]:deliveredWork(state),[studio,started,state]);
+ const selectedJobs=curated?.filter(id=>works.some(({job})=>job.id===id))??defaultPortfolioJobs(works);
  const [comparing,setComparing]=useState(false);
  const original=useMemo(()=>studio&&work?releaseFiles(state):null,[studio,work,state]);
  const snapshotId=work?.snapshots.findLast(version=>version.hash===hash)?.id;
@@ -121,8 +126,21 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  };
  const currentHelp=help[file]??help['index.html'];
  const tabs=format==='website'?['index.html','style.css','project.json']:['index.html','style.css','project.json','server.json'];
+ const [showSlot,setShowSlot]=useState(false);
+ const findCatalogSpot=()=>{
+  const html=files['index.html']??'';
+  const close=html.search(/<\/main\s*>|<\/body\s*>/i);
+  const position=close<0?html.length:close;
+  setExpanded(false);setComparing(false);setFile('index.html');setHint(false);setShowSlot(true);
+  requestAnimationFrame(()=>{
+   smart.current?.select(position,position);
+   editorPane.current?.querySelector('textarea')?.scrollIntoView({block:'nearest'});
+  });
+ };
  const showRepair=(id:string)=>{
   const name=authoredRepairFile(evaluation,id);
+  const issue=id==='title'?evaluation.preview.authored?.listIssue:undefined;
+  if(issue==='missingSlot'){findCatalogSpot();return;}
   setExpanded(false);
   setHint(false);
   setComparing(false);
@@ -137,7 +155,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     return;
    }
    const source=files[name]??'';
-   const pattern=name==='index.html'?(id==='items'?/<main\b/i:/<h1\b/i)
+   const pattern=issue==='empty'?/"listRules"/:issue==='extraSlot'?/data-app\s*=\s*["']catalog["']/i:name==='index.html'?(id==='items'?/<main\b/i:/<h1\b/i)
     :name==='style.css'?/\b(?:max-)?width\s*:/i
     :name==='project.json'?/"(?:description|items)"/:id==='route'?/"route"/:/"saveRequests"/;
    const start=Math.max(0,source.search(pattern));
@@ -147,6 +165,13 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  };
  const checkFeedback=(id:string,passed:boolean,actual:string)=>{
   if(passed)return ['title','route'].includes(id)?actual:tr('확인됨','Verified','確認済み');
+  const listIssue=evaluation.preview.authored?.listIssue;
+  if(id==='title'&&listIssue){
+   if(listIssue==='empty')return tr('목록이 비었어요. project.json에서 분류를 확인하거나 listRules를 지워 보세요.','The list is empty. Check the category in project.json or remove listRules.','一覧が空です。project.json の分類を確認するか、listRules を外してください。','列表为空。请检查 project.json 中的分类或删除 listRules。');
+   return format==='website'
+    ?tr('index.html에 <section data-app="catalog"></section>을 넣거나 목록 규칙을 해제하세요.','Put <section data-app="catalog"></section> in index.html or clear your list rules.','index.html に <section data-app="catalog"></section> を置くか、一覧のルールを解除してください。','请在 index.html 添加 <section data-app="catalog"></section> 或清除列表规则。')
+    :tr('웹앱의 index.html에서는 catalog 대신 items로 목록을 표시하세요.','Use items for the list in your web app’s index.html. Remove catalog.','ウェブアプリの index.html の一覧には catalog ではなく items を使います。','请删除 catalog，用 items 在网页应用的 index.html 中展示列表。');
+  }
   if(id==='title')return !evaluation.preview.authored?.projectValid?tr('project.json 형식을 확인하세요. format·version·language는 유지하고 description에 목적을 적습니다.','Check project.json. Keep format, version and language; describe the purpose in description.','project.jsonの形式を確認してください。format・version・languageを維持し、descriptionに目的を書きます。'):tr('예시 제목을 내 제목으로 바꾸고, 소개나 사진을 담아 주세요.','Choose your own title and add some text or a photo.','自分のタイトルに変え、紹介や写真を入れてください。');
   if(id==='html')return tr('index.html의 태그 짝과 이미지 경로를 확인하세요. 자세한 원인은 아래 진단에서 볼 수 있어요.','Check matching tags and image references in index.html. The diagnostic below gives more detail.','index.htmlのタグの対応と画像の参照を確認してください。下の診断に詳しい理由があります。');
   if(id==='width')return tr('style.css의 문법과 너비를 확인하세요. 작은 화면에도 맞는 %·max-width·flex/grid 배치를 써 보세요.','Check CSS syntax and widths. Try percentage widths, max-width and flex/grid layouts that fit small screens.','CSSの文法と幅を確認してください。%・max-width・flex/gridで小さい画面にも合わせましょう。');
@@ -161,8 +186,12 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    {studio?<><p>{tr('배포한 파일과 이미지를 편집 가능한 별도 초안으로 복사합니다.','Copy your released files and images into a separate editable draft.','公開したファイルと画像から、別の編集用下書きを作ります。')}</p><button className="primary-button" data-testid="studio-start" onClick={()=>onAction({type:'career-studio-start'})}>{tr('편집 초안 만들기','Create editable draft','編集用の下書きを作る')}</button></>:<>
     <div className="authored-choices" role="group" aria-label={tr('만들 작품의 종류','Project type','作品の種類')}>{(['website','webapp'] as const).map(value=><button key={value} className="authored-choice" data-testid={'project-choice-'+value} aria-pressed={choice===value} onClick={()=>setChoice(value)}><strong>{value==='website'?tr('웹사이트 (추천)','Website (Recommended)','ウェブサイト（おすすめ）'):tr('웹앱','Web app','ウェブアプリ')}</strong><span>{value==='website'?tr('소개·포트폴리오·여행 기록처럼 보고 읽는 페이지. HTML·CSS와 내 사진으로 자유롭게 꾸며요.','A page to read and explore: a portfolio, journal or guide. Design it with HTML, CSS and your own photos.','紹介・作品集・旅日記のように見て読むページ。HTML・CSSと自分の写真で自由に飾れます。'):tr('검색·분류·문의 보관이 있는 페이지. 내 콘텐츠와 디자인에 동작하는 도구를 붙여요.','A page with search, categories and saved inquiries. Add working tools to your own content and design.','検索・分類・問い合わせ保存のあるページ。自分の内容とデザインに動く道具を組み込みます。')}</span></button>)}</div>
     <p>{tr('웹사이트는 화면 제작에 집중하기 좋고, 웹앱은 데이터와 기능 연결을 더 다룹니다.','A website lets you focus on page design; a web app adds data and working features.','ウェブサイトは画面作りに集中でき、ウェブアプリはデータと機能の接続も扱います。')}</p>
-    <ProjectStarter state={state} value={starter} onChange={setStarter}/>
-    <button className="primary-button" data-testid="release-start" onClick={()=>onAction({type:'career-release-start',format:choice,language:lang,...(starter==='delivered'?{starter:'delivered' as const}:{})})}>{tr('내 프로젝트 시작','Start my project','自分の作品を始める')}</button>
+    <ProjectStarter works={works} value={starter} onChange={setStarter} selected={selectedJobs} onSelect={setCurated}/>
+    <p>{tr('목록이 필요하면 project.json에서 의뢰를 통해 배운 기능을 두 가지까지 조합하세요.',
+     'Want a list? In project.json, combine up to two skills from your completed jobs.',
+     '一覧を作るなら、project.json で依頼で覚えた技を2つまで組み合わせよう。',
+     '想做列表？在 project.json 中最多可组合两种从委托学到的技巧。')}</p>
+    <button className="primary-button" data-testid="release-start" disabled={starter==='delivered'&&!selectedJobs.length} onClick={()=>onAction({type:'career-release-start',format:choice,language:lang,...(starter==='delivered'?{starter:'delivered' as const,selectedJobs}:{})})}>{tr('내 프로젝트 시작','Start my project','自分の作品を始める')}</button>
    </>}
   </div>:<>
    <div className="authored-flow" role="status">{studio?
@@ -175,6 +204,20 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    <div className="authored-grid" data-preview-expanded={expanded}><section className="authored-editor" ref={editorPane}>
     <nav className="career-file-tabs" aria-label={tr('작품 파일','Project files','作品のファイル')}>{tabs.map(name=><button key={name} aria-pressed={file===name} data-testid={'project-file-'+name} onClick={()=>{setFile(name);setHint(false);}}>{name}</button>)}</nav>
     <p className="authored-file-purpose">{file==='index.html'?tr('제목, 글과 이미지 배치를 직접 작성하세요.','Write your heading, text and image layout.','見出し、文章、画像の配置を書きます。'):file==='style.css'?tr('내 취향대로 색·글자·간격·배치를 바꾸세요.','Make the colors, type, spacing and layout your own.','色・文字・間隔・配置を自分好みに。'):file==='project.json'?purpose:tr('목록과 문의 보관을 연결하는 설정입니다.','Settings for the list and saved inquiries.','一覧と問い合わせ保存をつなぐ設定です。')}</p>
+    {!published&&file==='index.html'&&showSlot&&format==='website'&&evaluation.preview.authored?.catalogHtml===undefined&&
+     <div className="authored-help" data-testid="project-slot-hint">
+      <p>{tr('목록을 넣을 곳에 이 태그를 쓰세요. 내용은 project.json의 items에서 가져옵니다.','Type this tag where the list should appear. It uses items from project.json.','一覧を表示したい位置にこのタグを入力。内容は project.json の items から読み込みます。','在希望显示列表的位置输入这个标签。列表来自 project.json 的 items。')}</p>
+      <pre>{'<section data-app="catalog"></section>'}</pre>
+     </div>}
+    {!published&&format&&file==='project.json'&&<ProjectListTools
+     source={files['project.json']??''} completed={state.gameplay.career.completed} format={format}
+     catalog={evaluation.preview.authored?.catalogHtml!==undefined} onPlace={findCatalogSpot}
+     onApply={changed=>{
+      smart.current?.replace(changed);
+      const key=changed.indexOf('"listRules"');
+      if(key>=0)requestAnimationFrame(()=>smart.current?.select(key,key+11));
+     }}
+    />}
     {!published&&<div className="career-editor-tools"><button onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button><button onClick={()=>smart.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
     {published?<pre className="authored-readonly">{files[file]}</pre>:<div className="career-code-input release-code" data-testid="project-editor"><SmartCodeInput ref={smart} file={file} value={files[file]??''} onChange={value=>edit(file,value)} onScroll={()=>{}} onTest={test}/></div>}
     {!published&&<><button className="career-text-button" data-testid="project-hint" aria-expanded={hint} onClick={()=>setHint(!hint)}>{tr('작성 힌트와 예시 보기','View writing hints and an example','書き方のヒントと例を見る')}</button>{hint&&<div className="authored-help" data-testid="project-help"><p>{currentHelp.text}</p><pre>{currentHelp.example}</pre><p>{tr('예시는 참고용입니다. 내용과 디자인은 원하는 대로 작성하세요. 태그·괄호·따옴표의 짝이 맞는지 확인해 보세요.','Use the example as a reference. Choose your own content and design. Check matching tags, brackets and quotes.','例は参考です。内容とデザインは自由に書いてください。タグ・括弧・引用符の対応を確認しましょう。')}</p></div>}</>}

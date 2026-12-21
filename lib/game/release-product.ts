@@ -1,3 +1,5 @@
+import {validListRules,type ListRules} from './project-list.ts';
+
 export type ReleaseItem={name:string;detail:string;category:string};
 export type ReleaseProduct={kind:'directory'|'events'|'portfolio';description:string;items:ReleaseItem[];accent:'sage'|'ocean'|'amber';layout:'list'|'cards'};
 export const RELEASE_PROJECT_START:ReleaseProduct={kind:'directory',description:'',items:[],accent:'sage',layout:'list'};
@@ -5,18 +7,25 @@ export const RELEASE_PROJECT_SOURCE=JSON.stringify(RELEASE_PROJECT_START,null,2)
 const exact=(value:unknown,keys:string[]):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const text=(value:unknown,max:number)=>typeof value==='string'&&Array.from(value).length<=max&&!/[\x00-\x1f\x7f]/.test(value);
 /** Optional legacy data stays absent; every rendered new field is bounded, inert text. */
-export function parseReleaseProduct(source:string|undefined):{present:boolean;valid:boolean;authored:boolean;product:ReleaseProduct}{
+export function parseReleaseProduct(source:string|undefined):{present:boolean;valid:boolean;authored:boolean;product:ReleaseProduct;listRules?:ListRules}{
  const fallback={...RELEASE_PROJECT_START,items:[]};
  if(source===undefined)return {present:false,valid:true,authored:true,product:fallback};
  let data;try{if(source.length>20000)throw Error();data=JSON.parse(source);}catch{return {present:true,valid:false,authored:false,product:fallback};}
+ let listRules:ListRules|undefined;
  if(data&&typeof data==='object'&&!Array.isArray(data)&&['website','webapp'].includes(data.format)){
-  if(!exact(data,['kind','description','items','accent','layout','format','version','language'])||data.version!==1||!['ko','en','ja','zh'].includes(String(data.language)))return {present:true,valid:false,authored:false,product:fallback};
+  const keys=['kind','description','items','accent','layout','format','version','language'];
+  if(Object.hasOwn(data,'listRules')){
+   if(!validListRules(data.listRules))return {present:true,valid:false,authored:false,product:fallback};
+   listRules=data.listRules;
+   keys.push('listRules');
+  }
+  if(!exact(data,keys)||data.version!==1||typeof data.language!=='string'||!['ko','en','ja','zh'].includes(data.language))return {present:true,valid:false,authored:false,product:fallback};
   const {kind,description,items,accent,layout}=data;data={kind,description,items,accent,layout};
  }
  const valid=exact(data,['kind','description','items','accent','layout'])&&typeof data.kind==='string'&&['directory','events','portfolio'].includes(data.kind)&&text(data.description,240)&&typeof data.accent==='string'&&['sage','ocean','amber'].includes(data.accent)&&typeof data.layout==='string'&&['list','cards'].includes(data.layout)&&Array.isArray(data.items)&&data.items.length<=12&&data.items.every(item=>exact(item,['name','detail','category'])&&text(item.name,80)&&!!(item.name as string).trim()&&text(item.detail,160)&&text(item.category,32));
  if(!valid)return {present:true,valid:false,authored:false,product:fallback};
  const product:ReleaseProduct={kind:data.kind as ReleaseProduct['kind'],description:(data.description as string).trim(),items:(data.items as ReleaseItem[]).map(item=>({name:item.name.trim(),detail:item.detail.trim(),category:item.category.trim()})),accent:data.accent as ReleaseProduct['accent'],layout:data.layout as ReleaseProduct['layout']};
- return {present:true,valid:true,authored:!!product.description&&product.items.length>=1,product};
+ return {present:true,valid:true,authored:!!product.description&&product.items.length>=1,product,...(listRules?{listRules}:{})};
 }
 export function filterReleaseItems(items:ReleaseItem[],query:string,category:string):ReleaseItem[]{
  const needle=query.trim().slice(0,120).toLocaleLowerCase();return items.filter(item=>(!category||item.category===category)&&(!needle||[item.name,item.detail,item.category].some(value=>value.toLocaleLowerCase().includes(needle))));

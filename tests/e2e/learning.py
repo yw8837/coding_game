@@ -354,6 +354,119 @@ def edit(p,w,lang,name,index):
     return len(options)
 
 
+def exercise_list_tools(browser, seed, lang, kind):
+    """Fork the actual pre-release save. The normal custom website run remains untouched."""
+    size={'width':1024 if lang in ('ja','zh') else 1280,'height':720}
+    copy=browser.new_context(viewport=size,locale=locales[lang][0])
+    page=copy.new_page()
+    page.set_default_timeout(16000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+    get=page.get_by_test_id
+    try:
+        assert len(seed['gameplay']['career']['completed'])==18
+        assert not seed['gameplay']['career']['release']['started']
+        page.goto(base,wait_until='networkidle',timeout=60000)
+        page.evaluate("""({seed,lang})=>{
+            localStorage.setItem('codeshift-intro-demo-v1',JSON.stringify(seed));
+            localStorage.setItem('codeshift-language',lang);
+        }""",{'seed':seed,'lang':lang})
+        page.reload(wait_until='networkidle',timeout=60000)
+        get('title-continue').click()
+        page.locator('.pc-shortcuts').get_by_role('button',name=locales[lang][1],exact=True).click()
+        # A resumed campaign with all districts cleared opens the project chooser directly.
+        expect(get('project-choice-website')).to_be_visible()
+        get('project-choice-'+kind).click()
+        get('project-starter-delivered').check()
+        get('portfolio-toggle').click()
+        def district_checks(district):
+            return get('portfolio-district-'+str(district)).locator('input:checked').count()
+        assert [district_checks(i) for i in [1,2,3]]==[4,4,4]
+        expect(get('portfolio-job-festival-report')).to_be_disabled()
+        get('portfolio-clear').click()
+        expect(get('release-start')).to_be_disabled()
+        expect(get('portfolio-count')).to_have_text('0 / 12')
+        get('portfolio-reset').click()
+        expect(get('release-start')).to_be_enabled()
+        get('portfolio-job-bakery-price').uncheck()
+        get('portfolio-job-festival-report').check()
+        assert [district_checks(i) for i in [1,2,3]]==[3,4,5]
+        festival=get('portfolio-title-festival-report').inner_text()
+        bakery=get('portfolio-title-bakery-price').inner_text()
+        picker=get('project-starter-preview')
+        assert picker.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        get('portfolio-job-festival-report').scroll_into_view_if_needed()
+        page.screenshot(path=str(out/f'{lang}-{kind}-picked.png'),animations='disabled')
+        get('portfolio-toggle').click()
+        get('release-start').click()
+        field=get('project-editor').locator('textarea')
+        get('project-test').click()
+        expect(get('release-build')).to_be_disabled()
+        # Neither the delivered template nor a list preset is sufficient to ship.
+        get('project-file-project.json').click()
+        get('project-list-toggle').click()
+        get('list-last').select_option('2')
+        get('list-sort').select_option('name')
+        expect(get('list-unique')).to_be_disabled()
+        expect(get('list-result')).to_contain_text('2 / 12')
+        tools=get('project-list-tools')
+        assert tools.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        tools.scroll_into_view_if_needed()
+        page.screenshot(path=str(out/f'{lang}-{kind}-list-tools.png'),animations='disabled')
+        original=field.input_value()
+        titles=[item['name'] for item in json.loads(original)['items']]
+        assert len(titles)==12 and titles[-1]==festival and bakery not in titles
+        get('project-list-apply').click()
+        expect(field).to_have_value(re.compile('listRules'))
+        chosen=field.input_value()
+        assert json.loads(chosen)['listRules']=={'last':2,'sortBy':'name'}
+        assert json.loads(original)['items']==json.loads(chosen)['items']
+        field.press('Control+z')
+        expect(field).to_have_value(original)
+        field.press('Control+Shift+z')
+        expect(field).to_have_value(chosen)
+        get('project-test').click()
+        expect(get('release-build')).to_be_disabled()
+        get('project-file-index.html').click()
+        names={'ko':'내 프로젝트','en':'My project','ja':'私のプロジェクト','zh':'我的项目'}
+        authored=field.input_value().replace(names[lang],'Night routes')
+        assert 'Night routes' in authored
+        field.fill(authored)
+        preview=page.frame_locator('[data-testid="project-preview"]')
+        if kind=='website':
+            rows=preview.locator('[data-app="catalog"] details')
+            expect(rows).to_have_count(2)
+            rows.first.locator('summary').click()
+            expect(rows.first.locator('p')).to_be_visible()
+        else:
+            rows=preview.locator('[data-app="items"] li')
+            expect(rows).to_have_count(2)
+            search=preview.get_by_role('searchbox')
+            search.fill('unmatched title 123456')
+            expect(rows).to_have_count(0)
+            search.clear()
+            expect(rows).to_have_count(2)
+        get('project-test').click()
+        wait_saved(page,'release.proof.passed',True)
+        expect(get('release-build')).to_be_enabled()
+        get('project-file-project.json').click()
+        get('project-list-toggle').click()
+        get('project-list-clear').click()
+        get('project-list-apply').click()
+        expect(get('release-build')).to_be_disabled()
+        expect(rows).to_have_count(12)
+        assert state(page)['credits']==seed['credits']
+        assert not errors,errors
+        print(lang,kind,'list rules, undo, preview, retest passed',flush=True)
+    except Exception:
+        page.screenshot(path=str(out/f'{lang}-{kind}-list-failure.png'),animations='disabled')
+        (out/f'{lang}-{kind}-list-failure.txt').write_text(page.locator('body').inner_text(),encoding='utf-8')
+        raise
+    finally:
+        copy.close()
+
+
 def publish(p,w,lang):
     get=w.get_by_test_id
     get('career-final-project').click()
@@ -410,13 +523,17 @@ with sync_playwright() as pw:
                 w.get_by_test_id('career-deliver').click()
                 wait_saved(p,'completed.length',index+1)
                 assert state(p)['credits']>before['credits']
+            before_release=state(p)
+            (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
             publish(p,w,lang)
+            for kind in ('website','webapp'):
+                exercise_list_tools(b,before_release,lang,kind)
             assert not errors,errors
             reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
-                uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
+                listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')
             c.close()

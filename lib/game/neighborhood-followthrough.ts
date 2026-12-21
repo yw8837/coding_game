@@ -34,9 +34,33 @@ export function runCafeReturn(work:DeliveredWork,amount:number):number|boolean|n
  try{return id==='bakery-price'?bakeryRule(work.files).total(amount):libraryRule(work.files)(2,amount,0);}catch{return null;}
 }
 
-/** New-project content only: callers retain the normal title placeholder for the player to name. */
-export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage):Record<string,string>{
- const files=authoredStartFiles(format,language),works=deliveredWork(state).slice(0,12);
+export const PORTFOLIO_LIMIT=12;
+
+/** Four per district first. If an old save has fewer valid projects, fill the remaining slots. */
+export function defaultPortfolioJobs(works:readonly DeliveredWork[]):string[]{
+ const preferred=[1,2,3].flatMap(act=>works.filter(({job})=>job.act===act).slice(0,4));
+ const picks=new Set(preferred.map(({job})=>job.id));
+ for(const {job} of works){
+  if(picks.size>=PORTFOLIO_LIMIT)break;
+  picks.add(job.id);
+ }
+ return [...picks];
+}
+
+/** At creation only. A stale or forged selection must not partially initialize a project. */
+export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage):Record<string,string>;
+export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage,selectedJobs:readonly string[]|undefined):Record<string,string>|null;
+export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage,selectedJobs?:readonly string[]):Record<string,string>|null{
+ const available=deliveredWork(state);
+ const ids=selectedJobs===undefined?defaultPortfolioJobs(available):selectedJobs;
+ if(!Array.isArray(ids)||ids.length>PORTFOLIO_LIMIT||(!ids.length&&selectedJobs!==undefined)||new Set(ids).size!==ids.length)return null;
+ const works:DeliveredWork[]=[];
+ for(const id of ids){
+  const work=available.find(({job})=>job.id===id);
+  if(!work)return null;
+  works.push(work);
+ }
+ const files=authoredStartFiles(format,language);
  if(!works.length)return files;
  const title=localizedCopy('내가 고친 동네','The neighborhood I repaired','私が直したまち','我修好的街区')[language];
  const description=localizedCopy('내가 전달한 작업을 모은 첫 작품입니다. 내용을 내 말로 바꿔 보세요.','My delivered work, gathered into one project. Make these descriptions your own.','提出した仕事を集めた作品です。説明を自分の言葉に変えてみましょう。','把我交付的成果放在一个作品中。请用自己的话改写介绍。')[language];
@@ -46,7 +70,8 @@ export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:Au
  });
  const project=JSON.parse(files['project.json']);
  files['project.json']=JSON.stringify({...project,kind:'portfolio',description,items},null,2)+'\n';
- const section='    <section>\n      <h2>'+escape(title)+'</h2>\n      <p>'+escape(description)+'</p>\n'+(format==='website'?'      <ul>\n'+items.map(item=>'        <li><h3>'+escape(item.name)+'</h3><p>'+escape(item.category+' · '+item.detail)+'</p></li>').join('\n')+'\n      </ul>\n':'')+'    </section>\n';
+ const section='    <section>\n      <h2>'+escape(title)+'</h2>\n      <p>'+escape(description)+'</p>\n'+
+  (format==='website'?'      <section data-app="catalog"></section>\n':'')+'    </section>\n';
  files['index.html']=files['index.html'].replace('  </main>',section+'  </main>');
  return files;
 }
