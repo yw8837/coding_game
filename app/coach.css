@@ -125,7 +125,8 @@
 .coach-play .coach-phone { width: 372px; box-sizing: border-box; }
 .cafe-coach[data-opening=true] .coach-client-brief { margin-bottom: 16px; }
 .cafe-coach[data-opening=true] .coach-phone-viewport { height: clamp(305px, 48vh, 470px); }
-@container (min-width:700px) and (max-width:820px) {
+/* The compact 700px window has borders and a scrollbar inside that width. */
+@container (min-width:660px) and (max-width:820px) {
  .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(.coach-source-editor) {
   grid-template-columns:minmax(247px,.9fr) minmax(0,1.45fr);
   gap:12px;

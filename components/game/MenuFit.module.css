@@ -70,17 +70,20 @@
 .phoneBar button { border:1px solid #b5c3b6; color:#2d4439; background:#fffdf5; font-size:11px; font-weight:600; border-radius:5px; min-height:30px; padding:3px 6px; font-variant-numeric:tabular-nums; }
 .phoneBar button[aria-pressed=true] { background:#315440; border-color:#315440; color:#fff; }
 .drinkRail {
- display: grid;
- grid-template-columns: repeat(3,minmax(0,1fr));
- padding-inline: 6px;
+ display: flex;
+ padding-inline: 3px;
  background: #faf8ef;
  border-bottom: 1px solid #d8d6c9;
 }
 .drinkRail button {
+ flex: 1 1 auto;
  overflow: hidden;
- white-space: nowrap;
- text-overflow: ellipsis;
- padding: 4px;
+ white-space: normal;
+ overflow-wrap: anywhere;
+ text-wrap: balance;
+ line-height: 1.25;
+ max-height: 43px;
+ padding: 4px 3px;
  min-width: 0;
  min-height: 32px;
  font-size: 12px;

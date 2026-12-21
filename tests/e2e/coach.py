@@ -408,6 +408,8 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('menu-fit-space')).to_have_text('320 − 24 − 24 = 272px')
             expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('24 + 360 = 384px')
             expect(p.get_by_test_id('menu-fit-edge')).to_contain_text('320px')
+            if lang in ('ko', 'zh'):
+                p.set_viewport_size({'width': 1024, 'height': 768})
             click(p, 'coach-source-test')
             expect(p.get_by_test_id('phone-width-360')).to_have_attribute('aria-pressed', 'true')
             expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'checked')
@@ -417,6 +419,9 @@ with sync_playwright() as pw:
                 assert not re.search('[가-힣]', report.text_content())
             expect(p.get_by_test_id('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
             expect(p.get_by_test_id('coach-phone-fit')).to_be_in_viewport(ratio=0.98)
+            # Keep the explanation, the broken phone and the line it describes on screen together.
+            expect(report.locator('li').first).to_be_in_viewport(ratio=0.98)
+            expect(p.locator('.coach-code-lines [data-target="true"]')).to_be_in_viewport(ratio=0.98)
             p.screenshot(path=str(out / f'{lang}-parent-width.png'), animations='disabled')
             write(p, menu_original)
 
@@ -474,6 +479,10 @@ with sync_playwright() as pw:
             expect(source(p)).to_have_value(draft)
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
             assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
+            # A narrow phone must keep all three localized names legible.
+            drink_tabs = p.get_by_test_id('phone-drinks').locator('button')
+            expect(drink_tabs).to_have_count(3)
+            assert drink_tabs.evaluate_all('(tabs)=>tabs.every(t=>t.scrollWidth<=t.clientWidth+1 && t.scrollHeight<=t.clientHeight+1)')
             assert 'width: 960px' in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/style.css']
             phone_scale.evaluate('(el)=>el.remove()')
             # Resume drops only the UI choice and unsaved draft; source and inspection persist.

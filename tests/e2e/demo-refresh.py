@@ -18,7 +18,7 @@ with sync_playwright() as pw:
   context=browser.new_context(viewport={'width':1440,'height':900},locale='en-US')
   page=context.new_page();page.set_default_timeout(12000)
   page.on('pageerror',lambda error:report['pageErrors'].append(str(error)))
-  page.goto(BASE,wait_until='networkidle')
+  page.goto(BASE,wait_until='domcontentloaded',timeout=45000)
   expect(page.get_by_test_id('title-new')).to_be_enabled()
   page.get_by_test_id('title-settings').click()
   page.get_by_role('combobox',name='Language').select_option('en')
@@ -62,7 +62,15 @@ with sync_playwright() as pw:
   page.get_by_test_id('coach-apply').click()
   page.get_by_test_id('coach-source-test').click()
   expect(editor.locator('header strong')).to_have_text('index.html')
-  expect(page.get_by_test_id('client-brief').locator('[data-done=true]')).to_have_count(1)
+  # Check each deliverable. Fitting both viewports must never fix the name.
+  expect(page.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence','checked')
+  brief=page.get_by_test_id('client-brief')
+  expect(brief.locator('li[data-done]')).to_have_count(3)
+  for heading,done in [('Show the shop name','false'),('All drinks on phone','true'),('One row on desktop','true')]:
+   expect(brief.locator('li').filter(has_text=heading)).to_have_attribute('data-done',done)
+  saved=page.evaluate('(k)=>JSON.parse(localStorage.getItem(k))',KEY)
+  assert [check['passed'] for check in saved['tests']['checks']]==[False,True,True]
+  assert not saved['completed'] and saved['credits']==120
   expect(page.get_by_test_id('coach-deliver')).to_have_count(0)
   report['checks'].append({'layoutFirst':True,'partialRepairDoesNotDeliver':True})
 
@@ -85,7 +93,8 @@ with sync_playwright() as pw:
   page.screenshot(path=str(OUT/'tiled-windows.png'))
   report['checks'].append({'terminalTabHistoryClear':True,'windowTiling':True})
 
-  for lang in ['ko','ja','en']:
+  locales=['ko','ja','zh','en']
+  for lang in locales:
    page.get_by_test_id('tray-language').click()
    expect(page.get_by_test_id('tray-language-panel')).to_be_visible()
    page.get_by_test_id('tray-language-'+lang).click()
@@ -118,7 +127,7 @@ with sync_playwright() as pw:
     assert bounds['y']>=0 and bounds['y']+bounds['height']<=height+1,bounds
     page.screenshot(path=str(OUT/f'{panel}-{width}.png'))
     page.keyboard.press('Escape')
-  report['checks'].append({'trayLocales':['ko','en','ja'],'volumeMutePersistence':True,'trayViewports':[1280,390]})
+  report['checks'].append({'trayLocales':locales,'volumeMutePersistence':True,'trayViewports':[1280,390]})
   context.close()
 
   for route,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja'),('/about/zh','zh')]:
@@ -132,11 +141,18 @@ with sync_playwright() as pw:
    assert data['name']=='Localhost Hero' and data['isAccessibleForFree'] is True
    if lang=='en':expect(page.locator('body')).to_contain_text('Actual English gameplay')
    expect(page.locator('video source')).to_have_attribute('src',f'/media/localhost-hero-{lang}.mp4')
-   expect(page.locator('#trailer-title')).to_contain_text('28')
+   video=page.locator('video')
+   # Require the actual source to play rather than accepting only a poster or MP4 tag.
+   video.evaluate('(v)=>{v.muted=true; void v.play().catch(()=>{})}')
+   page.wait_for_function('()=>{const v=document.querySelector("video");return v.error || v.currentTime>0.2}', timeout=30000)
+   media=video.evaluate('(v)=>{v.pause();return {error:v.error?.code,seconds:v.duration,width:v.videoWidth,height:v.videoHeight,src:new URL(v.currentSrc).pathname}}')
+   assert not media.get('error') and media['src']==f'/media/localhost-hero-{lang}.mp4',media
+   assert (media['width'],media['height'])==(1920,1080) and 20<=media['seconds']<=60,media
+   expect(page.locator('#trailer-title')).to_contain_text(str(round(media['seconds'])))
    assert 'My First Release' not in page.locator('video').evaluate('(v)=>v.outerHTML')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),route
    page.screenshot(path=str(OUT/f'about-{lang}-mobile.png'),full_page=True)
-   report['checks'].append({'about':route,'currentBrand':True,'mobileOverflow':False})
+   report['checks'].append({'about':route,'trailer':media,'currentBrand':True,'mobileOverflow':False})
    page.close()
   assert not report['pageErrors'],report['pageErrors']
   report['passed']=True

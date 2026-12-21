@@ -135,7 +135,17 @@ export function CafeCoach(props:GameProps){
   sourceEditor.current?.locate();
  },[stage]);
  useLayoutEffect(()=>{
-  if(latestFailedCheck&&report.current)report.current.scrollIntoView({block:'nearest'});
+  const windowPane=pane.current,feedback=report.current;
+  if(!latestFailedCheck||!feedback||!windowPane)return;
+  feedback.scrollIntoView({block:'nearest'});
+  // On short screens, move only this window. Keep the first explanation in
+  // view even when there isn't enough room for the entire editor below it.
+  const target=windowPane.querySelector('.coach-code-lines [data-target="true"]');
+  if(!target)return;
+  const line=target.getBoundingClientRect(),bounds=windowPane.getBoundingClientRect();
+  const need=line.bottom+line.height-bounds.bottom;
+  const room=feedback.getBoundingClientRect().top-bounds.top-8;
+  if(need>0&&room>0)windowPane.scrollTop+=Math.min(need,room);
  },[latestFailedCheck]);
  const [edit,setEdit]=useState<{stage:CoachStage;source:string;draft:string}|null>(null);
  const pending=useDeferredValue(edit);
