@@ -6,7 +6,7 @@ export type Product={name:string;stock:number;fresh:boolean};
 export type Score={name:string;score:number};
 export type InvoiceItem={quantity:number;unit:number};
 export type Invoice=Extract<ClientCounter,{kind:'bookstore-invoice'}>['receipts'][number];
-export type ShopCheck={name:Localized;expected:unknown;actual:unknown};
+export type ShopCheck={name:Localized;expected:unknown;actual:unknown;unit?:'won'};
 type Scene={counter?:ClientCounter;cases:ShopCheck[]};
 
 function check(ko:string,en:string,ja:string,expected:unknown,actual:unknown):ShopCheck{
@@ -46,13 +46,14 @@ export function invoiceScene(receipts:(Invoice|string)[],rate:number|string,inta
   const row=receipts[index];
   return typeof row==='string'?row:row[key];
  };
+ const money=(...args:Parameters<typeof check>):ShopCheck=>({...check(...args),unit:'won'});
  const cases=[
-  check('상품 소계','Item subtotal','商品小計',17600,field(0,'subtotal')),
-  check('할인 금액','Discount amount','割引額',2000,field(0,'discount')),
-  check('최종 청구','Final invoice','最終請求',17160,field(0,'total')),
-  check('15,000원 경계 청구','Invoice at 15,000 boundary','15,000境界の請求',14300,field(1,'total')),
-  check('0개 청구','Empty invoice','0個の請求',0,field(2,'total')),
-  check('14,999원 할인 없음','No discount at 14,999','14,999では割引なし',0,field(3,'discount')),
+  money('상품 소계','Item subtotal','商品小計',17600,field(0,'subtotal')),
+  money('할인 금액','Discount amount','割引額',2000,field(0,'discount')),
+  money('최종 청구','Final invoice','最終請求',17160,field(0,'total')),
+  money('15,000원 경계 청구','Invoice at 15,000 boundary','15,000境界の請求',14300,field(1,'total')),
+  money('0개 청구','Empty invoice','0個の請求',0,field(2,'total')),
+  money('14,999원 할인 없음','No discount at 14,999','14,999では割引なし',0,field(3,'discount')),
   check('세율 10%','Tax rate 10%','税率10%',0.1,rate),
   check('원본 상품 수량과 단가 유지','Keep original quantities and unit prices','元の数量と単価を維持',true,intact),
  ];

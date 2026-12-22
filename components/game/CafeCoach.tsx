@@ -116,6 +116,16 @@ export function CafeCoach(props:GameProps){
  },[reviewingCustomers]);
  const [replay,setReplay]=useState<CheckedOrder|null>(null);
  const failures=failedMissionChecks(state,repair?.file);
+ // One real receipt at a time leaves room for the customer's goal and the
+ // active line. Switching orders must not save the draft or rerun a check.
+ const orderPages=stage==='rule'&&failures.length>1&&failures.every(check=>check.order);
+ const page=orderPages&&replay?Math.max(0,failures.findIndex(({order})=>
+  order?.price===replay.price&&order.quantity===replay.quantity
+ )):0;
+ const showOrder=(step:number)=>{
+  const item=failures[(page+step+failures.length)%failures.length];
+  if(item?.order)setReplay(item.order);
+ };
  const latestFailedCheck=failures.length?state.tests:null;
  const report=useRef<HTMLUListElement>(null);
  const sourceEditor=useRef<CafeSourceHandle>(null);
@@ -146,10 +156,20 @@ export function CafeCoach(props:GameProps){
   const target=windowPane.querySelector('.coach-code-lines [data-target="true"]');
   if(!target)return;
   const line=target.getBoundingClientRect(),bounds=windowPane.getBoundingClientRect();
+  // A previous hint or a taller failed order can leave half the title under
+  // the window chrome. Reframe only when checking or choosing a receipt.
+  const title=heading.current?.getBoundingClientRect();
+  if(title&&title.top<bounds.top){
+   const reveal=bounds.top-title.top+8;
+   if(Math.max(line.bottom,feedback.getBoundingClientRect().bottom)+reveal+8<=bounds.bottom){
+    windowPane.scrollTop-=reveal;
+    return;
+   }
+  }
   const need=line.bottom+line.height-bounds.bottom;
   const room=feedback.getBoundingClientRect().top-bounds.top-8;
   if(need>0&&room>0)windowPane.scrollTop+=Math.min(need,room);
- },[latestFailedCheck]);
+ },[latestFailedCheck,replay]);
  const [edit,setEdit]=useState<{stage:CoachStage;source:string;draft:string}|null>(null);
  const pending=useDeferredValue(edit);
  const previewDraft=repair&&pending?.stage===stage&&pending.source===fs[repair.file]&&pending.draft!==pending.source?pending.draft:null;
@@ -246,16 +266,25 @@ export function CafeCoach(props:GameProps){
 
    {repair&&<>
     {retryMessage}
-    {!dirty&&failures.length>0&&<ul ref={report} className="coach-check-feedback" data-testid="coach-check-feedback" role="status">
-     {failures.map((c,i)=>{
-      const title=<><b className="coach-failure-file">{c.file}</b>{t(c.name)}</>;
-      const action=<button type="button" className="coach-revisit" data-testid={'coach-revisit-'+c.index} disabled={testing} onClick={()=>{
+    {failures.length>0&&<ul ref={report} className="coach-check-feedback" data-testid="coach-check-feedback" role="status" data-drafting={dirty}>
+     {(orderPages?[failures[page]]:failures).map((c,i)=>{
+      const title=<>{i===0&&<span className="coach-check-history">
+       {tr('저장본의 마지막 검사','Last check on saved code','前回の検査（保存済み）','上次检查的已保存代码')}
+       {orderPages&&<span className="coach-order-pages">
+        <button type="button" onClick={()=>showOrder(-1)} disabled={testing} data-testid="previous-failed-order"
+         aria-label={tr('이전 실패 주문 재현','Replay previous failed order','前の失敗した注文を再現','重现上一个失败订单')}>‹</button>
+        <span data-testid="failed-order-position">{page+1} / {failures.length}</span>
+        <button type="button" onClick={()=>showOrder(1)} disabled={testing} data-testid="next-failed-order"
+         aria-label={tr('다음 실패 주문 재현','Replay next failed order','次の失敗した注文を再現','重现下一个失败订单')}>›</button>
+       </span>}
+      </span>}<b className="coach-failure-file">{c.file}</b>{t(c.name)}</>;
+      const action=<button type="button" className="coach-revisit" data-testid={'coach-revisit-'+c.index} disabled={testing||(dirty&&c.file!==repair.file)} onClick={()=>{
        if(c.order)setReplay(c.order);
        revisit(c.file);
       }}>
        {c.order?tr('이 주문으로 고치기','Try this order','この注文で試す','用这单试算'):tr('코드로 이동','Go to code','コードへ移動','跳到代码')} <ArrowRight size={13} aria-hidden="true"/>
       </button>;
-      return <li key={c.index}>{i===0?<>{title} {action}{c.detail&&<small>{t(c.detail)}</small>}</>
+      return <li key={orderPages?'order':c.index}>{i===0?<>{title} {action}{c.detail&&<small>{t(c.detail)}</small>}</>
        :<details><summary>{title}</summary>{c.detail&&<small>{t(c.detail)}</small>}{action}</details>}</li>;
      })}
     </ul>}

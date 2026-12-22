@@ -2,16 +2,18 @@ import {CAREER_JOBS,type Localized} from './career-content.ts';
 import {careerFiles,careerFresh,careerHash} from './career.ts';
 import {evaluateCareer,exampleSolution} from './career-evaluation.ts';
 import {careerCodeModeSafe} from './career-code.ts';
+import type {ReceiptUnit} from './career-display.ts';
 import {applyLearningStep,careerLearningSteps,learningInput} from './career-learning.ts';
-import {CAREER_ACT_TARGET,careerActCount,careerPriorActsReady,careerRouteCount,careerRouteReady} from './career-progress.ts';
+import {districtProgress,careerRouteCount,nextDistrict} from './career-progress.ts';
 import type {GameState} from './engine.ts';
 
 export type CareerImpactModel={
  jobId:string;phase:'passed'|'delivered';hash:string;
- rows:Array<{label:Localized;before:string;after:string}>;
+ rows:Array<{label:Localized;before:string;after:string;unit?:ReceiptUnit}>;
  unchanged:number;additional:number;credits:number;xp:number;
- district:number;districtCompleted:number;districtTotal:number;districtTarget:number;
+ district:number;districtCompleted:number;districtTotal:number;districtTarget:number;earned:number;extra:number;
  routeCompleted:number;nextDistrict:number|null;releaseReady:boolean;
+ client:Localized;reply:Localized|null;published:boolean;
  /** Set only while the current files pass: 'javascript' for code mode, 'config' when the files differ from every reference answer. */
  ownSolution:'javascript'|'config'|null;
 };
@@ -58,12 +60,18 @@ export function careerImpact(state:GameState,id:string,unsaved=false):CareerImpa
   const before=baseline.get(JSON.stringify(row.name));
   if(!before){additional++;continue;}
   if(before.actual===row.actual){unchanged++;continue;}
-  rows.push({label:row.name,before:before.actual,after:row.actual});
+  rows.push({label:row.name,before:before.actual,after:row.actual,unit:before.unit});
  }
- return {jobId:id,phase:delivered?'delivered':'passed',hash:careerHash(files),rows,unchanged,additional,
-  credits:job.credits,xp:job.xp,district:job.act,districtCompleted:careerActCount(completed,job.act),
-  districtTotal:CAREER_JOBS.filter(item=>item.act===job.act).length,districtTarget:CAREER_ACT_TARGET,
-  routeCompleted:careerRouteCount(completed),
-  nextDistrict:job.act<3&&careerPriorActsReady(completed,job.act+1)?job.act+1:null,
-  releaseReady:careerRouteReady(completed),ownSolution:current.passed?careerOwnSolution(id,files):null};
+ const {count,total,target,earned,extra}=districtProgress(completed,job.act);
+ const destination=nextDistrict(completed);
+ const {choices,release}=state.gameplay.career;
+ const reply=delivered?job.choices.find(item=>item.id===choices[id])?.reply??null:null;
+ return {
+  jobId:id,phase:delivered?'delivered':'passed',hash:careerHash(files),rows,unchanged,additional,
+  credits:job.credits,xp:job.xp,district:job.act,districtCompleted:count,districtTotal:total,
+  districtTarget:target,earned,extra,routeCompleted:careerRouteCount(completed),
+  nextDistrict:destination===job.act?null:destination,releaseReady:destination===null,
+  client:job.client,reply,published:!!release.published,
+  ownSolution:current.passed?careerOwnSolution(id,files):null,
+ };
 }

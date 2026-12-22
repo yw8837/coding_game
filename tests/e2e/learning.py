@@ -314,6 +314,8 @@ def edit(p,w,lang,name,index):
                 expect(get('career-pinned')).to_contain_text('11,800')
                 expect(get('career-learning-impact')).to_contain_text('14,400 → 11,800')
                 expect(get('saved-order')).to_contain_text('7')
+                expect(get('career-learning-comparison')).to_have_attribute('data-changed','true')
+                expect(get('career-learning-comparison')).to_contain_text('→ 10,000 ₩')
                 expect(get('career-pinned')).to_have_attribute('data-ok','true')
         nxt=get('career-learning-next')
         if nxt.is_visible():
@@ -323,6 +325,13 @@ def edit(p,w,lang,name,index):
     else:
         raise AssertionError('No bounded completion: '+name)
     wait_saved(p,'proofs.'+name+'.passed',True)
+    expect(get('career-deliver')).to_be_disabled()
+    jump=get('career-impact-reply')
+    expect(jump).to_be_in_viewport(ratio=0.98)
+    jump.click()
+    expect(get('career-reply-care')).to_be_focused()
+    expect(get('career-reply-care')).not_to_be_checked()
+    expect(get('career-reply-craft')).not_to_be_checked()
     expect(get('career-deliver')).to_be_disabled()
     if name=='tutor-timezone':
         assert 'D+1 ' not in w.locator('.career-checks').inner_text()
@@ -342,6 +351,10 @@ def edit(p,w,lang,name,index):
     get('career-scenario-toggle').click()
     if index in (0,6,12):
         w.get_by_role('tab').first.click()
+        expect(get('career-learning-test')).to_have_count(0)
+        expect(get('career-learning-reply')).to_be_visible()
+        if name=='bakery-price':
+            expect(get('career-learning-saved').locator('[data-changed=true]').first).to_contain_text('→ 10,000 ₩')
         get('career-learning').scroll_into_view_if_needed()
         p.screenshot(path=str(out/f'{lang}-learning-act-{index//6+1}.png'),animations='disabled')
         p.set_viewport_size({'width':390,'height':844})
@@ -351,6 +364,9 @@ def edit(p,w,lang,name,index):
         p.screenshot(path=str(out/f'{lang}-learning-act-{index//6+1}-mobile.png'),animations='disabled')
         p.set_viewport_size({'width':1366,'height':768})
         expect(p.locator('#mission-sidebar')).to_be_visible()
+        get('career-learning-reply').click()
+        expect(get('career-reply-care')).to_be_focused()
+        expect(get('career-deliver')).to_be_disabled()
     return len(options)
 
 
@@ -565,6 +581,22 @@ with sync_playwright() as pw:
                 district=index//6+1
                 earned=min(4,index%6+1)
                 expect(w.get_by_test_id('career-meter-'+str(district))).to_have_text(f'{earned} / 4')
+                receipt=w.get_by_test_id('career-payoff')
+                response=receipt.get_by_test_id('career-client-response')
+                expect(response).to_be_in_viewport(ratio=0.98)
+                assert response.locator('p').inner_text().strip()
+                if lang!='ko':
+                    assert not re.search(r'[가-힣]',response.inner_text())
+                expect(receipt.get_by_test_id('career-earned')).to_have_text(f'{earned} / 4')
+                extra=index%6+1-earned
+                if extra:
+                    expect(receipt.get_by_test_id('career-extra')).to_contain_text(str(extra))
+                else:
+                    expect(receipt.get_by_test_id('career-extra')).to_have_count(0)
+                action=receipt.get_by_test_id('career-final-project' if index>=15 else 'career-delivery-map')
+                expect(action).to_be_in_viewport(ratio=0.98)
+                if earned==4 and district<3:
+                    expect(action).to_contain_text(str(district+1))
                 stamps=p.get_by_test_id('quest-district')
                 if index>=15:
                     expect(stamps).to_have_count(0)
@@ -572,7 +604,7 @@ with sync_playwright() as pw:
                     target=district+int(earned==4)
                     expect(stamps).to_have_attribute('data-district',str(target))
                     expect(stamps.locator('[data-filled=true]')).to_have_count(earned if earned<4 else 0)
-                if index in (2,3,5):
+                if index in (0,2,3,5,15):
                     p.screenshot(path=str(out/f'{lang}-district-after-{index+1}.png'),animations='disabled')
             before_release=state(p)
             (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
@@ -584,7 +616,7 @@ with sync_playwright() as pw:
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
-                districtGoalSeparatesOptionalWork=True,pairingAndCssErrorRecovery=True,
+                districtGoalSeparatesOptionalWork=True,visibleCustomerReplyAndNextStep=True,pairingAndCssErrorRecovery=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

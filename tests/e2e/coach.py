@@ -910,6 +910,23 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('counter-trial-charged')).to_have_text('13,500 ₩')
             expect(p.get_by_test_id('counter-trial-correct')).to_have_text('7,200 ₩')
             expect(p.get_by_test_id('counter-replay-order')).to_be_in_viewport(ratio=0.98)
+            pager = p.get_by_test_id('failed-order-position')
+            expect(pager).to_have_text('1 / 4')
+            order_ids = {'1,800 ₩ × 4'}
+            for index in [2, 3, 4, 1]:
+                click(p, 'next-failed-order')
+                expect(pager).to_have_text(f'{index} / 4')
+                order_ids.add(p.get_by_test_id('counter-replay-order').inner_text().strip())
+                expect(p.get_by_test_id('next-failed-order')).to_be_focused()
+            assert len(order_ids) == 4
+            click(p, 'previous-failed-order')
+            expect(pager).to_have_text('4 / 4')
+            click(p, 'next-failed-order')
+            expect(p.get_by_test_id('counter-replay-order')).to_have_text('1,800 ₩ × 4')
+            expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=0.98)
+            expect(p.locator('.coach-code-lines [data-target=true]')).to_be_in_viewport(ratio=0.98)
+            for key in ('machines', 'tests', 'completed', 'credits', 'xp', 'gameplay'):
+                assert state(p)[key] == before_replay[key], (lang, key)
             p.screenshot(path=str(out / f'{lang}-replay-failure.png'), animations='disabled')
             alternate = '// alternate authored program\nfunction calculateTotal(price, quantity) {\n  const cups = quantity\n  const amount = cups * price\n  return amount\n}\n'
             write(p, alternate, save=False)
@@ -946,6 +963,7 @@ with sync_playwright() as pw:
                 write(p, lucky, save=False)
                 fast = p.get_by_test_id('counter-save-check')
                 expect(fast).to_be_visible()
+                expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=0.98)
                 before_quick = state(p)
                 fast.click()
                 expect(p.get_by_test_id('coach-check-feedback')).to_be_visible()
@@ -956,7 +974,15 @@ with sync_playwright() as pw:
                 assert failed['tests']['hash'] != before_quick['tests']['hash']
                 assert failed['gameplay']['servedCustomers'] == 0
                 assert failed['completed'] == [0] and failed['credits'] == before_quick['credits']
+                history = p.get_by_test_id('coach-check-feedback')
+                expect(history).to_have_attribute('data-drafting', 'false')
+                expect(history.locator('.coach-check-history')).to_be_visible()
+                before_edit = source(p).bounding_box()
                 write(p, alternate, save=False)
+                expect(history).to_have_attribute('data-drafting', 'true')
+                expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=0.98)
+                expect(source(p)).to_be_focused()
+                assert abs(source(p).bounding_box()['y'] - before_edit['y']) <= 1
                 expect(fast).to_be_in_viewport(ratio=0.98)
                 p.screenshot(path=str(out / f'{lang}-save-check.png'), animations='disabled')
                 fast.press('Enter')

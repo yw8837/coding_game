@@ -6,13 +6,13 @@ import {useLanguage} from '@/lib/game/i18n';
 import type {CareerJob} from '@/lib/game/career-content';
 import {evaluateCareer,type CareerCheck} from '@/lib/game/career-evaluation';
 import {applyLearningStep,learningFormatHint,learningProgress,restoreLearningFile} from '@/lib/game/career-learning';
-import {changedSource} from '@/lib/game/learning-display';
-import {careerDisplayValue} from '@/lib/game/career-display';
+import {changedSource,learningChanges} from '@/lib/game/learning-display';
+import {careerDisplayValue,receiptValue} from '@/lib/game/career-display';
 import {CAREER_SCENARIOS} from '@/lib/game/career-playground';
 import type {CustomerFocus} from './CareerPlayground';
 import {TrackedOrder} from './ShopTrial';
 
-export function CareerLearning({job,files,onEdit,onTest,onCodeMode,simple=false,focus}:{focus?:CustomerFocus;job:CareerJob;simple?:boolean;files:Record<string,string>;onEdit:(file:string,content:string)=>void;onTest:()=>void;onCodeMode:()=>void}){
+export function CareerLearning({job,files,onEdit,onTest,onReply,onCodeMode,simple=false,focus}:{focus?:CustomerFocus;job:CareerJob;simple?:boolean;files:Record<string,string>;onEdit:(file:string,content:string)=>void;onTest:()=>void;onReply?:()=>void;onCodeMode:()=>void}){
  const language=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[language];
  const field=useRef<HTMLInputElement>(null);
  const task=useRef<HTMLElement>(null);
@@ -30,8 +30,7 @@ export function CareerLearning({job,files,onEdit,onTest,onCodeMode,simple=false,
  },[saved,notice]);
  const savedCode=saved&&files[saved.file]===saved.content?saved.code:'';
  const tracked=focus&&evaluation.checks[CAREER_SCENARIOS[job.id]?.cases[focus.index]];
- const changedCase=savedCode&&saved?.before&&(tracked??evaluation.checks.find(check=>saved.before?.some(old=>old.name.en===check.name.en&&old.actual!==check.actual)));
- const previousCase=changedCase&&saved?.before?.find(check=>check.name.en===changedCase.name.en);
+ const changes=savedCode&&saved?.before?learningChanges(saved.before,evaluation.checks,focus?.trial?undefined:tracked):[];
  const step=progress.steps[index],state=progress.states[index];
  if(!step||!state)return null;
  const resultText=(value:string,expected:string)=>careerDisplayValue(value,language,expected);
@@ -45,11 +44,19 @@ export function CareerLearning({job,files,onEdit,onTest,onCodeMode,simple=false,
  const next=progress.states.findIndex((item,i)=>i>index&&!item.done);
  const remaining=progress.states.findIndex(item=>!item.done);
  const allDone=progress.done===progress.steps.length;
+ const actions=onReply?<div className="career-learning-checked">
+  <strong>{tr('저장한 파일이 검사를 통과했어요.','These files passed the checks.','保存したファイルは検査に合格しました。','已保存的文件通过了检查。')}</strong>
+  <button type="button" className="primary-button" data-testid="career-learning-reply" onClick={onReply}>
+   {tr('고객에게 보낼 답장 고르기','Choose a reply','お客さんへの返事を選ぶ','选择给客户的回复')}
+  </button>
+ </div>:<button type="button" className="primary-button" data-testid="career-learning-test" onClick={onTest}>
+  {tr('현재 파일 검사','Check current files','現在のファイルを検査','检查当前文件')}
+ </button>;
  // A valid custom timetable, for example, can satisfy every client check without matching the guided edit.
  if(evaluation.passed&&!allDone)return <section className="career-learning" data-testid="career-learning">
   <div className="career-learning-complete" data-testid="career-learning-alternate">
    <strong>{tr('내 풀이로 손님의 요청을 모두 맞췄어요.','Your solution meets every client requirement.','自分の解き方ですべての依頼条件を満たしました。','你用自己的方案满足了客户的所有要求。')}</strong>
-   <button type="button" className="primary-button" data-testid="career-learning-test" onClick={onTest}>{tr('현재 파일 검사','Check current files','現在のファイルを検査')}</button>
+   {actions}
   </div>
  </section>;
  return <section ref={task} className="career-learning" data-testid="career-learning" data-simple={simple} aria-label={tr('한 부분씩 고치기','Fix one part at a time','1つずつ直す')}>
@@ -68,10 +75,29 @@ export function CareerLearning({job,files,onEdit,onTest,onCodeMode,simple=false,
     </div>}
    </>}
    <div role="status" className={'career-learning-feedback '+(state.done?'done':'')} data-testid="career-learning-feedback">{notice==='same'?tr('저장된 값과 같아요. 현재 결과와 요청을 비교해 보세요.','This is already the saved value. Compare the current result with the request.','すでに保存されている値です。現在の結果と依頼を比べましょう。'):notice==='rejected'?tr('파일이 저장되지 않았어요. 수정 가능한 의뢰인지 확인해 주세요. 이전 파일은 그대로입니다.','The file was not saved. Check that this job can be edited. Your previous file is unchanged.','ファイルを保存できませんでした。この依頼が編集可能か確認してください。前のファイルはそのままです。'):notice==='input'?learningFormatHint(step,job.act)[language]:notice==='format'?tr('현재 파일을 읽을 수 없어요. 복구하거나 직접 편집해 주세요.','The current file cannot be read. Restore it or edit it directly.','現在のファイルを読めません。復元するか直接編集してください。'):notice==='restored'?tr('이 파일을 처음 받은 상태로 돌렸어요. 하나씩 다시 해 보세요.','This file is back to its original state. Try each small change again.','このファイルを受け取った状態に戻しました。1つずつ試しましょう。'):notice==='wrong'?tr('값을 바꿨어요. 아래 결과를 보고 다른 값을 시험해 보세요.','The value changed. Look at the result below and try another value.','値が変わりました。下の結果を見て別の値を試しましょう。'):state.done?tr('이 부분은 요청과 맞아요.','This part matches the request.','この部分は依頼に合っています。'):tr('값을 바꿔 아래 결과가 어떻게 달라지는지 보세요.','Change a value and see how the result below responds.','値を変えて下の結果の変化を見ましょう。')}{state.done&&<p>{step.why[language]}</p>}</div>
-   {savedCode&&<div className="career-learning-saved" data-testid="career-learning-saved"><strong>{tr('내 파일에 저장된 변경','Change saved in my file','ファイルに保存した変更')}</strong><pre>{savedCode}</pre>{focus?.trial?<TrackedOrder job={job} files={files} trial={focus.trial} unsaved={false} feedback/>:changedCase&&previousCase&&<p data-testid="career-learning-impact">{changedCase.name[language]} · {previousCase.actual!==changedCase.actual&&<>{resultText(previousCase.actual,changedCase.expected)} → </>}<strong>{resultText(changedCase.actual,changedCase.expected)}</strong> ({tr('요청','Expected','依頼','预期')} {resultText(changedCase.expected,changedCase.expected)})</p>}</div>}
+   {savedCode&&<div className="career-learning-saved" data-testid="career-learning-saved">
+    <strong>{tr('내 파일에 저장된 변경','Change saved in my file','ファイルに保存した変更')}</strong>
+    <pre>{savedCode}</pre>
+    {focus?.trial&&<TrackedOrder job={job} files={files} trial={focus.trial} unsaved={false} feedback/>}
+    {changes.slice(0,focus?.trial?1:2).map(({old,current,changed},i)=>{
+     const format=(value:string)=>receiptValue(job.id,value,language,current.unit,current.expected);
+     return <p key={current.name.en} data-testid={i===0&&!focus?.trial?'career-learning-impact':'career-learning-comparison'} data-changed={changed}>
+      {current.name[language]} · {changed?<>{format(old.actual)} → </>:tr('변동 없음 ','Unchanged ','変化なし ','未变化 ')}
+      <strong>{format(current.actual)}</strong>
+      {!current.passed&&<> ({tr('요청','Expected','依頼','预期')} {format(current.expected)})</>}
+     </p>;
+    })}
+   </div>}
    {state.done&&!allDone&&<button type="button" className="primary-button" data-testid="career-learning-next" onClick={()=>move(next>=0?next:remaining)}>{tr('다음 부분으로','Next part','次の部分へ')}</button>}
   </div>
-  {allDone&&<div className="career-learning-complete"><strong>{tr('한 부분씩 모두 고쳤어요.','Every small part is fixed.','すべての部分を直しました。')}</strong><p>{tr('마지막으로 현재 파일을 검사한 뒤 고객에게 답장하고 전달하세요.','Check the current files, then reply to the client and deliver.','最後に現在のファイルを検査し、お客さんに返事をして提出しましょう。')}</p><button type="button" className="primary-button" data-testid="career-learning-test" onClick={onTest}>{tr('현재 파일 검사','Check current files','現在のファイルを検査')}</button>{!evaluation.passed&&<div className="career-learning-recovery"><p>{tr('다른 부분도 요청과 달라요. 직접 편집하거나 아래 파일을 하나씩 복구할 수 있어요. 복구하면 이 파일의 수정도 처음부터 합니다.','Another part differs from the request. Edit directly or restore a file below. Restoring starts that file’s edits over.','他の部分も依頼と違います。直接編集するか下のファイルを復元できます。復元するとそのファイルの修正をやり直します。')}</p><button type="button" onClick={onCodeMode}>{tr('코드 직접 편집','Edit code directly','コードを直接編集')}</button>{Object.keys(job.files).map(file=><button type="button" key={file} onClick={()=>restore(file)}>{file} · {tr('처음으로','Restore','最初に戻す')}</button>)}</div>}</div>}
+  {allDone&&<div className="career-learning-complete">
+   {!onReply&&<>
+    <strong>{tr('한 부분씩 모두 고쳤어요.','Every small part is fixed.','すべての部分を直しました。','每个步骤都已修好。')}</strong>
+    <p>{tr('마지막으로 현재 파일을 검사한 뒤 고객에게 답장하고 전달하세요.','Check the current files, then reply to the client and deliver.','最後に現在のファイルを検査し、お客さんに返事をして提出しましょう。','检查当前文件，然后选择回复并交付。')}</p>
+   </>}
+   {actions}
+   {!evaluation.passed&&<div className="career-learning-recovery"><p>{tr('다른 부분도 요청과 달라요. 직접 편집하거나 아래 파일을 하나씩 복구할 수 있어요. 복구하면 이 파일의 수정도 처음부터 합니다.','Another part differs from the request. Edit directly or restore a file below. Restoring starts that file’s edits over.','他の部分も依頼と違います。直接編集するか下のファイルを復元できます。復元するとそのファイルの修正をやり直します。')}</p><button type="button" onClick={onCodeMode}>{tr('코드 직접 편집','Edit code directly','コードを直接編集')}</button>{Object.keys(job.files).map(file=><button type="button" key={file} onClick={()=>restore(file)}>{file} · {tr('처음으로','Restore','最初に戻す')}</button>)}</div>}
+  </div>}
   <details className="career-learning-output" open={!simple}><summary>{tr('지금 파일로 나온 결과','Results from the current files','現在のファイルから出た結果')}</summary><div className="career-table-scroll"><table><thead><tr><th scope="col">{tr('확인할 것','Check','確認すること')}</th><th scope="col">{tr('요청','Expected','依頼')}</th><th scope="col">{tr('지금 결과','Now','現在')}</th></tr></thead><tbody>{evaluation.checks.map((check,i)=><tr key={i} className={check.passed?'passed':'failed'}><th scope="row">{check.name[language]}</th><td>{resultText(check.expected,check.expected)}</td><td>{resultText(check.actual,check.expected)}</td></tr>)}</tbody></table></div></details>
  </section>;
 }
