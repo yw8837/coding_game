@@ -23,7 +23,7 @@ export function useMenuInspection(html?:string,css?:string,width:CafePhoneWidth=
  return {fit,previousDrinks:sameMenu?last.fit?.phone.boxes:undefined};
 }
 
-function MenuFitNote({fit,draft}:{fit:MenuInspection;draft:boolean}){
+export function MenuFitNote({fit,draft}:{fit:MenuInspection;draft:boolean}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const {room}=fit.phone;

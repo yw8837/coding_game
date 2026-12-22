@@ -12,6 +12,7 @@ import {NeighborhoodMap} from './NeighborhoodMap';
 import {CareerNavigation} from './CareerNavigation';
 import {districtGoal} from '@/lib/game/district-copy';
 import {CafeReturn} from './CafeReturn';
+import {ClientRequest} from './ClientRequest';
 import {CafeRush} from './CafeRush';
 import {cafeReturns} from '@/lib/game/neighborhood-followthrough';
 import {ReleaseProject} from './ReleaseProject';
@@ -226,7 +227,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
    <CareerNavigation state={state} jobs={jobs} demo={demo} view={view} selected={job.id} listOpen={listOpen}
     onPage={page=>{setView(page);setListOpen(false);}} onSelect={selectJob}/>
    <main className="career-main" ref={main}>
-    {safeView==='cafe'?<CafeReturn state={state} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onLab={id=>{
+    {safeView==='cafe'?<CafeReturn state={state} initialJob={selectedId} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onLab={id=>{
      props.onWorkContext?.({kind:'lab',id});
      props.onOpen('challenges');
     }} onSelect={selectJob} onRush={()=>setView('rush')} onCafe={()=>setView('cafe')} onRelease={()=>setView(career.release.published?'ending':'release')}/>:safeView==='tools'?<section className="career-shop"><StudioScene upgrades={career.upgrades}/><span className="career-section-label">{text('작업실','Studio','作業場')}</span><h2>{text('필요한 도구를 골라 준비하세요.','Choose tools for your workspace.','作業場に必要な道具を選びましょう。')}</h2><p>{text('의뢰로 모은 게임 크레딧을 사용합니다. 구입한 도구는 계속 사용할 수 있어요.','Use game credits earned from jobs. Purchased tools remain available.','依頼で得たゲーム内クレジットを使います。購入した道具は使い続けられます。')}</p><strong className="career-balance">{text('보유','Available','所持')} {state.credits.toLocaleString()} cr</strong><div className="career-upgrades">{CAREER_UPGRADES.map(item=>{
@@ -252,6 +253,8 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
        {completed?<div className="career-proof-status" role="status">{text('전달 완료 · 파일과 고객 답장을 다시 읽을 수 있습니다.','Delivered · you can revisit the files and client reply.','提出済み · ファイルとお客さんの返事を読み返せます。')}</div>:(!simple||hasProof)&&<CareerDiagnostic model={careerFeedback(job.id,files,evaluation,proof,unsaved)} language={language} onOpen={target=>openFile(job.id,target)} onChecks={()=>setTab('checks')}/>}
        {!demo&&<CareerImpact onReply={chooseReply} model={careerImpact(state,job.id,unsaved)} event={impactEvent} main={main} language={language}
         onNext={()=>setView(allDone?(career.release.published?'ending':'release'):'map')}/>}
+       {completed&&!demo&&<ClientRequest state={state} delivery={job.id} client={localize(job.client)} edition={props.edition}
+        onWorkContext={props.onWorkContext} onOpen={props.onOpen}/>}
        {completed?<section className="career-client-reply delivery-receipt">
         {savedReply&&<>
          <h3>{text('고객에게 보낸 답장','Your reply to the client','お客さんに送った返事','你给客户的回复')}</h3>
@@ -284,9 +287,6 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
           </button>
           <button type="button" className="outline-button" data-testid="career-payoff-shop" onClick={()=>{setView('tools');setListOpen(false);}}>
            {text('보상으로 작업실 도구 살펴보기','Browse studio tools with your reward','報酬で工房の道具を見る','用奖励查看工作室工具')}
-          </button>
-          <button type="button" className="outline-button" onClick={()=>props.onOpen('challenges')}>
-           {text('선택 도전 · 코딩 연습실','Optional coding challenges','任意のコーディング挑戦','可选挑战 · 编程练习室')}
           </button>
          </div>
         </>}

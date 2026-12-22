@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {act,createGame} from './engine.ts';
 import {effectiveLoadout} from './progression.ts';
 import {readSave,writeSave} from './save.ts';
-import {DAY_RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,runRush,rushBest,rushOpen,rushFocus,rushRecord,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
+import {DAY_RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,tryRushMove,runRush,rushBest,rushOpen,rushFocus,rushRecord,recordRush,type RushId,type Ticket,type RushBook} from './cafe-rush.ts';
 
 const gold='due - walk - (cups === 1 ? 3 : 0)';
 
@@ -181,4 +181,41 @@ test('the two optional records require real solutions and never replace a chosen
  assert.equal(track(),'last-stop');
  delete s.gameplay.career.rush!.rain;
  assert.equal(track(),'lofi','one forged day cannot skip its prerequisite shifts');
+});
+
+test('moving a paper ticket cannot issue a stamp, clear the real bus, or replace the code',()=>{
+ const book=recordRush({},'bus','0');
+ const live=runRush('bus',book!.bus!.last).run!;
+ const before=JSON.stringify({book,live});
+ const original=live.shifts[0];
+ const trial=tryRushMove(original,'bus',-1);
+ assert.notEqual(trial,original);
+ assert.equal(trial.onTime,3);
+ assert.equal(trial.wait,11);
+ assert.deepEqual(trial.served.map(t=>[t.stop,t.arrival]),[['bus',1],['bookshop',4],['flowers',6]]);
+ assert.deepEqual(tryRushMove(trial,'bus',1),original);
+ assert.equal(tryRushMove(trial,'bus',-1),trial);
+ assert.equal(tryRushMove(trial,'flowers',1),trial);
+ assert.equal(tryRushMove(trial,'clinic',1),trial);
+ assert.equal(JSON.stringify({book,live}),before);
+ assert.equal(rushBest(book,'bus'),null);
+ assert.equal(live.passed,false);
+ assert.equal(runRush('bus','cups').run?.perfect,true);
+});
+
+test('rehearsing a new order reproduces real schedules including a returning courier',()=>{
+ for(const key of Object.keys(SHIFTS) as (keyof typeof SHIFTS)[]){
+  const before=runRush(key,'0').run!.shifts[0];
+  for(const formula of ['cups','due - walk','walk + cups','due + cups + 2*walk']){
+   const live=runRush(key,formula).run!.shifts[0];
+   let trial=before;
+   for(const [i,ticket] of live.served.entries()){
+    const from=trial.served.findIndex(row=>row.stop===ticket.stop);
+    for(let step=from;step>i;step--)trial=tryRushMove(trial,ticket.stop,-1);
+   }
+   assert.deepEqual(trial.served,live.served.map(row=>({...row,score:0})));
+   assert.equal(trial.onTime,live.onTime);
+   assert.equal(trial.wait,live.wait);
+  }
+ }
 });

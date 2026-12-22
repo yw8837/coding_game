@@ -1,36 +1,151 @@
 'use client';
-import {useMemo,useState} from 'react';
-import {useLanguage} from '@/lib/game/i18n';
-import {localizedCopy} from '@/lib/game/zh';
-import {cafeReturns,runCafeReturn} from '@/lib/game/neighborhood-followthrough';
-import type {GameState} from '@/lib/game/engine';
+import {useMemo,useRef,useState} from 'react';
+import {ArrowRight,Check,Coffee,Users,Wallet} from 'lucide-react';
+import {localizedCopy,useLanguage} from '@/lib/game/i18n';
+import {cafeReturns,type DeliveredWork} from '@/lib/game/neighborhood-followthrough';
+import {CAFE_GUESTS,guestRequest,serveGuest,type GuestRequest,type GuestResult} from '@/lib/game/cafe-guests';
+import {sourceHash,type GameState} from '@/lib/game/engine';
+import {playGameFeedback} from './useGameFeedback';
+import '@/app/bakery-packing.css';
 import './neighborhood-followthrough.css';
+import styles from './CafeReturn.module.css';
 
-export function CafeReturn({state,onBack}:{state:GameState;onBack:()=>void}){
- const language=useLanguage(),tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[language];
- const works=useMemo(()=>cafeReturns(state),[state]),[selected,setSelected]=useState(works[0]?.job.id??''),[quantity,setQuantity]=useState(6),[seats,setSeats]=useState(1),[attempt,setAttempt]=useState<{source:string;value:number|boolean|null}|null>(null);
- const work=works.find(item=>item.job.id===selected)??works[0],bakery=work?.job.id==='bakery-price';
- const source=useMemo(()=>JSON.stringify(work?.files??{}),[work]);
- const result=attempt?.source===source?attempt.value:null;
- return <section className="cafe-return" data-testid="cafe-return">
-  <span className="career-section-label">{tr('선택 방문 · 모노 카페','OPTIONAL VISIT · MONO CAFE','寄り道 · モノカフェ','可选拜访 · 莫诺咖啡馆')}</span>
-  <h2>{tr('고친 규칙이 카페까지 왔어요.','Your repair has reached the café.','直したルールがカフェにも届きました。','修好的规则也来到咖啡馆了。')}</h2>
-  <p>{tr('지우: “동네에서 네가 고친 도구 이야기를 들었어. 우리 카페에서도 한번 써 볼래?”','Jiwoo: “I heard about your work around town. Want to try your repaired tools here?”','ジウ「まちで直した道具の話を聞いたよ。カフェでも使ってみない？」','智友：“听说了你为街区修好工具的事。要不要在咖啡馆也试试看？”')}</p>
-  <div className="cafe-return-choices" role="group" aria-label={tr('카페에서 해 볼 일','Things to try at the café','カフェで試すこと','在咖啡馆体验')}>
-   {works.map(({job})=><button key={job.id} type="button" className="outline-button" data-testid={'cafe-return-'+job.id} aria-pressed={work?.job.id===job.id} onClick={()=>{setSelected(job.id);setAttempt(null);}}>{job.id==='bakery-price'?tr('빵 세트 주문','Order a bread set','パンセットを注文','点一份面包套餐'):tr('독서 모임 자리 예약','Book a reading table','読書会の席を予約','预订读书会座位')}</button>)}
+const won=(value:number)=>'₩'+value.toLocaleString('en-US');
+type Tr=(ko:string,en:string,ja:string,zh:string)=>string;
+
+function guestLine(request:GuestRequest,round:number,tr:Tr){
+ if(request.kind==='rolls'){
+  return [
+   tr('아침 연습 끝난 친구들에게 나눠 주려고요. 이 돈으로 최대한 많이 주세요!','Practice just ended. How many rolls can I take back for the team?','朝練が終わった仲間に配りたいんです。予算内でできるだけたくさんください！','晨练结束了，想给队友们分面包。预算内能买多少就买多少！'),
+   tr('막차 기사님들 간식이에요. 상자에 낱개를 더해도 돼요. 최대한 많이 부탁해요.','Snacks for the night drivers. Mix boxes and singles to get as many as you can.','終バスの運転手さんたちに差し入れです。箱と単品を組み合わせて、買えるだけください。','给末班车司机们的夜宵。可以整盒加散装，尽量多买一些。'),
+   tr('독서 모임 간식비가 조금 모자라요. 예산 안에서 최대 몇 개까지 될까요?','The book club has a smaller budget. How many rolls can we still get?','読書会のおやつ代が少なくて。この予算でいくつ買えますか？','读书会的点心钱不太够。最多能买几个？'),
+  ][round];
+ }
+ return [
+  tr('낭독회가 곧 시작해요. 창가 테이블의 빈자리를 모두 채워 주세요.','The reading starts soon. Fill every open seat at the window table.','朗読会が始まります。窓際のテーブルの空席を全部埋めてください。','朗读会就要开始了。请把窗边的空位都安排好。'),
+  tr('앞 팀이 떠났어요. 다음 독서 모임으로 테이블을 꽉 채워 주세요.','The first group just left. Seat a full book club at this table.','前のグループが帰りました。次の読書会で満席にしてください。','上一组离开了。请安排下一组读者坐满这桌。'),
+  tr('작가님이 먼저 도착했어요. 남은 자리에 독자를 최대한 많이 안내해 주세요.','The author got here early. Seat as many readers as will fit.','作家さんが先に来ました。残りの席に入れるだけ読者を案内してください。','作者先到了。剩下的位置能坐几位读者就安排几位。'),
+ ][round];
+}
+
+function receipt(request:GuestRequest,result:GuestResult,amount:number,tr:Tr){
+ if(result.decision==='unavailable')return tr('전달한 파일에서 결과를 읽을 수 없어요.','Could not read a result from the delivered files.','提出したファイルの結果を読み取れません。','无法从交付的文件读取结果。');
+ if(result.decision==='mismatch')return tr('내 코드의 결과가 손님과 약속한 규칙과 달라요.','Your code returned a different result from the promised rule.','コードの結果が約束したルールと違います。','代码结果与约定的规则不符。');
+ const rest=Math.abs(result.remaining??0);
+ if(request.kind==='rolls'&&typeof result.actual==='number'){
+  const total=won(result.actual);
+  if(result.decision==='over')return tr(`${total} · ${won(rest)} 부족해요. 한 개 줄여 볼까요?`,`${total} · ${won(rest)} over budget. Try a smaller order.`,`${total} · ${won(rest)}足りません。少し減らしてみよう。`,`${total} · 还差 ${won(rest)}。试着少点一些。`);
+  if(result.decision==='room')return tr(`${total} · ${won(rest)} 남아요. 한 개 더 담을 수 있어요.`,`${total} · ${won(rest)} left. There’s room for more.`,`${total} · 残り${won(rest)}。まだ買えそうです。`,`${total} · 还剩 ${won(rest)}。还能再买。`);
+  return tr(`빵 ${amount}개 포장 완료 · ${total} · 거스름돈 ${won(rest)}`,`${amount} rolls packed · ${total} · ${won(rest)} change`,`パン${amount}個をお渡ししました · ${total} · お釣り${won(rest)}`,`已打包 ${amount} 个面包 · ${total} · 找零 ${won(rest)}`);
+ }
+ if(request.kind!=='seats')return '';
+ const used=request.occupied+amount;
+ const tally=`${request.occupied} + ${amount} = ${used}`;
+ return tally+' · '+(result.decision==='over'
+  ?tr(`예약 거절. ${rest}명이 앉을 자리가 없어요.`,`Booking declined. Short by ${rest} ${rest===1?'seat':'seats'}.`,`予約不可。席が${rest}人分足りません。`,`无法预订。还缺 ${rest} 个座位。`)
+  :result.decision==='room'
+   ?tr(`예약 가능. ${rest}명이 더 앉을 수 있어요.`,`Booking accepted. Room for ${rest} more.`,`予約可能。あと${rest}人座れます。`,`可以预订。还能坐 ${rest} 人。`)
+   :tr('세 자리가 다 찼어요. 독서 모임 시작!','Full table. Let the reading begin!','3席が埋まりました。読書会の始まりです！','三人桌坐满了。读书会开始！'));
+}
+
+/** The illustration is the guest's intended order. The receipt comes from actual player code. */
+function VisitCounter({request,amount,result}:{request:GuestRequest;amount:number;result:GuestResult|null}){
+ const rolls=(n:number)=>Array.from({length:n},(_,i)=><i className="bakery-roll" key={i}/>);
+ return <div className={styles.counter} data-served={result?.decision==='served'} aria-hidden="true">
+  {request.kind==='rolls'?<div key={amount} className={styles.tray}>
+   {amount>=6&&<div className={styles.box}>{rolls(6)}</div>}
+   {amount%6>0&&<div className={styles.singles}>{rolls(amount%6)}</div>}
+   {!amount&&<span className={styles.paper}><Coffee size={28}/></span>}
+  </div>:<div className={styles.table}>
+   {Array.from({length:3},(_,i)=><span key={i} data-seat={i<request.occupied?'taken':i>=request.occupied+amount?'empty':result?.actual===true?'arrived':'asked'}>
+    {i<request.occupied+amount&&<Coffee size={19} strokeWidth={2.4}/>}
+   </span>)}
+   {request.occupied+amount>3&&<b>+{request.occupied+amount-3}</b>}
+  </div>}
+ </div>;
+}
+
+function Visit({work,tr}:{work:DeliveredWork;tr:Tr}){
+ const lang=useLanguage();
+ const [round,setRound]=useState(0);
+ const [amount,setAmount]=useState(0);
+ const [result,setResult]=useState<GuestResult|null>(null);
+ const select=useRef<HTMLSelectElement>(null);
+ const request=guestRequest(work.job.id,round);
+ if(!request)return null;
+ const bakery=request.kind==='rolls',served=result?.decision==='served';
+ const done=served&&round===CAFE_GUESTS-1;
+ const serve=()=>{
+  const next=serveGuest(work,round,amount);
+  setResult(next);
+  playGameFeedback(next.decision==='served'?'success':'eval-pulse');
+ };
+ const move=()=>{
+  setRound(done?0:round+1);
+  setAmount(0);
+  setResult(null);
+  select.current?.focus();
+ };
+ return <article className={styles.visit}>
+  <header>
+   <span>{tr('오늘의 손님','Today’s guests','今日のお客さん','今日顾客')} <b>{round+1} / {CAFE_GUESTS}</b></span>
+   <strong>{request.kind==='rolls'?<><Wallet size={17}/>{won(request.budget)}</>:<><Users size={17}/>{request.occupied} / 3 {tr('착석','seated','着席','已入座')}</>}</strong>
+  </header>
+  <p className={styles.line}>{guestLine(request,round,tr)}</p>
+  <div className={styles.order}>
+   <VisitCounter request={request} amount={amount} result={result}/>
+   <div className={styles.controls}>
+    <small>{bakery?tr('한 상자 6개 ₩10,000 · 낱개 ₩1,800','Box of 6 ₩10,000 · Single ₩1,800','6個の箱 ₩10,000 · 単品 ₩1,800','每盒 6 个 ₩10,000 · 每个 ₩1,800')
+     :tr('3인용 테이블 · 연체일 0일','Three seats · No overdue books','3人用テーブル · 延滞なし','三人桌 · 无逾期')}</small>
+    <div>
+     <label>{bakery?tr('빵 개수','Rolls','パンの個数','面包数量'):tr('추가 인원','New guests','追加人数','新增人数')}
+      <select ref={select} data-testid="cafe-return-amount" value={amount} onChange={event=>{setAmount(Number(event.target.value));setResult(null);}}>
+       <option disabled value={0}>—</option>
+       {Array.from({length:request.max},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+      </select>
+     </label>
+     {served?<button type="button" className="primary-button" data-testid="cafe-return-next" onClick={move}>
+      {done?tr('다시 해보기','Play again','もう一度','再玩一次'):tr('다음 손님','Next guest','次のお客さん','下一位顾客')} <ArrowRight size={16} aria-hidden="true"/>
+     </button>:<button type="button" className="primary-button" data-testid="cafe-return-run" disabled={amount===0} onClick={serve}>
+      {bakery?tr('계산하기','Check total','会計する','结算'):tr('예약하기','Book seats','予約する','预订')}
+     </button>}
+    </div>
+   </div>
   </div>
-  {work?<>
-   <p className="cafe-return-source">{tr('내가 전달한 파일','My delivered files','自分が提出したファイル','我交付的文件')}: {work.job.client[language]} · {Object.keys(work.files).filter(file=>!file.startsWith('.')).join(', ')}</p>
-   <p>{bakery?tr('해나의 상자 가격을 그대로 사용해요. 빵 6개 한 상자는 10,000원, 낱개는 1,800원입니다. 카페의 가상 주문이며 게임 크레딧은 쓰지 않아요.','Use Hana’s repaired box pricing: six rolls cost 10,000, singles cost 1,800. This café order is simulated and uses no game credits.','ハナの直した箱価格です。6個入りは10,000、単品は1,800。カフェの仮想注文で、ゲーム内クレジットは使いません。','试试你为哈娜修好的计价规则。每盒 6 个，售价 10,000 韩元，散装每个 1,800 韩元。模拟下单不会扣除游戏积分。'):tr('준의 “한도와 같아도 허용” 규칙을 3인 독서 테이블에 빌려 왔어요. 이미 2명이 앉아 있고 연체 조건은 0으로 두었어요. 한 명과 두 명을 더할 때를 비교해 보세요.','We borrowed Jun’s inclusive-limit rule for a three-seat reading table. Two people are seated; the overdue input stays at zero. Compare adding one person with adding two.','ジュンの「上限ちょうども可」のルールを3人用読書テーブルに応用。2人が着席済みで、延滞の入力は0です。1人追加と2人追加を比べましょう。','把俊的“等于上限也允许”规则用在三人读书桌上。已有两人就座，逾期输入固定为零。比较再加一人和两人的结果。')}</p>
-   <label>{bakery?tr('빵 개수','Number of rolls','パンの個数','面包数量'):tr('추가할 사람 수','People to add','追加する人数','增加人数')}
-    <select data-testid="cafe-return-amount" value={bakery?quantity:seats} onChange={event=>{if(bakery)setQuantity(Number(event.target.value));else setSeats(Number(event.target.value));setAttempt(null);}}>
-     {(bakery?[1,3,6,8]:[1,2]).map(value=><option key={value} value={value}>{value}</option>)}
-    </select>
-   </label>
-   <button type="button" className="primary-button" data-testid="cafe-return-run" onClick={()=>setAttempt({source,value:runCafeReturn(work,bakery?quantity:seats)})}>{bakery?tr('이 구성으로 주문','Place this order','この内容で注文','按此组合下单'):tr('이 인원으로 예약','Reserve these seats','この人数で予約','按此人数预订')}</button>
-   <div className="cafe-return-result" role="status" data-testid="cafe-return-result">{result===null?tr('구성을 골라 실제 결과를 확인하세요.','Choose an option and try the repaired rule.','内容を選んで直したルールを試しましょう。','选择一种组合，试试修好的规则。'):typeof result==='number'?tr(`지우: “${quantity}개 주문 받았어. 합계 ${result.toLocaleString()}원! 해나가 알려 준 상자 가격이 맞네.”`,`Jiwoo: “${quantity} rolls ordered. Total: ${result.toLocaleString()}. Hana’s box pricing works!”`,`ジウ「${quantity}個、注文できたよ。合計${result.toLocaleString()}！ ハナの箱価格どおりだね」`,`智友：“收到 ${quantity} 个面包的订单啦，一共 ${result.toLocaleString()} 韩元！这次算对了，跟哈娜说的盒装价一样。”`):result?tr(`예약 허용 · 2명 + ${seats}명 = ${2+seats}명. 테이블 한도는 3명이에요.`,`Reservation accepted · 2 + ${seats} = ${2+seats} people. This table has three seats.`,`予約可 · 2人 + ${seats}人 = ${2+seats}人。テーブルの上限は3人です。`,`允许预订 · 2 + ${seats} = ${2+seats} 人。桌子上限为三人。`):tr(`예약 거절 · 2명 + ${seats}명 = ${2+seats}명. 테이블 한도는 3명이에요. 인원을 바꿔 비교해 보세요.`,`Reservation declined · 2 + ${seats} = ${2+seats} people. This table has three seats. Change the number and compare.`,`予約不可 · 2人 + ${seats}人 = ${2+seats}人。上限は3人です。人数を変えて比べましょう。`,`拒绝预订 · 2 + ${seats} = ${2+seats} 人。桌子上限为三人。改变人数后比较结果。`)}</div>
-  </>:<p className="cafe-return-empty">{tr('먼저 빵집이나 도서관에 수정한 파일을 전달하면 여기서 써 볼 수 있어요.','Deliver a repaired bakery or library job to try it here.','パン屋か図書館に修正したファイルを提出すると試せます。','先向面包店或图书馆交付修好的文件，就能在这里体验。')}</p>}
-  <div className="cafe-return-actions"><button type="button" className="outline-button" data-testid="cafe-return-skip" onClick={onBack}>{tr('지도에서 다음 일 직접 고르기 (추천)','Choose my next job on the map (Recommended)','地図で次の仕事を選ぶ（おすすめ）','在地图上自行选择下一份工作（推荐）')}</button></div>
-  <small>{tr('이 방문은 선택입니다. 언제든 돌아갈 수 있고 진행 조건이나 보상은 바뀌지 않아요.','This visit is optional. Leave whenever you like; progress and rewards stay the same.','寄り道は任意です。いつでも戻れます。進行条件や報酬は変わりません。','拜访是可选的，随时可以返回，不改变进度条件或奖励。')}</small>
+  <div className={styles.receipt} role="status" aria-atomic="true" data-testid="cafe-return-result" data-decision={result?.decision} data-outcome={result?.actual===undefined||result.actual===null?undefined:String(result.actual)}>
+   {served&&<Check size={17} aria-hidden="true"/>}
+   <span>{result?receipt(request,result,amount,tr):bakery?
+    tr('수량을 고르면 내 코드로 계산할 수 있어요.','Choose a quantity to run your pricing rule.','個数を選んで自分のコードで計算しよう。','选择数量，用你写的规则结算。')
+    :tr('인원을 고르면 도서관에서 고친 한도 규칙을 써요.','Choose a group to try the limit you fixed at the library.','人数を選んで図書館で直した上限ルールを使おう。','选择人数，试用你在图书馆修好的上限规则。')}
+    {done&&<b data-testid="cafe-return-done">{tr('세 팀 모두 출발했어요. 지우가 뒷정리를 마쳤습니다.','All three groups are on their way. Jiwoo closes up.','3組とも出発。ジウも片付けを終えました。','三组客人都已出发，智友收拾好店面了。')}</b>}
+   </span>
+  </div>
+  <footer><span>{work.job.client[lang]}</span>
+   <code>{Object.keys(work.files).filter(file=>!file.startsWith('.')).join(' · ')}</code>
+  </footer>
+ </article>;
+}
+
+export function CafeReturn({state,onBack,initialJob}:{state:GameState;onBack:()=>void;initialJob?:string}){
+ const lang=useLanguage(),tr:Tr=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
+ const works=useMemo(()=>cafeReturns(state),[state]);
+ const [selected,setSelected]=useState(()=>works.find(item=>item.job.id===initialJob)?.job.id??works[0]?.job.id??'');
+ const work=works.find(item=>item.job.id===selected)??works[0];
+ return <section className={'cafe-return '+styles.scene} data-testid="cafe-return">
+  <div className={styles.heading}>
+   <h2><Coffee size={21} aria-hidden="true"/> {tr('모노 카페','Mono Cafe','モノカフェ','莫诺咖啡馆')}</h2>
+   <button type="button" className="outline-button" data-testid="cafe-return-skip" onClick={onBack}>
+    {tr('동네 지도로','Back to map','地図に戻る','返回地图')}<ArrowRight size={15} aria-hidden="true"/>
+   </button>
+  </div>
+  <div className={styles.tabs} role="group" aria-label={tr('카페에서 해 볼 일','Things to try at the café','カフェで試すこと','在咖啡馆体验')}>
+   {works.map(({job})=><button key={job.id} type="button" className="outline-button" data-testid={'cafe-return-'+job.id} aria-pressed={work?.job.id===job.id} onClick={()=>setSelected(job.id)}>
+    {job.id==='bakery-price'?tr('빵 포장','Bread orders','パンの持ち帰り','面包打包'):tr('독서 모임','Book club','読書会','读书会')}
+   </button>)}
+  </div>
+  {work?<Visit key={work.job.id+sourceHash(work.files)} work={work} tr={tr}/>:<p>
+   {tr('먼저 빵집이나 도서관에 수정한 파일을 전달하세요.','Deliver a repair to the bakery or library first.','まずパン屋か図書館に修正を提出してください。','请先向面包店或图书馆交付修好的文件。')}
+  </p>}
+  <small>{tr('내가 전달한 코드로 진행하는 선택 방문입니다. 진행도와 보상은 바뀌지 않아요.','A side trip powered by your delivered code. Progress and rewards stay the same.','自分が提出したコードで遊ぶ寄り道です。進行と報酬は変わりません。','用你交付的代码体验支线，不影响进度和奖励。')}</small>
  </section>;
 }

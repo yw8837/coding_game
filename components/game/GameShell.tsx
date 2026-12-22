@@ -171,6 +171,8 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  },[update,feedback,setApp,showProgress,edition,celebrate,noteWorkContext,hideCompactSidebar]);
 
  const onOpen=useCallback((id:AppId)=>{if(!editionAllowsApp(edition,id)){toast(demoLockedMessage(getLanguage()));return;}
+  // A client may invite the player straight into another job. Keep the new brief clear.
+  if(id==='python'||id==='sql'||id==='challenges')setMoment(previous=>previous?.tier==='delivery'?null:previous);
   if(id==='editor')noteWorkContext(workContextForFile(editorTarget?.file??''));
   else if(id!=='terminal')noteWorkContext(workSelectionRef.current[id]??(id==='challenges'&&guided?null:defaultWorkContext(current.current,id)));
   setApp(id);feedback('open');hideCompactSidebar();setTerminalOpen(false);},[feedback,setApp,edition,noteWorkContext,editorTarget,guided,hideCompactSidebar]);

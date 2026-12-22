@@ -1,4 +1,5 @@
 import {localizedCopy} from './zh.ts';
+import {menuSelection} from './menu-selection.ts';
 import {inlineBackendTarget} from './cafe-backend.ts';
 import {dirtyFiles,projectFiles,sourceHash,type GameState} from './engine.ts';
 import {lessonFacts} from './lesson.ts';
@@ -137,12 +138,13 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
 
 /** Finds a small editable token without changing or solving the source. */
 export function taskSelection(task:Task,source:string):[number,number]|null{
+ if(task.find==='heading'||task.find==='width')return menuSelection(task.find,source);
  const inline=inlineBackendTarget(task.find,source);
  if(inline){
   const start=inline.index+inline[1].length,quotes=task.find==='route'?1:0;
   return [start+quotes,start+inline[2].length-quotes];
  }
- const patterns:Record<string,RegExp>={heading:/<h1\b[^>]*>([^<]*)<\/h1>/i,width:/\.menu-grid\s*\{[^}]*?\bwidth\s*:\s*([^;]+);/,operator:/return\s+price\s*([+*\/-])\s*quantity/,route:/^MENU_PATH\s*=\s*["']([^"']+)["']/m,keep:/^SAVE_ORDERS\s*=\s*(True|False)/m};
+ const patterns:Record<string,RegExp>={operator:/return\s+price\s*([+*\/-])\s*quantity/,route:/^MENU_PATH\s*=\s*["']([^"']+)["']/m,keep:/^SAVE_ORDERS\s*=\s*(True|False)/m};
  const pattern=patterns[task.find??''];if(!pattern)return null;const match=pattern.exec(source);if(!match)return null;
  const start=match.index+match[0].lastIndexOf(match[1]);return [start,start+match[1].length];
 }

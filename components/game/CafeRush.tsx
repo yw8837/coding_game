@@ -13,6 +13,7 @@ import {playGameFeedback} from './useGameFeedback';
 import {RushRecord,RushTrace} from './RushFeedback';
 import {LastLight} from './LastLight';
 import {BusStop} from './BusStop';
+import {RushPickup} from './RushPickup';
 import styles from './CafeRush.module.css';
 
 const stopIcon={bookshop:BookOpen,bus:Bus,flowers:Flower2,clinic:Hospital,museum:Landmark,bakery:Croissant};
@@ -76,31 +77,6 @@ function TicketRail({result,lang,focus,onPick}:{result:ShiftResult;lang:Language
     <b>{ticket.cups}</b><b>{ticket.due}</b><b>{ticket.walk}</b><strong title={String(score)}>{scoreLabel(score,result)}</strong>
    </button>;
   })}
- </div>;
-}
-
-function Pickup({result,lang,animate,focus}:{result:ShiftResult;lang:Language;animate:boolean;focus:Stop}){
- const tr=phrases(lang);
- const end=Math.max(...result.served.map(order=>Math.max(order.arrival,order.due)));
- const ratio=(value:number)=>value/end*100+'%';
- return <div className={styles.pickup} data-testid="rush-pickup" data-animate={animate}>
-  <h3>{tr('만든 순서','Brew order','作った順','制作顺序')} <small>{tr('도착 / 약속','Arrival / due','到着 / 約束','送达 / 期限')}</small></h3>
-  <div className={styles.legend}>
-   <span>{tr('준비','Brew','準備','制作')}</span>
-   {nightShift(result.id)&&<span className={styles.hold}>{tr('배달원 대기','Wait for courier','配達員待ち','等配送员')}</span>}
-   <span className={styles.walk}>{tr('배달','Walk','配達','配送')}</span><span>{tr('약속 시각','Deadline','約束の時刻','约定时间')}</span>
-  </div>
-  {result.served.map((item,i)=><div className={styles.served} data-on-time={item.onTime} key={item.stop}
-    data-testid={'rush-brew-'+item.stop} data-focused={focus===item.stop} style={{animationDelay:i*110+'ms'}}>
-   <div><i>{i+1}</i>{stopNames[item.stop][lang]}</div>
-   <div className={styles.track} aria-hidden="true">
-    <span style={{left:ratio(item.start),width:ratio(item.cups)}}/>
-    {item.departure>item.ready&&<span className={styles.hold} data-testid={'rush-hold-'+item.stop} style={{left:ratio(item.ready),width:ratio(item.departure-item.ready)}}/>}
-    {item.walk>0&&<span className={styles.walk} style={{left:ratio(item.departure),width:ratio(item.walk)}}/>}
-    <b style={{left:ratio(item.due)}}/>
-   </div>
-   <strong>{item.onTime?'✓':'+'+(item.arrival-item.due)}&nbsp; {item.arrival} / {item.due}</strong>
-  </div>)}
  </div>;
 }
 
@@ -298,7 +274,7 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
   <RushTrace lang={lang} night={isNight} focus={focus} score={scoreLabel(focus.ticket.score,shift)} showReply={!!turn&&!dirty&&!error}/>
   <div className={styles.counter}>
    <TicketRail result={shift} lang={lang} focus={focus.ticket.stop} onPick={setPicked}/>
-   <Pickup key={id+'-'+turn?.number+'-'+tab} result={shift} lang={lang} animate={!!turn} focus={focus.ticket.stop}/>
+   <RushPickup onWrite={()=>input.current?.focus()} key={id+'-'+turn?.number+'-'+tab} result={shift} lang={lang} animate={!!turn} focus={focus.ticket.stop}/>
   </div>
   <footer className={styles.foot}>
    <span>{tr('대기 합은 각 손님에게 도착한 시각의 합이에요.','Total wait adds up the arrival times.','合計待ち時間は、各注文の到着時刻の合計です。','总等待时间是各订单送达时刻之和。')}</span>

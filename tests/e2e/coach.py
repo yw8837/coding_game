@@ -332,9 +332,36 @@ def check_rush(p, lang):
         if shift == 'bus':
             expect(get('rush-bus-scene')).to_have_attribute('data-caught', 'false')
             expect(get('rush-bus-scene')).to_contain_text('4 / 3')
+            # Paper scheduling can rescue the bus locally, but never changes the actual shift.
+            original = state(p)
+            click(p, 'rush-try-order')
+            expect(get('rush-earlier-bookshop')).to_have_attribute('aria-disabled','true')
+            expect(get('rush-later-flowers')).to_have_attribute('aria-disabled','true')
+            get('rush-earlier-bus').focus()
+            p.keyboard.press('Enter')
+            expect(get('rush-order-preview')).to_contain_text('3/3')
+            expect(get('rush-order-preview')).to_contain_text('13 → 11')
+            expect(get('rush-trial-bus')).to_contain_text('1 / 3')
+            expect(get('rush-earlier-bus')).to_have_attribute('aria-disabled','true')
+            expect(get('rush-result')).to_have_attribute('data-passed','false')
+            expect(get('rush-bus-scene')).to_have_attribute('data-caught','false')
+            expect(get('rush-next')).to_have_count(0)
+            expect(get('rush-rule')).to_have_value('0')
+            if lang!='ko':
+                assert not re.search('[가-힣]',get('rush-pickup').inner_text())
+            get('rush-order-preview').scroll_into_view_if_needed()
+            p.screenshot(path=str(out / f'{lang}-rush-preview.png'),animations='disabled')
+            click(p, 'rush-later-bus')
+            expect(get('rush-order-preview')).to_contain_text('2/3')
+            click(p, 'rush-earlier-bus')
+            click(p, 'rush-order-write')
+            expect(get('rush-rule')).to_be_focused()
+            expect(get('rush-rule')).to_have_value('0')
+            assert state(p)['gameplay']['career']==original['gameplay']['career']
         else:
             expect(get('rush-bus-scene')).to_have_count(0)
         run(rule, True)
+        expect(get('rush-order-preview')).to_have_count(0)
         click(p, 'rush-next')
 
     day = 'due - walk - (cups === 1 ? 3 : 0)'
@@ -345,6 +372,14 @@ def check_rush(p, lang):
     run(day, False)
     expect(get('rush-route-time')).to_have_attribute('data-wait', '10')
     expect(get('rush-bus-scene')).to_contain_text('19 / 16')
+    click(p, 'rush-try-order')
+    click(p, 'rush-earlier-bus')
+    click(p, 'rush-earlier-bus')
+    expect(get('rush-trial-bus')).to_contain_text('2 / 16')
+    expect(get('rush-bus-scene')).to_have_attribute('data-caught','false')
+    click(p, 'rush-try-order')
+    expect(get('rush-order-preview')).to_have_count(0)
+    expect(get('rush-brew-bus')).to_contain_text('19 / 16')
     click(p, 'rush-ticket-clinic')
     expect(get('rush-trace')).to_have_attribute('data-stop', 'clinic')
     expect(get('rush-route-time')).to_have_attribute('data-wait', '0')
@@ -523,6 +558,94 @@ def check_terminal_setup(p, lang):
     assert not finish.get('tests')
 
 
+def check_direct_menu(p, lang):
+    """Reproduce the 360px mistake in Direct Work, then fix it without accepting an answer."""
+    initial = state(p)
+    active = p.locator('.pc-window[data-active=true]')
+    go = p.locator('#mission-sidebar').get_by_test_id('quest-task-action')
+    go.click()
+    preview = active.locator('.cafe-preview')
+    expect(preview).to_be_visible()
+    inspect = preview.locator('.preview-investigation button')
+    expect(inspect).to_be_disabled()
+    preview.get_by_role('button', name='360px', exact=True).click()
+    expect(inspect).to_be_enabled()
+    inspect.click()
+    expect(inspect).to_have_count(0)
+    assert state(p)['gameplay']['inspected'] == [0]
+    go.click()
+    app = active.locator('.editor-app')
+    tabs = app.locator('.file-explorer button')
+    field = app.locator('textarea')
+    expect(field).to_be_visible()
+    expect(app.locator('.editor-file-tab')).to_contain_text('index.html')
+    heading = {'ko':'모노 카페', 'ja':'モノカフェ', 'zh':'莫诺咖啡馆', 'en':'Mono Cafe'}[lang]
+
+    def save_replacement(text):
+        handle = app.locator('.token-help button')
+        expect(handle).to_be_visible()
+        handle.click()
+        expect(field).to_be_focused()
+        prior = field.evaluate('el => el.value.slice(el.selectionStart, el.selectionEnd)')
+        p.keyboard.insert_text(text)
+        field.press('Control+s')
+        return prior
+
+    def check_labels():
+        labels = app.locator('.file-explorer, .token-help, .editor-file-tab, .editor-actions, .check-panel')
+        if lang != 'ko':
+            for text in labels.all_inner_texts():
+                assert not re.search('[가-힣]', text), (lang, text)
+        expect(app.locator('.file-explorer header span')).to_contain_text('2')
+        for node in [app.locator('.file-explorer header'), app.locator('.token-help')]:
+            assert node.evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1')
+
+    start = {'ko':'우리 동네 카페', 'ja':'街のカフェ', 'zh':'街角咖啡馆', 'en':'Our neighborhood cafe'}[lang]
+    assert save_replacement(heading) == start
+    expect(app.get_by_test_id('editor-menu-fit')).to_contain_text('style.css')
+    tabs.filter(has_text='style.css').click()
+    expect(app.locator('.editor-file-tab')).to_contain_text('style.css')
+    assert 'width: 960px' in field.input_value()
+    panel = app.get_by_test_id('editor-menu-fit')
+    expect(panel).to_contain_text('984px')
+    top = field.bounding_box()['y']
+    assert save_replacement('360px') == '960px'
+    root = initial['repo']['root']
+    p.wait_for_function("r => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).machines.local.files[r+'/style.css'].includes('width: 360px')", arg=root)
+    expect(panel).to_contain_text('312px')
+    expect(panel).to_contain_text('384px')
+    expect(panel).not_to_contain_text('984px')
+    expect(app.locator('.editor-actions button.primary-button')).to_be_enabled()
+    field.press('Control+Enter')
+    p.wait_for_function("() => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).tests?.checks.length >= 3")
+    checks = state(p)['tests']['checks']
+    assert checks[0]['passed'] and not checks[1]['passed'], checks
+    expect(app.locator('.check-result')).to_have_count(len(checks))
+    first = app.locator('.check-result').first
+    expect(first).to_have_attribute('data-check-index', '1')
+    expect(first.locator('small')).to_be_in_viewport(ratio=0.95)
+    check_labels()
+    p.screenshot(path=str(out / f'{lang}-direct-wrong.png'), animations='disabled')
+    assert state(p)['credits'] == initial['credits'] and not state(p)['completed']
+    assert abs(field.bounding_box()['y'] - top) <= 1
+    tabs.filter(has_text='index.html').click()
+    expect(field).to_have_value(re.compile(heading))
+    tabs.filter(has_text='style.css').click()
+    assert 'width: 360px' in field.input_value()
+    assert save_replacement('min(100%, 1000px)') == '360px'
+    expect(panel).not_to_contain_text('384px')
+    expect(panel).to_have_attribute('data-fit', 'ready')
+    field.press('Control+Enter')
+    p.wait_for_function("() => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).tests?.checks.every(c => c.passed)")
+    expect(app.locator('.check-result.passed')).to_have_count(len(checks))
+    expect(panel).to_have_attribute('data-fit', 'passed')
+    assert abs(field.bounding_box()['y'] - top) <= 1
+    check_labels()
+    p.screenshot(path=str(out / f'{lang}-direct-solved.png'), animations='disabled')
+    assert state(p)['credits'] == initial['credits'] and not state(p)['completed']
+    assert 'min(100%, 1000px)' in state(p)['machines']['local']['files'][root+'/style.css']
+
+
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True)
     reports = []
@@ -530,6 +653,7 @@ with sync_playwright() as pw:
         for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP'), ('zh', 'zh-CN')]:
             c, p, errors = fresh_game(b, locale)
             check_terminal_setup(p, lang)
+            check_direct_menu(p, lang)
             assert not errors, (lang, 'terminal', errors)
             c.close()
             c, p, errors = fresh_game(b, locale)
@@ -1244,7 +1368,7 @@ with sync_playwright() as pw:
             reports.append({'language': lang, 'cafeChapters': 3, 'customersServed': 3,
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
-                'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'manualTerminalSetup': True, 'alternateCssMeasured': True,
+                'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'manualTerminalSetup': True, 'directMenuMeasurementsAndRecovery': True, 'alternateCssMeasured': True,
                 'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
                 'starterRetainsFault': True, 'counterOneVariableComparison': True,
                 'kitchenTraceHasNoSideEffects': True, 'kitchenSingleLiveTicket': True,
@@ -1256,7 +1380,7 @@ with sync_playwright() as pw:
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
-                'contextCuesAndProgress': True, 'dayAndNightRush': not demo,
+                'contextCuesAndProgress': True, 'dayAndNightRush': not demo, 'paperOrderCannotGrantStamp': not demo,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,
                 'mapCardsAndSelection': not demo, 'errors': errors, 'functionalTestOnly': True})
             c.close()

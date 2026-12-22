@@ -5,6 +5,7 @@ import {CAREER_JOBS} from './career-content.ts';
 import {careerRoot} from './career.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {cafeReturns,deliveredWork,runCafeReturn,deliveredStartFiles} from './neighborhood-followthrough.ts';
+import {CAFE_GUESTS,guestRequest,serveGuest} from './cafe-guests.ts';
 import {authoredStartFiles,validateAuthoredRelease,buildAuthoredHtml} from './release-authored.ts';
 import {releaseFiles,releaseFresh,releasePublishedFresh} from './release.ts';
 import {readSave} from './save.ts';
@@ -108,4 +109,42 @@ test('CR-10 all districts appear in a full starter, and the player can curate an
  assert.equal(unearned.gameplay.career.release.started,false);
  delete state.machines.local.files[careerRoot('bakery-price')+'/pricing.json'];
  assert.equal(act(state,{...start,selectedJobs}).gameplay.career.release.started,false);
+});
+
+test('café guests can be served with configuration and alternative JS, without automatic rewards',()=>{
+ for(const js of [false,true]){
+  let state=delivered(opened(),'bakery-price',js?'function solve(input) { const n = input.quantity; return (n - n % 6) / 6 * 10000 + (n % 6) * 1800; }':undefined);
+  state=delivered(state,'library-loans',js?'function solve(input) { return input.overdueDays === 0 && input.requested <= 3 - input.borrowed; }':undefined);
+  const before=JSON.stringify(state);
+  const works=cafeReturns(state);
+  assert.equal(works.length,2);
+  for(const [index,work] of works.entries()){
+   assert.equal(guestRequest(work.job.id,-1),null);
+   assert.equal(guestRequest(work.job.id,CAFE_GUESTS),null);
+   for(let round=0;round<CAFE_GUESTS;round++){
+    const request=guestRequest(work.job.id,round)!;
+    const goal=(index===0?[6,7,5]:[1,3,2])[round];
+    for(const count of [0,NaN,1.1,request.max+1]){
+     assert.equal(serveGuest(work,round,count).decision,'unavailable');
+    }
+    for(let n=1;n<=request.max;n++){
+     const result=serveGuest(work,round,n);
+     assert.equal(result.decision,n===goal?'served':n>goal?'over':'room');
+     const price=[0,1800,3600,5400,7200,9000,10000,11800,13600][n];
+     assert.equal(result.actual,index===0?price:n<=goal);
+     assert.equal(result.remaining,index===0?[10500,12200,9400][round]-price:goal-n);
+    }
+   }
+  }
+  assert.equal(JSON.stringify(state),before);
+ }
+});
+
+test('damaged deliveries, impossible tables and non-clients cannot earn a guest reaction',()=>{
+ const work=cafeReturns(delivered(opened(),'bakery-price'))[0];
+ assert.equal(guestRequest('clinic-form',0),null);
+ assert.equal(guestRequest('bakery-price',1.5),null);
+ assert.equal(runCafeReturn(work,4,4),null);
+ assert.equal(serveGuest({...work,files:{}},0,6).decision,'unavailable');
+ assert.equal(serveGuest(work,Infinity,4).decision,'unavailable');
 });

@@ -1,0 +1,63 @@
+.changes {
+ display: inline-flex;
+ gap: 3px;
+ align-items: center;
+ white-space: nowrap;
+}
+.guide.guide {
+ display: grid;
+ grid-template-columns: max-content minmax(0, 1fr);
+ gap: 12px;
+ padding: 8px 12px;
+ align-items: center;
+ container-type: inline-size;
+}
+.guide.guide button { margin: 0; align-self: center; max-width: 165px; line-height: 1.4; }
+.note {
+ display: block;
+ align-content: center;
+ min-width: 0;
+ min-height: 52px;
+ color: #d2dfeb;
+ font-size: 13px;
+ line-height: 17px;
+ word-break: normal;
+ overflow-wrap: anywhere;
+}
+.note b { color: #ffebbf; font-family: var(--mono); white-space: nowrap; }
+.note[data-fit="ready"], .note[data-fit="passed"] { color: #a5f0c7; }
+@container (max-width: 620px) {
+ .note { font-size: 12px; min-height: 68px; }
+}
+@container (max-width: 460px) {
+ .guide.guide button { grid-column: 1 / -1; justify-self: start; min-height: 34px; }
+ .note { grid-column: 1 / -1; min-height: 68px; }
+ .note b { white-space: normal; }
+}
+.workspace {
+ container: project-editor / size;
+}
+.toolbar { display: flex; flex-shrink: 0; flex-wrap: wrap; }
+.toolbar :global(.editor-file-tab) { flex: 1 0 auto; min-width: 0; height: auto; min-height: 40px; }
+.toolbar :global(.editor-utility) { padding-block: 4px; background: #172735; border-color: #2a3e4d; }
+.workspace:global(.editor-main) > :global(.check-panel) { min-height: 110px; max-height: 142px; flex: 0 1 142px; }
+.workspace > :global(.check-panel) > header { padding-block: 9px; }
+@container project-editor (max-width: 870px) {
+ .toolbar :global(.editor-utility) > span { display: none; }
+}
+@container project-editor (max-height: 525px) {
+ .workspace > :global(.editor-breadcrumb) { display: none; }
+ .workspace:global(.editor-main) > :global(.editor-actions) { padding-block: 5px; }
+ .workspace > :global(.check-panel) > header { padding-block: 5px; }
+}
+@container project-editor (max-width: 575px) {
+ .workspace:global(.editor-main) > :global(.editor-actions) > span { display: none; }
+ .toolbar :global(.editor-utility) { flex: 1 1 auto; }
+}
+@container project-editor (max-height: 450px) {
+ .workspace:global(.editor-main) > :global(.code-surface) { min-height: 125px; }
+ .workspace:global(.editor-main) > :global(.check-panel) { min-height: 100px; }
+ .workspace :global(.check-result) { padding-block: 5px; }
+ .guide.guide { padding-block: 4px; }
+ .note { min-height: 44px; }
+}

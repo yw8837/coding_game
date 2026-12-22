@@ -1,5 +1,6 @@
 import {projectFiles,type Action,type GameState} from './engine.ts';
 import {coachRepair,type CoachStage} from './coach.ts';
+import {menuSelection} from './menu-selection.ts';
 import {inlineBackendTarget} from './cafe-backend.ts';
 
 export type CoachEdit='sign'|'size'|'rule'|'route'|'keep';
@@ -49,8 +50,6 @@ export function coachDraftEdit(state:GameState,stage:CoachStage,draft:string):Ex
 // Capture the prefix separately so an empty value has a precise insertion point.
 // The starter declarations are single-line. Never select a neighboring statement.
 const repairTargets:Partial<Record<CoachStage,RegExp>>={
- sign:/(<h1\b[^>]*>)([^<]*)<\/h1>/i,
- size:/(\.menu-grid\s*\{(?:[^{}]*?;)?\s*width\s*:[ \t]*)([^;{}\r\n]*)/,
  rule:/(\breturn\b[ \t]*)([^;}\r\n]*)/,
  route:/^(MENU_PATH[ \t]*=[ \t]*)([^#\r\n]*)/m,
  keep:/^(SAVE_ORDERS[ \t]*=[ \t]*)([^#\r\n]*)/m,
@@ -58,6 +57,7 @@ const repairTargets:Partial<Record<CoachStage,RegExp>>={
 
 /** Select existing source or put the caret in the blank. Never write a solution. */
 export function coachRepairSelection(stage:CoachStage,source:string):[number,number]|null {
+ if(stage==='sign'||stage==='size')return menuSelection(stage==='sign'?'heading':'width',source);
  // Point at the code that actually controls the request, including inline alternatives.
  const match=inlineBackendTarget(stage,source)??repairTargets[stage]?.exec(source);
  if(!match)return null;

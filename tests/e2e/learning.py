@@ -51,6 +51,84 @@ def open_contracts(p, lang):
     return p.locator('.pc-window[data-active=true]')
 
 
+def visit_repair(p,w,lang,name):
+    """Serve all guests with the delivered files. No default solution or extra credits."""
+    previous=state(p)
+    w.get_by_test_id('career-cafe-return').click()
+    view=w.get_by_test_id('cafe-return')
+    get=view.get_by_test_id
+    expect(view).to_be_visible()
+    expect(get('cafe-return-'+name)).to_have_attribute('aria-pressed','true')
+    if name=='bakery-price':
+        rounds=[[(5,9000,'room'),(8,13600,'over'),(6,10000,'served')],
+                [(6,10000,'room'),(7,11800,'served')],[(6,10000,'over'),(5,9000,'served')]]
+    else:
+        rounds=[[(2,False,'over'),(1,True,'served')],[(1,True,'room'),(3,True,'served')],
+                [(3,False,'over'),(2,True,'served')]]
+    for i,trials in enumerate(rounds):
+        expect(get('cafe-return-run')).to_be_disabled()
+        expect(get('cafe-return-amount')).to_have_value('0')
+        expect(get('cafe-return-next')).to_have_count(0)
+        if i:
+            expect(get('cafe-return-amount')).to_be_focused()
+        for amount,expected,decision in trials:
+            get('cafe-return-amount').select_option(str(amount))
+            result=get('cafe-return-result')
+            assert result.get_attribute('data-outcome') is None
+            get('cafe-return-run').click()
+            expect(result).to_have_attribute('data-outcome',str(expected).lower())
+            expect(result).to_have_attribute('data-decision',decision)
+            expect(get('cafe-return-next')).to_have_count(int(decision=='served'))
+            if lang!='ko':
+                assert not re.search('[가-힣]',view.inner_text())
+            if i==0 and decision!='room':
+                p.screenshot(path=str(out/f'{lang}-visit-{name}-{decision}.png'),animations='disabled')
+        if i<2:
+            get('cafe-return-next').click()
+    expect(get('cafe-return-done')).to_be_visible()
+    get('cafe-return-next').click()
+    expect(get('cafe-return-run')).to_be_disabled()
+    get('cafe-return-skip').click()
+    after=state(p)
+    assert after['credits']==previous['credits'] and after['gameplay']['career']==previous['gameplay']['career']
+    assert after['machines']['local']['files']==previous['machines']['local']['files']
+
+
+def try_follow_up(p, w, lang, name):
+    """A client invitation switches to the right workspace without accepting or solving it."""
+    job, kind = ('bakery-receipts', 'ops') if name=='bakery-price' else ('stock', 'lab')
+    invite = w.get_by_test_id('client-request')
+    expect(invite).to_have_attribute('data-client-job',job)
+    expect(invite).to_have_attribute('data-status','new')
+    title = invite.locator('strong').inner_text()
+    assert title.strip()
+    if lang!='ko':
+        assert not re.search('[가-힣]',invite.inner_text())
+    before = state(p)
+    invite.scroll_into_view_if_needed()
+    p.screenshot(path=str(out/f'{lang}-client-{name}.png'),animations='disabled')
+    invite.get_by_role('button').click()
+    guide = p.locator('[data-testid=context-work-guide]:visible').first
+    expect(guide).to_have_attribute('data-work-kind',kind)
+    expect(guide).to_have_attribute('data-work-id',job)
+    expect(guide).to_contain_text(title)
+    expect(p.get_by_test_id('progress-moment')).to_have_count(0,timeout=1200)
+    if kind=='ops':
+        expect(w.get_by_test_id('ops-job-'+job)).to_have_attribute('aria-current','true')
+        expect(w.get_by_test_id('ops-accept')).to_be_enabled()
+    else:
+        expect(w.get_by_test_id('lab-job-'+job)).to_be_visible()
+    p.screenshot(path=str(out/f'{lang}-client-work-{name}.png'),animations='disabled')
+    p.locator('.pc-taskbar').get_by_role('button',name=locales[lang][1],exact=True).click()
+    expect(w.get_by_test_id('career-payoff')).to_be_visible()
+    expect(w.get_by_test_id('client-request')).to_have_attribute('data-client-job',job)
+    after = state(p)
+    assert after['credits']==before['credits']
+    for key in ('career','ops','lab'):
+        assert after['gameplay'].get(key)==before['gameplay'].get(key),key
+    assert after['machines']['local']['files']==before['machines']['local']['files']
+
+
 def inspect(p,w,lang,name,index):
     get=w.get_by_test_id
     entry=get('career-job-'+name)
@@ -606,6 +684,10 @@ with sync_playwright() as pw:
                     expect(stamps.locator('[data-filled=true]')).to_have_count(earned if earned<4 else 0)
                 if index in (0,2,3,5,15):
                     p.screenshot(path=str(out/f'{lang}-district-after-{index+1}.png'),animations='disabled')
+                if name in ('bakery-price','florist-stock'):
+                    try_follow_up(p,w,lang,name)
+                if name in ('bakery-price','library-loans'):
+                    visit_repair(p,w,lang,name)
             before_release=state(p)
             (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
             publish(p,w,lang)
@@ -616,7 +698,7 @@ with sync_playwright() as pw:
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
-                districtGoalSeparatesOptionalWork=True,visibleCustomerReplyAndNextStep=True,pairingAndCssErrorRecovery=True,
+                districtGoalSeparatesOptionalWork=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

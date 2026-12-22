@@ -1,6 +1,6 @@
 import {CAREER_JOBS,type CareerJob} from './career-content.ts';
-import {evaluateCareer,bakeryRule,libraryRule} from './career-evaluation.ts';
-import {careerCodeModeSafe,runCareerCode} from './career-code.ts';
+import {evaluateCareer} from './career-evaluation.ts';
+import {tryShop} from './shop-trials.ts';
 import {authoredStartFiles,type AuthoredFormat,type AuthoredLanguage} from './release-authored.ts';
 import {localizedCopy} from './zh.ts';
 
@@ -21,17 +21,16 @@ export function cafeReturns(state:Host):DeliveredWork[]{
  return deliveredWork(state,['bakery-price','library-loans']).sort((a,b)=>state.gameplay.career.completed.indexOf(a.job.id)-state.gameplay.career.completed.indexOf(b.job.id));
 }
 
-/** Reuse the repaired rule in a new café order/table scenario, inside the existing interpreter. */
-export function runCafeReturn(work:DeliveredWork,amount:number):number|boolean|null{
- if(!Number.isInteger(amount)||amount<1||amount>8||!evaluateCareer(work.job.id,work.files).passed)return null;
+/** Read a completed client's actual rule with the same interpreter as the shop.
+ * No state is written and a new café order can never confer proof or a reward. */
+export function runCafeReturn(work:DeliveredWork,amount:number,occupied=2):number|boolean|null{
+ if(!Number.isInteger(amount)||amount<1||amount>8||!Number.isInteger(occupied)||occupied<0||occupied>3)return null;
  const id=work.job.id;
- if(id!=='bakery-price'&&id!=='library-loans')return null;
- if(careerCodeModeSafe(work.files)==='javascript'){
-  const input=id==='bakery-price'?{quantity:amount}:{borrowed:2,requested:amount,overdueDays:0};
-  const run=runCareerCode(id,work.files['solution.js']??'',JSON.stringify(input));
-  return !run.error&&(typeof run.actual==='number'||typeof run.actual==='boolean')?run.actual:null;
- }
- try{return id==='bakery-price'?bakeryRule(work.files).total(amount):libraryRule(work.files)(2,amount,0);}catch{return null;}
+ if((id!=='bakery-price'&&id!=='library-loans')||!evaluateCareer(id,work.files).passed)return null;
+ const trial=tryShop(id==='bakery-price'?{id,input:{quantity:amount}}:{id,input:{borrowed:occupied,requested:amount,overdueDays:0}},work.files);
+ if(!trial)return null;
+ if(id==='library-loans')return typeof trial.actual==='boolean'?trial.actual:null;
+ return typeof trial.actual==='number'&&Number.isFinite(trial.actual)?trial.actual:null;
 }
 
 export const PORTFOLIO_LIMIT=12;

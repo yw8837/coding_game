@@ -51,6 +51,36 @@ export function shiftIds(id:RushId):ShiftId[]{
  return [id];
 }
 
+type RankedTicket=Ticket&{score:number};
+
+/** One clock for real runs and private order experiments. */
+function dispatchShift(key:ShiftId,tickets:readonly RankedTicket[]):ShiftResult{
+ let ready=0,courierBack=0;
+ const singleCourier=nightShift(key);
+ const served=tickets.map(item=>{
+  const start=ready;
+  ready+=item.cups;
+  // Brewing and delivery run independently. Only the rider has to return.
+  const departure=singleCourier?Math.max(ready,courierBack):ready;
+  const arrival=departure+item.walk;
+  if(singleCourier)courierBack=arrival+item.walk;
+  return {...item,start,ready,departure,arrival,onTime:arrival<=item.due};
+ });
+ return {id:key,served,onTime:served.filter(x=>x.onTime).length,
+  wait:served.reduce((n,x)=>n+x.arrival,0),target:SHIFTS[key].target};
+}
+
+/** An experimental order only changes the board. It is never a saved rule
+ * and cannot be submitted to the campaign action that issues a stamp. */
+export function tryRushMove(result:ShiftResult,stop:Stop,direction:-1|1):ShiftResult{
+ const index=result.served.findIndex(item=>item.stop===stop);
+ const next=index+direction;
+ if(index<0||next<0||next>=result.served.length||Math.abs(direction)!==1)return result;
+ const queue=result.served.slice();
+ [queue[index],queue[next]]=[queue[next],queue[index]];
+ return dispatchShift(result.id,queue);
+}
+
 /** One editable expression, evaluated only in the existing bounded teaching interpreter. */
 export function runRush(id:RushId,source:string):RushResult{
  const error=(problem:RushProblem):RushResult=>({run:null,problem});
@@ -67,7 +97,7 @@ export function runRush(id:RushId,source:string):RushResult{
  let count=0,onTime=0,wait=0,target=0;
  for(const key of shiftIds(id)){
   const shift=SHIFTS[key];
-  const ranked:(Ticket&{score:number})[]=[];
+  const ranked:RankedTicket[]=[];
   for(const ticket of shift.tickets){
    const {cups,due,walk}=ticket;
    const answer=runCode(program,{cups,due,walk});
@@ -81,18 +111,8 @@ export function runRush(id:RushId,source:string):RushResult{
    ranked.push({...ticket,score:answer.value});
   }
   // Stable sort preserves the order on the ticket rail for equal scores.
-  let ready=0,courierBack=0;
-  const singleCourier=nightShift(key);
-  const served=ranked.sort((a,b)=>a.score-b.score).map(item=>{
-   const start=ready;
-   ready+=item.cups;
-   // Brewing and delivery run independently. Only the rider has to return.
-   const departure=singleCourier?Math.max(ready,courierBack):ready;
-   const arrival=departure+item.walk;
-   if(singleCourier)courierBack=arrival+item.walk;
-   return {...item,start,ready,departure,arrival,onTime:arrival<=item.due};
-  });
-  const result={id:key,served,onTime:served.filter(x=>x.onTime).length,wait:served.reduce((n,x)=>n+x.arrival,0),target:shift.target};
+  const result=dispatchShift(key,ranked.sort((a,b)=>a.score-b.score));
+  const {served}=result;
   shifts.push(result);
   count+=served.length;onTime+=result.onTime;wait+=result.wait;target+=result.target;
  }
