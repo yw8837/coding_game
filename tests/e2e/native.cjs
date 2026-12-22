@@ -42,7 +42,23 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
  if(!await active().getByRole('button',{name:'프로젝트 복사',exact:true}).isVisible())await follow();
  for(const name of ['프로젝트 복사','준비물 받기','미리보기 켜기'])await active().getByRole('button',{name,exact:true}).click();
  await follow();await active().getByRole('button',{name:'360px',exact:true}).click();await active().getByRole('button',{name:'문제 확인 · 파일 고치기',exact:true}).click();
- for(const [file,answer] of [['index.html','모노 카페'],['style.css','100%']]){await follow();await active().locator('.file-explorer button').filter({has:page.getByText(file,{exact:true})}).click();await active().getByRole('button',{name:'고칠 글자 찾기',exact:true}).click();await page.keyboard.insertText(answer);}
+ const firstEdits=[
+  ['index.html','간판 글자 선택','우리 동네 카페','모노 카페'],
+  ['style.css','너비 값 선택','960px','100%'],
+ ];
+ for(const [file,label,original,answer] of firstEdits){
+  await follow();
+  const editor=active().locator('.editor-app');
+  await editor.locator('.file-explorer button').filter({has:page.getByText(file,{exact:true})}).click();
+  await editor.getByRole('button',{name:label,exact:true}).click();
+  const field=editor.locator('textarea');
+  assert.deepEqual(await field.evaluate(el=>({
+   focused:document.activeElement===el,selected:el.value.slice(el.selectionStart,el.selectionEnd),
+  })),{focused:true,selected:original},file);
+  await page.keyboard.insertText(answer);
+  assert.ok((await field.inputValue()).includes(answer),file);
+ }
+ report.nativeMenuSelections=firstEdits.length;
  await active().getByRole('button',{name:'검사 실행',exact:true}).click();
  await until(async()=>!!(await read()).tests?.checks.every(c=>c.passed),true);report.nativeIframeLayoutChecks=true;
  for(let i=0;i<3;i++){await follow();await active().locator('.terminal-form input').press('Enter');}
