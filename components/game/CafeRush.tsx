@@ -6,7 +6,7 @@ import {localizedCopy} from '@/lib/game/zh';
 import {useLanguage,type Language} from '@/lib/game/i18n';
 import {calculateTotal} from '@/lib/game/engine';
 import {effectiveLoadout,loadoutItem} from '@/lib/game/progression';
-import {DAY_RUSH_IDS,NIGHT_RUSH_IDS,RUSH_RULE_LIMIT,SHIFTS,nightShift,runRush,rushBest,rushFocus,rushOpen,rushOpportunity,rushRecord,shiftIds,type RushBook,type RushId,type RushProblem,type RushRun,type ShiftResult,type Stop} from '@/lib/game/cafe-rush';
+import {DAY_RUSH_IDS,NIGHT_RUSH_IDS,RUSH_RULE_LIMIT,shiftPlan,nightShift,runRush,rushBest,rushFocus,rushOpen,rushOpportunity,rushRecord,shiftIds,type RushBook,type RushId,type RushProblem,type RushRun,type ShiftResult,type Stop} from '@/lib/game/cafe-rush';
 import {rushProblems,shiftBriefs,shiftHints,shiftNames,stopNames} from '@/lib/game/cafe-rush-copy';
 import type {GameProps} from './types';
 import {playGameFeedback} from './useGameFeedback';
@@ -14,6 +14,8 @@ import {RushRecord,RushTrace} from './RushFeedback';
 import {LastLight} from './LastLight';
 import {BusStop} from './BusStop';
 import {RushPickup} from './RushPickup';
+import {WeekendBoard,WeekendOvertime} from './WeekendShows';
+import {WEEKEND_LIMIT} from '@/lib/game/cafe-weekend';
 import styles from './CafeRush.module.css';
 
 const stopIcon={bookshop:BookOpen,bus:Bus,flowers:Flower2,clinic:Hospital,museum:Landmark,bakery:Croissant};
@@ -32,9 +34,11 @@ export function RushInvite({book,onOpen}:{book?:RushBook;onOpen:()=>void}){
  const nightCount=nights.filter(x=>x.best).length;
  const active=nights.length?nights:stamps;
  const done=active.filter(x=>x.best).length;
- const stars=[...stamps,...nights].filter(x=>x.best?.perfect).length;
- const invite=nightCount===4
-  ?tr('최단 대기 기록','Shortest waits','最短記録','最短等待记录')+' · ★ '+stars+' / 8'
+ const shows=useMemo(()=>nightCount===4?rushBest(book,'weekend'):null,[nightCount,book]);
+ const stars=[...stamps,...nights].filter(x=>x.best?.perfect).length+Number(!!shows?.perfect);
+ const invite=nightCount===4&&!shows
+  ?tr('새 부탁 · 낮과 밤 공연에 14건 배달','New · 14 orders for two shows a day','新着・昼と夜の公演に14件を配達','新委托 · 日场和夜场共 14 单')
+  :shows?tr('최단 대기 기록','Shortest waits','最短記録','最短等待记录')+' · ★ '+stars+' / 9'
   :nights.length?tr('야간 배달 · 배달원 한 명','Night deliveries · One courier','夜の配達・配達員1人','夜间配送 · 一名配送员')
   :tr('선택 도전 · 코드 한 줄로 주문 순서 바꾸기','Optional · Set the queue with one line of code','寄り道・コード1行で注文の順番を変えよう','可选挑战 · 用一行代码调整订单顺序');
  return <button type="button" className={styles.invite} data-night={nights.length>0} data-testid="rush-open" onClick={onOpen}>
@@ -63,7 +67,7 @@ function TicketRail({result,lang,focus,onPick}:{result:ShiftResult;lang:Language
    <span>walk<small>{tr('배달','on foot','配達','配送')}</small></span>
    <span>{tr('점수','Score','点数','分数')}</span>
   </div>
-  {SHIFTS[result.id].tickets.map(ticket=>{
+  {shiftPlan(result.id).tickets.map(ticket=>{
    const Icon=stopIcon[ticket.stop];
    const score=result.served.find(item=>item.stop===ticket.stop)!.score;
    return <button type="button" className={styles.ticket} key={ticket.stop}
@@ -136,7 +140,10 @@ function initialShift(book?:RushBook):RushId{
  const day=stampBook(book),first=day.find(item=>!item.best);
  if(first)return first.id;
  const night=stampBook(book,true);
- return night.find(item=>!item.best)?.id??[...day,...night].find(item=>!item.best?.perfect)?.id??'night';
+ const pending=night.find(item=>!item.best);
+ if(pending)return pending.id;
+ if(!rushBest(book,'weekend')?.perfect)return 'weekend';
+ return [...day,...night].find(item=>!item.best?.perfect)?.id??'weekend';
 }
 export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'onAction'>&{onBack:()=>void;muted?:boolean}){
  const lang=useLanguage(),tr=phrases(lang),book=state.gameplay.career.rush;
@@ -146,13 +153,14 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
  const [tab,setTab]=useState(0),[picked,setPicked]=useState<Stop>();
  const [error,setError]=useState<RushProblem|null>(null);
  const input=useRef<HTMLInputElement>(null);
- const isNight=nightShift(id),finale=isNight?'night':'day';
+ const weekend=id==='weekend',isNight=nightShift(id),finale=isNight?'night':'day';
  const day=useMemo(()=>stampBook(book),[book]);
  const finished=!!day[3].best;
  const nights=useMemo(()=>finished?stampBook(book,true):[],[book,finished]);
  const scorebook=isNight?nights:day;
  const canFinish=scorebook.slice(0,3).every(item=>item.best);
- const best=scorebook.find(item=>item.id===id)?.best;
+ const weekendBest=useMemo(()=>nights[3]?.best?rushBest(book,'weekend'):null,[book,nights]);
+ const best=weekend?weekendBest:scorebook.find(item=>item.id===id)?.best;
  const hasStamp=day.some(item=>item.best);
  const music=loadoutItem('bgm',finished?'last-stop':'window-seat')!;
  const loadout=effectiveLoadout(state),equipped=loadout.bgm===music.id;
@@ -165,7 +173,7 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
  const focus=rushFocus(shift,turn?.prior.shifts[tab],picked);
  const bus=shift.id==='bus'||shift.id==='last-bus'?shift.served.find(order=>order.stop==='bus'):undefined;
  const showRecord=!dirty&&!error&&turn?.record;
- const next=scorebook.find(entry=>!entry.best)?.id;
+ const next=weekend?undefined:scorebook.find(entry=>!entry.best)?.id;
  const source=state.repo?.deployed.files['app.js'];
  const total=useMemo(()=>receiptTotal(source,shift),[source,shift]);
  const select=(target:RushId)=>{
@@ -173,6 +181,7 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
   input.current?.focus();requestAnimationFrame(()=>input.current?.select());
  };
  const switchShift=()=>{
+  if(weekend){select('night');return;}
   const group=isNight?day:nights;
   select(group.find(item=>!item.best)?.id??group.find(item=>!item.best?.perfect)?.id??group[3].id);
  };
@@ -180,7 +189,9 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
  const serve=()=>{
   const result=runRush(id,draft);
   if(!result.run){setError(result.problem);playGameFeedback('retry');input.current?.focus();return;}
-  setError(null);setTab(Math.max(0,result.run.shifts.findIndex(s=>s.onTime!==s.served.length)));
+  const late=result.run.shifts.findIndex(s=>s.onTime!==s.served.length);
+  const improve=weekend?result.run.shifts.findIndex(s=>s.wait>s.target):0;
+  setError(null);setTab(late>=0?late:Math.max(0,improve));
   const record=rushRecord(result.run,best);
   setTurn(previous=>({number:(previous?.number??0)+1,prior:run,record}));
   setPicked(undefined);
@@ -188,23 +199,28 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
   playGameFeedback(record?'reward':result.run.passed?'success':'eval-pulse');
  };
  const waiting=tr('대기 합','Total wait','待ち時間の合計','总等待');
- return <section className={styles.game} data-testid="cafe-rush" data-shift={id} data-night={isNight} data-no-translate>
+ return <section className={styles.game} data-testid="cafe-rush" data-shift={id} data-night={nightShift(shift.id)} data-no-translate>
   <header className={styles.title}>
    <button type="button" className={styles.back} onClick={onBack} data-testid="rush-back"><ArrowLeft size={16}/>{tr('지도','Map','地図','地图')}</button>
-   <h2>{isNight?tr('카페 야간 배달','Night deliveries','カフェの夜間配達','咖啡馆夜间配送'):tr('카페 피크타임','Café rush hour','カフェのピークタイム','咖啡馆高峰时段')}</h2>
+   <h2>{weekend?shiftNames.weekend[lang]:isNight?tr('카페 야간 배달','Night deliveries','カフェの夜間配達','咖啡馆夜间配送'):tr('카페 피크타임','Café rush hour','カフェのピークタイム','咖啡馆高峰时段')}</h2>
    {finished&&<button type="button" className={styles.switcher} data-testid="rush-switch" onClick={switchShift}>{isNight?tr('낮 영업','Day shifts','昼の営業','白天营业'):tr('야간 배달','Night deliveries','夜の配達','夜间配送')}<ArrowRight size={14} aria-hidden="true"/></button>}
    {hasStamp?<button className={styles.record} type="button" disabled={equipped} data-testid="rush-music" data-track={music.id} aria-pressed={equipped}
     onClick={()=>onAction({type:'equip-loadout',slot:'bgm',id:music.id})}>
     <Music size={14} aria-hidden="true"/>{music.name[lang]} · {equipped?(muted?tr('장착됨 · 음소거 중','Equipped · muted','装備中・消音','已装备 · 静音'):tr('장착 중','Equipped','装備中','已装备')):tr('배경음악으로','Use as BGM','BGMに設定','设为背景音乐')}
    </button>:<span><Music size={14}/>{tr('첫 성공 보상 · 창가 자리','First clear · Window Seat','初クリア報酬・窓際の席','首次通关奖励 · 靠窗的座位')}</span>}
   </header>
-  <nav className={styles.shifts} aria-label={tr('영업 시간대','Shifts','時間帯','班次')}>
+  {!weekend&&<nav className={styles.shifts} aria-label={tr('영업 시간대','Shifts','時間帯','班次')}>
    {scorebook.map(item=><button key={item.id} type="button" data-testid={'rush-shift-'+item.id} aria-pressed={id===item.id} disabled={item.id===finale&&!canFinish} onClick={()=>select(item.id)}>
     {item.id===finale&&!canFinish?<Lock size={13}/>:item.best?.perfect?<Star size={14}/>:item.best?<Check size={14}/>:null}{shiftNames[item.id][lang]}
    </button>)}
-  </nav>
+  </nav>}
   <p className={styles.brief}>{isNight&&<strong data-testid="rush-courier">{tr('한 잔에 1분. 배달원은 한 명이라 카페에 돌아와야 다음 주문을 가져가요.','One minute per cup. Your only courier must come back for the next order.','1杯に1分。配達員は1人。戻ってから次の注文を運びます。','每杯用时 1 分钟。只有一名配送员，返回咖啡馆后才能送下一单。')}{' '}</strong>}
-   {shiftBriefs[id][lang]} {!isNight&&!canFinish&&<small>{tr('세 시간대를 모두 성공하면 하루 영업이 열려요.','Clear three shifts to unlock All day.','3つの時間帯をクリアすると一日通しが解放。','完成三个班次后解锁全天营业。')}</small>}</p>
+   {shiftBriefs[id][lang]} {weekend&&<strong data-testid="weekend-solo">{tr(
+    '낮에는 여러 명이 배달하고(solo = false), 밤에는 한 명이 왕복해요(solo = true).',
+    'By day, couriers work in parallel (solo = false). At night, one courier has to return (solo = true).',
+    '昼は同時に配達できて（solo = false）、夜は1人が往復するよ（solo = true）。',
+    '白天多人同时配送（solo = false），夜间只有一人往返（solo = true）。')}</strong>}
+   {!isNight&&!weekend&&!canFinish&&<small>{tr('세 시간대를 모두 성공하면 하루 영업이 열려요.','Clear three shifts to unlock All day.','3つの時間帯をクリアすると一日通しが解放。','完成三个班次后解锁全天营业。')}</small>}</p>
   <section className={styles.station}>
    <label htmlFor="rush-rule">{tr('작은 점수부터 만들어요. 동점은 접수 순서예요.','Lowest score goes first. Ties keep the original order.','点数の小さい順に作ります。同点なら受付順です。','分数越小越先做。同分按接单顺序。')}</label>
    <form onSubmit={e=>{e.preventDefault();serve();}}>
@@ -221,9 +237,13 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
     <button type="submit" data-testid="rush-run"><Play size={14} fill="currentColor"/>{tr('영업 시작','Run shift','営業開始','开始营业')}</button>
    </form>
    <div className={styles.tools}>
-    <span id="rush-explanation" role="status" data-testid="rush-state">{error?rushProblems[error][lang]:dirty?tr('초안 · 아래는 실행 전 결과예요.','Draft · Previous result below.','下書き・下は実行前の結果です。','草稿 · 下方为上次运行结果。')
-     :book?.[id]?tr('실행한 식 저장됨','Last run saved','実行した式を保存済み','已保存运行的表达式'):tr('0을 cups, due, walk로 계산한 식으로 바꿔 보세요.','Replace 0 with an expression using cups, due or walk.','0 を cups、due、walk を使った式に変えてみよう。','把 0 换成使用 cups、due 或 walk 的表达式。')}</span>
-    {isNight&&dayRule&&draft!==dayRule&&!dirty&&<button type="button" data-testid="rush-day-rule" onClick={()=>{change(dayRule);input.current?.focus();}}>
+    <span id="rush-explanation" role="status" data-testid="rush-state">{weekend&&error==='name'
+     ?tr('변수는 cups, due, walk, solo예요.','Use cups, due, walk or solo.','変数は cups、due、walk、solo です。','变量包括 cups、due、walk、solo。')
+     :error?rushProblems[error][lang]:dirty?tr('초안 · 아래는 실행 전 결과예요.','Draft · Previous result below.','下書き・下は実行前の結果です。','草稿 · 下方为上次运行结果。')
+     :book?.[id]?tr('실행한 식 저장됨','Last run saved','実行した式を保存済み','已保存运行的表达式')
+     :weekend?tr('solo가 바뀌면 점수도 달라질까요?','How should the score change with solo?','solo が変わると点数はどうなるかな？','solo 变化时，得分该怎么变？')
+     :tr('0을 cups, due, walk로 계산한 식으로 바꿔 보세요.','Replace 0 with an expression using cups, due or walk.','0 を cups、due、walk を使った式に変えてみよう。','把 0 换成使用 cups、due 或 walk 的表达式。')}</span>
+    {(isNight||weekend)&&dayRule&&draft!==dayRule&&!dirty&&<button type="button" data-testid="rush-day-rule" onClick={()=>{change(dayRule);input.current?.focus();}}>
      {tr('내 낮 영업 식 불러오기','Try my day rule','昼の式を呼び出す','载入我的白天规则')}
     </button>}
     {book?.[id]?.best&&book[id]?.best!==draft&&<button type="button" onClick={()=>change(book[id]!.best!)} data-testid="rush-recall">{tr('최고 기록 불러오기','Recall best','自己ベストを呼び出す','载入最佳记录')}</button>}
@@ -234,6 +254,7 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
     <p>{tr('배달에 2분이 걸리면 walk + 1은 3점이에요. 3점은 5점보다 먼저 만들어요.','For a two-minute walk, walk + 1 scores 3. A 3 goes before a 5.','配達に2分かかるなら walk + 1 は3点。5点の注文より先に作ります。','配送要 2 分钟，walk + 1 就是 3 分。3 分的单比 5 分的先做。')}</p>
     <p>{shiftHints[id][lang]}</p>
     {id==='day'&&<code>condition ? valueIfTrue : valueIfFalse</code>}
+    {weekend&&<code>solo ? {tr('밤 점수식','night score','夜の点数式','夜间计分式')} : {tr('낮 점수식','day score','昼の点数式','白天计分式')}</code>}
    </details>
   </section>
   <div className={styles.outcome} data-bus={!!bus}>
@@ -241,7 +262,7 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
     <div className={styles.result} data-testid="rush-result" data-passed={run.passed} data-perfect={run.perfect} aria-live="polite">
      {dirty&&<small>{tr('이전 결과','Previous run','前回の結果','上次结果')}</small>}
      <b className={styles.tally} key={turn?.number} data-scored={!!turn&&!dirty}>{tr('제시간에 도착','On time','時間内','准时')} {run.onTime} / {run.count}</b>
-     <span>{waiting} <strong>{run.wait}</strong> {tr('분','min','分','分钟')}</span>
+     <span>{waiting} <strong>{run.wait}</strong>{weekend&&' / '+WEEKEND_LIMIT} {tr('분','min','分','分钟')}</span>
      {best&&<span data-testid="rush-best">{tr('최고','Best','自己ベスト','最佳')} {best.wait} · <Star size={12} aria-label={tr('최단','Optimal','最短','最短')}/>{run.target}</span>}
      {showRecord&&<RushRecord key={'stamp-'+turn?.number} record={showRecord} perfect={run.perfect} lang={lang}/>}
      {run.passed&&!dirty&&(next&&next!==id?<button type="button" data-testid="rush-next" onClick={()=>select(next)}>{shiftNames[next][lang]}<ArrowRight size={14}/></button>:<button type="button" data-testid="rush-done" onClick={onBack}>{tr('동네로','Back to town','まちへ','回到街区')}<ArrowRight size={14}/></button>)}
@@ -249,7 +270,10 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
     {id===finale&&<nav className={styles.summary} aria-label={tr('시간대별 결과','Results by shift','時間帯別の結果','各班次结果')}>
      {shiftIds(finale).map((key,i)=><button key={key} type="button" aria-pressed={tab===i} onClick={()=>{setTab(i);setPicked(undefined);}}>{shiftNames[key][lang]} {run.shifts[i].onTime}/{run.shifts[i].served.length}</button>)}
     </nav>}
-    <ShiftNote run={run} result={shift} lang={lang}/>
+    {weekend&&<WeekendBoard lang={lang} tab={tab} run={run} stop={focus.ticket.stop}
+     onSelect={(i,stop)=>{setTab(i);setPicked(stop);}}/>}
+    {weekend&&run.onTime===run.count&&!run.passed?<WeekendOvertime run={run} lang={lang}/>
+     :<ShiftNote run={run} result={shift} lang={lang}/>}
     {run.passed&&!dirty&&!finished&&id==='festival'&&canFinish&&<p className={styles.note}>{tr('다음 도전 · 식 하나로 13건을 모두 배달하면 새 음악이 열려요.','Next · Use one rule for all 13 orders to earn another track.','次の挑戦・1つの式で13件を配達すると新しいBGMが手に入ります。','下一关 · 用一个表达式送达全部 13 单，解锁新音乐。')}</p>}
     {isNight&&!canFinish&&<p className={styles.note}>{tr('세 번의 야간 배달을 마치면 밤샘 영업에 도전할 수 있어요.','Finish the three night shifts to unlock All night.','夜の依頼を3つこなすと一晩通しに挑戦できます。','完成三个夜间班次后即可挑战通宵营业。')}</p>}
    </div>
@@ -271,7 +295,13 @@ export function CafeRush({state,onAction,onBack,muted}:Pick<GameProps,'state'|'o
    {loadout.theme==='afterhours'?tr('마지막 불빛 · 적용 중','Last Light · Equipped','最後の灯り・設定中','最后一盏灯 · 使用中')
     :tr('12건 배달 완료 · ‘마지막 불빛’ 배경 쓰기','12 delivered · Use the Last Light wallpaper','12件配達完了・壁紙「最後の灯り」を使う','已送达 12 单 · 使用“最后一盏灯”壁纸')}
   </button>}
-  <RushTrace lang={lang} night={isNight} focus={focus} score={scoreLabel(focus.ticket.score,shift)} showReply={!!turn&&!dirty&&!error}/>
+  {nightComplete&&!weekend&&<button type="button" className={styles.bonus} data-testid="rush-weekend" onClick={()=>select('weekend')}>
+   {weekendBest?.perfect?<Star size={15} aria-hidden="true"/>:weekendBest?<Check size={15} aria-hidden="true"/>:null}
+   {weekendBest?shiftNames.weekend[lang]+' · '+weekendBest.wait+' '+tr('분','min','分','分钟')
+    :tr('지우의 새 부탁 · 주말 공연 14건','Jiwoo’s weekend gigs · 14 orders','ジウの新しい依頼・週末ライブ14件','智友的新委托 · 周末演出 14 单')}
+   <ArrowRight size={14} aria-hidden="true"/>
+  </button>}
+  <RushTrace lang={lang} night={nightShift(shift.id)} focus={focus} score={scoreLabel(focus.ticket.score,shift)} showReply={!!turn&&!dirty&&!error}/>
   <div className={styles.counter}>
    <TicketRail result={shift} lang={lang} focus={focus.ticket.stop} onPick={setPicked}/>
    <RushPickup onWrite={()=>input.current?.focus()} key={id+'-'+turn?.number+'-'+tab} result={shift} lang={lang} animate={!!turn} focus={focus.ticket.stop}/>

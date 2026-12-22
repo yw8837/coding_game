@@ -51,6 +51,17 @@ function upload(s:GameState,phase:number):Task|null{
  if(r.remote.id!==r.commits.at(-1)!.id)return shell('push',phase,'CatHub에 수정본 보내기','push는 내 기록을 CatHub로 보내요. 전송 뒤 브라우저에서 검토할 수 있어요.','git push');
  return null;
 }
+export function testFiles(file:string){
+ return step('test',3,'수정한 결과 검사하기','에디터의 검사 실행을 누르세요. 실패한 항목은 이유를 읽고 고친 뒤 다시 검사할 수 있어요.','editor',{file});
+}
+
+/** Measurements guide navigation only. Only a saved, explicitly checked solution can advance. */
+export function menuRepairTask(facts:{sign:boolean;size:boolean}):Task|null{
+ if(!facts.sign)return step('sign',2,'index.html에서 카페 이름 바꾸기','손님이 우리 가게를 알아볼 수 있도록 간판을 고쳐 주세요. 지우의 메시지와 index.html의 큰 제목을 비교해 보세요.','editor',{file:'index.html',find:'heading'});
+ if(!facts.size)return step('size',2,'style.css에서 메뉴 너비 고치기','휴대폰에서도 음료 세 개를 모두 볼 수 있어야 해요. style.css의 .menu-grid 너비를 살펴보고 작은 화면과 큰 화면에서 확인해 보세요.','editor',{file:'style.css',find:'width'});
+ return null;
+}
+
 export function currentTask(s:GameState,edition:import('./edition.ts').GameEdition='full'):Task{
  if(edition==='demo'&&isDemoCafeComplete(s)){
   const l=localizedCopy,c=s.gameplay.career,file=careerCodeModeSafe(careerFiles(s,DEMO_SAMPLE_JOB))==='javascript'?'solution.js':'pricing.json';
@@ -103,8 +114,7 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
  // Setup is complete; terminal users can keep their current folder and machine.
  // Source edits always target the local project, and upload restores its cwd.
  if(m<2&&!s.gameplay.inspected.includes(m))return step('inspect',2,m===0?'브라우저에서 고장 난 메뉴판 보기':'계산대에서 커피 3잔 담아 보기',m===0?'360px 버튼을 눌러 휴대폰 화면을 보세요. 이름과 잘린 메뉴를 확인한 뒤 문제 확인 버튼을 누르세요.':'수량의 + 버튼으로 3잔을 담아 보세요. 13,500원이 나오는지 확인하고 문제 확인 버튼을 누르세요.','browser',{url:'http://localhost:5173'});
- if(m===0&&!facts.sign)return step('sign',2,'index.html에서 카페 이름 바꾸기','손님이 우리 가게를 알아볼 수 있도록 간판을 고쳐 주세요. 지우의 메시지와 index.html의 큰 제목을 비교해 보세요.','editor',{file:'index.html',find:'heading'});
- if(m===0&&!facts.size)return step('size',2,'style.css에서 메뉴 너비 고치기','휴대폰에서도 음료 세 개를 모두 볼 수 있어야 해요. style.css의 .menu-grid 너비를 살펴보고 작은 화면과 큰 화면에서 확인해 보세요.','editor',{file:'style.css',find:'width'});
+ if(m===0){const repair=menuRepairTask(facts);if(repair)return repair;}
  // From the second request on, the player finds the file from the client's clue (no file name, no auto-open).
  if(m===1&&!facts.rule)return step('rule',2,'합계를 계산하는 코드 찾아 고치기','가격이나 잔 수가 달라져도 영수증 합계가 맞아야 해요. 컴퓨터 앱의 파일 설명으로 계산 담당 파일을 찾고 price와 quantity가 결과에 어떻게 쓰이는지 살펴보세요.','editor',{file:'app.js',find:'operator',discover:true});
  if(m===2&&!facts.route)return step('route',2,'주문 서버 코드에서 메뉴 주소 연결','손님이 요청한 주소에서 메뉴를 받을 수 있어야 해요. 메뉴와 주문을 맡은 서버 파일을 찾아 손님의 요청 주소와 MENU_PATH를 비교해 보세요.','editor',{file:'server.py',find:'route',discover:true});
@@ -128,7 +138,7 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
   if(!s.apiEvidence.menu||!s.apiEvidence.order||!s.orders.length)return step('api',3,!s.apiEvidence.menu?'API 앱에서 메뉴 요청 보내기':'API 앱에서 주문 한 건 보내기',!s.apiEvidence.menu?'메뉴 가져오기를 선택하고 전송을 누르세요. 200 OK는 메뉴를 받았다는 뜻이에요.':'주문 보내기를 선택하고 전송을 누르세요. 201 Created와 서버 주문 기록을 확인해 보세요.','api');
  }
  const tested=s.tests?.mission===m&&s.tests.hash===sourceHash(fs)&&s.tests.checks.length===MISSIONS[m].checkNames.length&&s.tests.checks.every(c=>c.passed);
- if(!tested)return step('test',3,'수정한 결과 검사하기','에디터의 검사 실행을 누르세요. 실패한 항목은 이유를 읽고 고친 뒤 다시 검사할 수 있어요.','editor',{file:MISSIONS[m].file});
+ if(!tested)return testFiles(MISSIONS[m].file);
  const transfer=upload(s,4);if(transfer)return transfer;
  const pr=r.pr;
  if(!pr||pr.commit.id!==r.remote.id||pr.status==='changes-requested')return step('review',4,'브라우저에서 검토 요청','CatHub의 PR 만들기 · 검토 요청을 누르세요. 지우에게 보낼 버전이 조건을 만족하는지 확인해요.','browser',{url:'https://cathub.dev/mono/menu-site?tab=pr'});

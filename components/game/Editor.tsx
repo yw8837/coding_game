@@ -30,10 +30,26 @@ function ProjectEditorView(props:GameProps){
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external mission transition selects its authored file while keeping manual file selection within that mission.
  useEffect(()=>setFile(MISSIONS[state.mission].file),[state.mission]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external editor-open request selects its requested file; local explorer choices remain independent.
- useEffect(()=>{if(props.editorTarget)setFile(props.editorTarget.file);},[props.editorTarget]);
+ useEffect(()=>{if(props.editorTarget&&props.editorTarget.focus!=='test')setFile(props.editorTarget.file);},[props.editorTarget]);
  const guide=state.mission===0&&state.accepted&&!state.completed.includes(0)&&(file==='style.css'||file==='index.html');
  const selection=guide?menuSelection(file==='style.css'?'width':'heading',content):task.file===file?taskSelection(task,content):null;
  const locate=()=>{if(selection)smart.current?.select(...selection);else smart.current?.select(0,0);};
+ const testButton=useRef<HTMLButtonElement>(null);
+ const lastRequest=useRef<GameProps['editorTarget']>(null);
+ const request=props.editorTarget;
+ const start=selection?.[0],end=selection?.[1];
+ useEffect(()=>{
+  if(!request?.focus||lastRequest.current===request||!state.repo)return;
+  if(request.focus==='test'){
+   if(!testButton.current)return;
+   testButton.current.focus();
+  }else{
+   if(file!==request.file||!smart.current)return;
+   smart.current.select(start??0,end??0);
+  }
+  // Recomputing the selection during typing must never grab the caret back.
+  lastRequest.current=request;
+ },[request,file,state.repo,start,end]);
  const checkPanel=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(checkPanel.current)checkPanel.current.scrollTop=0;},[state.tests]);
  const restoreFile=()=>smart.current?.replace(missionStarter(state,file)??content);
@@ -55,7 +71,7 @@ function ProjectEditorView(props:GameProps){
   .sort((a,b)=>Number(a.passed)-Number(b.passed)):[];
  const passed=!stale&&checks.length===MISSIONS[state.mission].checkNames.length&&checks.every(c=>c.passed);
  return localizeUI(<div className="editor-app">
-  <aside className="file-explorer">
+  <aside className={'file-explorer '+styles.explorer}>
    <header>EXPLORER {count>0&&<span className={styles.changes} title={modified} aria-label={modified} data-no-translate>
     <Pencil size={11} aria-hidden="true"/>{count}
    </span>}</header>
@@ -64,7 +80,7 @@ function ProjectEditorView(props:GameProps){
    </FileContextMenu>
    {Object.keys(fs).filter(name=>state.mission===2||DEMO_FILE_NAMES.includes(name)).map(name=>
     <FileContextMenu key={name} props={props} path={state.repo!.root+'/'+name} open={()=>openFile(name)}>
-     <button className={(file===name?'selected':'')+(name===hintFile?' file-hint-glow':'')} onClick={()=>openFile(name)}>
+     <button title={name} className={(file===name?'selected':'')+(name===hintFile?' file-hint-glow':'')} onClick={()=>openFile(name)}>
       {name.endsWith('.md')?<FileText size={15}/>:<FileCode2 size={15}/>}
       <span>{name}</span>{name===hintFile&&<em className="file-hint-badge">여기부터!</em>}{dirty.includes(name)&&<i>M</i>}
      </button>
@@ -107,7 +123,7 @@ function ProjectEditorView(props:GameProps){
    <div className="editor-actions">
     <span>{lines.length} 줄 <i/> UTF-8 <i/> Shift+Tab 이동</span>
     <button className="outline-button small" onClick={()=>onNavigate('http://localhost:5173')}><Globe size={15}/>Ghrom에서 보기</button>
-    <button className="primary-button small" disabled={testing} onClick={onTest}>
+    <button ref={testButton} className="primary-button small" disabled={testing} onClick={onTest}>
      {testing?<Loader2 className="spin" size={15}/>:<Play size={15}/>}검사 실행
     </button>
    </div>

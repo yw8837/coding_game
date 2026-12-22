@@ -1,9 +1,15 @@
 import {localizedCopy as c} from './zh.ts';
 import type {Language} from './translations.ts';
-import type {RushId,RushProblem,Stop} from './cafe-rush.ts';
+import type {RushId,RushProblem,Stop,ShiftId} from './cafe-rush.ts';
+import {WEEKEND_LIMIT} from './cafe-weekend.ts';
 
 type Copy=Record<Language,string>;
-export const shiftNames:Record<RushId,Copy>={
+export const shiftNames:Record<RushId|ShiftId,Copy>={
+ weekend:c('주말 공연','Weekend gigs','週末ライブ','周末演出'),
+ 'sat-day':c('토요일 낮','Sat day','土曜・昼','周六白天'),
+ 'sat-night':c('토요일 밤','Sat night','土曜・夜','周六夜间'),
+ 'sun-day':c('일요일 낮','Sun day','日曜・昼','周日白天'),
+ 'sun-night':c('일요일 밤','Sun night','日曜・夜','周日夜间'),
  bus:c('첫차','First bus','始発','早班车'),
  rain:c('소나기','Rain','夕立','阵雨'),
  festival:c('축제 밤','Festival','祭りの夜','节日夜晚'),
@@ -22,6 +28,11 @@ export const stopNames:Record<Stop,Copy>={
  bakery:c('빵집','Bakery','パン屋','面包店'),
 };
 export const shiftBriefs:Record<RushId,Copy>={
+ weekend:c(
+  `지우의 부탁 · 같은 손님들이 낮 공연과 밤 공연에 똑같이 주문해요. 한 가지 식으로 14건을 제때 보내고 대기 합계를 ${WEEKEND_LIMIT}분 이내로 줄여 주세요.`,
+  `Jiwoo needs coffee for two shows a day. Same orders each time. Use one rule to deliver all 14 on time with at most ${WEEKEND_LIMIT} minutes of total wait.`,
+  `ジウのお願い・昼と夜の公演に同じ注文が入るよ。1つの式で14件すべてに間に合わせて、合計待ち時間を${WEEKEND_LIMIT}分以内にしよう。`,
+  `智友的委托 · 日场和夜场的顾客下了相同的订单。用一个表达式准时送达全部 14 单，总等待时间不超过 ${WEEKEND_LIMIT} 分钟。`),
  'last-bus':c('막차가 16분 뒤에 떠나요. 가까운 곳에 먼저 다녀오면 커피 몇 잔을 더 보낼 수 있을까요?',
   'The last bus leaves in 16 minutes. Could a short first trip save the other orders?',
   '終バスまであと16分。近いところから届ければ、ほかの注文も間に合うかな？',
@@ -56,6 +67,11 @@ export const shiftBriefs:Record<RushId,Copy>={
   '用同一个规则应对三个班次。每个班次都从第 0 分钟重新计时。'),
 };
 export const shiftHints:Record<RushId,Copy>={
+ weekend:c(
+  '낮에는 음료가 완성되자마자 누군가 떠날 수 있어요. 밤에는 멀리 갈수록 다음 손님이 오래 기다려요. 같은 주문에서 무엇을 먼저 볼지 낮과 밤으로 나눠 보세요.',
+  'By day, someone leaves as soon as a drink is ready. At night, a long round trip holds up the next order. Which number matters most on each shift?',
+  '昼はできた順に誰かが届けてくれる。夜は遠い場所に行くと次の配達が遅れるよ。昼と夜で優先する数字を変えてみよう。',
+  '白天饮品做好就有人出发。夜间，配送员跑远了，下一单就得等。想想白天和夜间分别该优先看哪个数字。'),
  'last-bus':c('정류장은 편도 1분이에요. 첫 잔을 들고 나서면 3분째에 다시 카페에 와요. 먼 곳부터 다녀오면 언제 돌아올까요?',
   'The bus stop is a minute away. A one-cup trip there and back puts the courier at the café at minute 3. What if the long trip goes first?',
   'バス停は片道1分。最初の1杯を届けて戻ると3分目だよ。遠いところから始めたら、戻りは何分目かな？',

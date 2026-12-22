@@ -61,3 +61,23 @@
  .guide.guide { padding-block: 4px; }
  .note { min-height: 44px; }
 }
+.workspace > :global(.editor-actions) > button:focus {
+ outline: 2px solid #ffda89;
+ outline-offset: 2px;
+}
+.explorer { container: editor-files / inline-size; }
+@container editor-files (max-width: 210px) {
+ .explorer > button > :global(.file-hint-badge) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  padding: 0;
+ }
+ .explorer > button { gap: 5px; padding-inline: 8px; }
+ .explorer > button:global(.selected) { padding-inline-start: 6px; }
+}
+@container editor-files (max-width: 128px) {
+ .explorer > button > svg { display: none; }
+}

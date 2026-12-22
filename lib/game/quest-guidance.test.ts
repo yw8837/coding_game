@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {act,createGame} from './engine.ts';
 import {currentTask,type Task} from './workflow.ts';
 import {openWindow,type WindowState} from './windows.ts';
-import {questGuidance,unreadWelcome,visibleQuestApps} from './quest-guidance.ts';
+import {directMenuTask,editorDestination,questGuidance,unreadWelcome,visibleQuestApps} from './quest-guidance.ts';
 
 const bounds={width:1200,height:720};
 const guidance=(task:Task,windows:WindowState[],guided=false,compact=false)=>questGuidance(task,guided,visibleQuestApps(windows,bounds,compact));
@@ -112,4 +112,32 @@ test('direct editor file requests remain actionable across file changes and manu
  assert.equal(questGuidance({...task,file:'style.css'},false,['editor']).showAction,true);
  assert.equal(questGuidance({...task,file:'server.py'},false,['editor']).showAction,true);
  assert.equal(questGuidance(task,true,['repair']).showAction,false,'guided repair does not need a file-switch button');
+});
+
+test('navigation selects only the named introductory edit and never pre-solves discovery',()=>{
+ const sign:Task={...currentTask(createGame()),app:'editor',id:'sign',file:'index.html',find:'heading'};
+ assert.equal(editorDestination(sign),'source');
+ assert.equal(editorDestination({...sign,find:'width',file:'style.css'}),'source');
+ assert.equal(editorDestination({...sign,find:'width',discover:true}),undefined);
+ assert.equal(editorDestination({...sign,app:'career'}),undefined);
+ assert.equal(editorDestination({...sign,id:'test',find:undefined}),'test');
+ assert.equal(editorDestination({...sign,file:undefined}),undefined);
+});
+
+test('alternate CSS can suggest a manual test without overriding a failed check or a different task',()=>{
+ const size:Task={...currentTask(createGame()),app:'editor',id:'size',file:'style.css',find:'width'};
+ const visible={title:true,issue:null};
+ const fit={phone:visible,desktop:visible};
+ const next=directMenuTask(size,fit,false);
+ assert.equal(next.id,'test');
+ assert.equal(next.file,'style.css');
+ assert.equal(editorDestination(next),'test');
+ assert.equal(directMenuTask(next,{...fit,desktop:{title:true,issue:'narrow'}},false).id,'size');
+ assert.equal(directMenuTask(next,{...fit,phone:{title:false,issue:null}},false).id,'sign');
+ assert.equal(directMenuTask(size,fit,true),size);
+ assert.equal(directMenuTask(size,undefined,false),size);
+ assert.equal(directMenuTask(size,null,false),size);
+ assert.equal(directMenuTask({...size,id:'rule'},fit,false).id,'rule');
+ assert.equal(directMenuTask({...size,app:'career'},fit,false).id,'size');
+ assert.equal(size.id,'size');
 });

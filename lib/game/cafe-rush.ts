@@ -1,10 +1,12 @@
 import {runCode} from './code-lab-runtime.ts';
+import {isWeekendShift,weekendShifts,WEEKEND_LIMIT,WEEKEND_SHIFTS,type WeekendShift} from './cafe-weekend.ts';
 
 export const DAY_RUSH_IDS=['bus','rain','festival','day'] as const;
 export const NIGHT_RUSH_IDS=['last-bus','gallery','night-clinic','night'] as const;
-export const RUSH_IDS=[...DAY_RUSH_IDS,...NIGHT_RUSH_IDS] as const;
+export const RUSH_IDS=[...DAY_RUSH_IDS,...NIGHT_RUSH_IDS,'weekend'] as const;
 export type RushId=typeof RUSH_IDS[number];
-export type ShiftId=Exclude<RushId,'day'|'night'>;
+type RegularShift=Exclude<RushId,'day'|'night'|'weekend'>;
+export type ShiftId=RegularShift|WeekendShift;
 export const RUSH_RULE_LIMIT=160;
 export type RushBook=Partial<Record<RushId,{last:string;best?:string}>>;
 export type Stop='bookshop'|'bus'|'flowers'|'clinic'|'museum'|'bakery';
@@ -18,7 +20,7 @@ export type RushResult={run:RushRun;problem:null}|{run:null;problem:RushProblem}
 const ticket=(stop:Stop,cups:number,due:number,walk=0):Ticket=>({stop,cups,due,walk});
 /** All tickets arrive together. Each cup takes one minute at the counter.
  * By day neighbors deliver in parallel. At night a single courier makes round trips. */
-export const SHIFTS:Record<ShiftId,{tickets:readonly Ticket[];target:number}>={
+export const SHIFTS:Record<RegularShift,{tickets:readonly Ticket[];target:number}>={
  bus:{target:10,tickets:[
   ticket('bookshop',3,7),ticket('bus',1,3),ticket('flowers',2,6),
  ]},
@@ -41,11 +43,18 @@ export const SHIFTS:Record<ShiftId,{tickets:readonly Ticket[];target:number}>={
  ]},
 };
 
-export function nightShift(id:RushId):boolean{
- return NIGHT_RUSH_IDS.some(key=>key===id);
+export function shiftPlan(id:ShiftId){
+ return isWeekendShift(id)?weekendShifts[id]:SHIFTS[id];
 }
 
+export function nightShift(id:RushId|ShiftId):boolean{
+ return isWeekendShift(id)?weekendShifts[id].solo:NIGHT_RUSH_IDS.some(key=>key===id);
+}
+
+export function shiftIds(id:'day'|'night'):RegularShift[];
+export function shiftIds(id:RushId):ShiftId[];
 export function shiftIds(id:RushId):ShiftId[]{
+ if(id==='weekend')return [...WEEKEND_SHIFTS];
  if(id==='day')return ['bus','rain','festival'];
  if(id==='night')return ['last-bus','gallery','night-clinic'];
  return [id];
@@ -67,7 +76,7 @@ function dispatchShift(key:ShiftId,tickets:readonly RankedTicket[]):ShiftResult{
   return {...item,start,ready,departure,arrival,onTime:arrival<=item.due};
  });
  return {id:key,served,onTime:served.filter(x=>x.onTime).length,
-  wait:served.reduce((n,x)=>n+x.arrival,0),target:SHIFTS[key].target};
+  wait:served.reduce((n,x)=>n+x.arrival,0),target:shiftPlan(key).target};
 }
 
 /** An experimental order only changes the board. It is never a saved rule
@@ -91,16 +100,17 @@ export function runRush(id:RushId,source:string):RushResult{
   const cups = input.cups;
   const due = input.due;
   const walk = input.walk;
+  ${id==='weekend'?'const solo = input.solo;':''}
   return (${source});
  }`;
  const shifts:ShiftResult[]=[];
  let count=0,onTime=0,wait=0,target=0;
  for(const key of shiftIds(id)){
-  const shift=SHIFTS[key];
+  const shift=shiftPlan(key);
   const ranked:RankedTicket[]=[];
   for(const ticket of shift.tickets){
    const {cups,due,walk}=ticket;
-   const answer=runCode(program,{cups,due,walk});
+   const answer=runCode(program,id==='weekend'?{cups,due,walk,solo:nightShift(key)}:{cups,due,walk});
    if(answer.error){
     if(answer.error.kind==='syntax')return error('syntax');
     if(answer.error.message.startsWith('Unknown variable'))return error('name');
@@ -116,7 +126,8 @@ export function runRush(id:RushId,source:string):RushResult{
   shifts.push(result);
   count+=served.length;onTime+=result.onTime;wait+=result.wait;target+=result.target;
  }
- const passed=onTime===count;
+ // Any working expression qualifies. No text match or mandatory operator.
+ const passed=onTime===count&&(id!=='weekend'||wait<=WEEKEND_LIMIT);
  return {problem:null,run:{shifts,onTime,count,wait,target,passed,perfect:passed&&wait===target}};
 }
 
@@ -174,6 +185,7 @@ export function stampEarned(book:RushBook|undefined,id:RushId):boolean{
 
 export function rushOpen(book:RushBook|undefined,id:RushId):boolean{
  if(!RUSH_IDS.includes(id))return false;
+ if(id==='weekend')return stampEarned(book,'night');
  if(id==='day'||id==='night')return shiftIds(id).every(key=>stampEarned(book,key));
  return !nightShift(id)||stampEarned(book,'day');
 }

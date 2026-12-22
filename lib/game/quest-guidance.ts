@@ -1,11 +1,27 @@
 import {windowRect,type Bounds,type Rect,type WindowState} from './windows.ts';
-import type {Task} from './workflow.ts';
+import {menuRepairTask,testFiles,type Task} from './workflow.ts';
+import type {MenuInspection} from './preview.ts';
 import type {GameState} from './engine.ts';
 import {localizedCopy as copy} from './zh.ts';
 import {nextCoachCommand,SETUP_GOALS} from './terminal-coach.ts';
 import type {Language} from './translations.ts';
 
 export type WindowTask=Task&{exampleCommand?:string};
+
+/** Retain valid alternatives before saving a test result. A projection must
+ * never supersede a fresh failure, advance the plot or expose a guided answer. */
+export function directMenuTask(task:Task,fit:Record<'phone'|'desktop',Pick<MenuInspection['phone'],'title'|'issue'>>|null|undefined,hasCheck:boolean):Task{
+ if(!fit||hasCheck||task.app!=='editor'||!['sign','size','test'].includes(task.id))return task;
+ const sign=fit.phone.title&&fit.desktop.title;
+ const size=!fit.phone.issue&&!fit.desktop.issue;
+ return menuRepairTask({sign,size})??testFiles(task.file??'style.css');
+}
+
+export function editorDestination(task:Task){
+ if(task.app!=='editor'||!task.file||task.discover)return;
+ if(task.id==='test')return 'test' as const;
+ if(task.find==='heading'||task.find==='width')return 'source' as const;
+}
 
 /** Keep the Computer shortcut, unless the player is already setting up by hand.
  * A hint is only revealed in details. It never pre-fills or runs a command. */

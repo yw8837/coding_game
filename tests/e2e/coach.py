@@ -157,6 +157,10 @@ def try_drink(p, tab, index, lang):
     phone = p.get_by_test_id('coach-saved-preview').element_handle().content_frame()
     phone.wait_for_load_state()
     card = f'.menu-card:nth-of-type({index+1})'
+    # A newly attached sandbox can load before its hit-test surface is on screen.
+    # Wait for this drink to paint, then require the very first real click to work.
+    p.evaluate("""() => new Promise(resolve => requestAnimationFrame(() =>
+        requestAnimationFrame(() => resolve(true))))""")
     name, _ = phone_control(p, phone, card+' h2')
     assert name == tab.inner_text()
     button = card+' .order-button'
@@ -169,6 +173,8 @@ def try_drink(p, tab, index, lang):
         assert phone.evaluate("(selector) => document.activeElement.matches(selector)", button)
         p.keyboard.press('Enter')
     else:
+        p.mouse.move(*add)
+        assert phone.evaluate("s => document.querySelector(s).matches(':hover')", button), (lang, index, 'add')
         p.mouse.click(*add)
     assert count() == 1, (lang, index)
     basket, _ = phone_control(p, phone, opened)
@@ -180,6 +186,8 @@ def try_drink(p, tab, index, lang):
         p.keyboard.press('Escape')
     else:
         _, clear = phone_control(p, phone, opened+' button')
+        p.mouse.move(*clear)
+        assert phone.evaluate("s => document.querySelector(s).matches(':hover')", opened+' button'), (lang, index, 'clear')
         p.mouse.click(*clear)
     assert count() == 0
 
@@ -369,6 +377,7 @@ def check_rush(p, lang):
     click(p, 'rush-night-invite')
     expect(get('rush-shift-night')).to_be_disabled()
     expect(get('rush-wallpaper')).to_have_count(0)
+    expect(get('rush-weekend')).to_have_count(0)
     run(day, False)
     expect(get('rush-route-time')).to_have_attribute('data-wait', '10')
     expect(get('rush-bus-scene')).to_contain_text('19 / 16')
@@ -418,8 +427,67 @@ def check_rush(p, lang):
     expect(get('rush-rule')).to_have_value(best)
     run(best, True)
     expect(get('rush-record')).to_have_count(0)
+    # One expression controls both performances. A late delivery and an over-budget
+    # on-time week tell different stories, neither awards the weekend stamp.
+    click(p, 'rush-weekend')
+    expect(get('cafe-rush')).to_have_attribute('data-shift','weekend')
+    expect(get('weekend-solo')).to_contain_text('solo = false')
+    expect(get('weekend-solo')).to_contain_text('solo = true')
+    expect(get('weekend-board').get_by_role('navigation').get_by_role('button')).to_have_count(4)
+    run('cups', False)
+    expect(get('rush-result')).to_contain_text('10 / 14')
+    expect(get('weekend-sat-night')).to_have_attribute('aria-pressed', 'true')
+    expect(get('rush-late')).to_be_visible()
+    expect(get('weekend-over')).to_have_count(0)
+    run('walk', False)
+    expect(get('rush-result')).to_contain_text('14 / 14')
+    expect(get('rush-result')).to_contain_text('129 / 124')
+    expect(get('weekend-over')).to_have_attribute('data-extra','5')
+    expect(get('rush-note')).to_have_count(0)
+    expect(get('rush-record')).to_have_count(0)
+    expect(get('rush-done')).to_have_count(0)
+    click(p,'weekend-sat-day')
+    click(p,'rush-ticket-flowers')
+    expect(get('weekend-pair')).to_have_attribute('data-stop','flowers')
+    expect(get('weekend-trace-sat-day')).to_contain_text('11 / 16')
+    expect(get('weekend-trace-sat-night')).to_contain_text('16 / 16')
+    click(p,'weekend-compare')
+    expect(get('weekend-sat-night')).to_have_attribute('aria-pressed','true')
+    expect(get('rush-trace')).to_have_attribute('data-stop','flowers')
+    expect(get('rush-route-time')).to_have_attribute('data-wait','5')
+    expect(get('rush-rule')).to_have_value('walk')
+    assert not state(p)['gameplay']['career']['rush']['weekend'].get('best')
+    if lang != 'ko':
+        assert not re.search('[가-힣]', get('cafe-rush').inner_text())
+    p.screenshot(path=str(out/f'{lang}-weekend-cost.png'), animations='disabled')
+    run('solo ? due : cups', True)
+    expect(get('rush-result')).to_have_attribute('data-perfect','false')
+    expect(get('rush-note')).to_have_attribute('data-overall','3')
+    expect(get('rush-record')).to_have_attribute('data-gain','0')
+    run('solo ? walk : 2 * cups + walk', True)
+    expect(get('rush-record')).to_have_attribute('data-gain','2')
+    weekend_best = 'solo ? walk : cups'
+    run(weekend_best, True)
+    expect(get('rush-record')).to_have_attribute('data-gain','1')
+    expect(get('rush-result')).to_have_attribute('data-perfect','true')
+    expect(get('rush-result')).to_contain_text('121 / 124')
+    click(p,'weekend-sat-day')
+    click(p,'rush-ticket-flowers')
+    expect(get('weekend-trace-sat-day')).to_contain_text('#1')
+    expect(get('weekend-trace-sat-night')).to_contain_text('#3')
+    get('rush-rule').focus()
+    p.screenshot(path=str(out/f'{lang}-weekend-fastest.png'), animations='disabled')
+    run('0', False)
+    click(p, 'rush-recall')
+    expect(get('rush-rule')).to_have_value(weekend_best)
+    run(weekend_best, True)
+    expect(get('rush-record')).to_have_count(0)
+    click(p,'rush-switch')
+    expect(get('cafe-rush')).to_have_attribute('data-shift','night')
+    expect(get('rush-best')).to_contain_text('106')
     click(p, 'rush-back')
     after = state(p)
+    assert after['gameplay']['career']['rush']['weekend']['best'] == weekend_best
     assert after['gameplay']['career']['rush']['night']['best'] == best
     assert after['gameplay']['career']['completed'] == before['gameplay']['career']['completed']
     assert after['xp'] == before['xp'] and after['credits'] == before['credits']
@@ -601,10 +669,22 @@ def check_direct_menu(p, lang):
             assert node.evaluate('el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1')
 
     start = {'ko':'우리 동네 카페', 'ja':'街のカフェ', 'zh':'街角咖啡馆', 'en':'Our neighborhood cafe'}[lang]
-    assert save_replacement(heading) == start
+    def selected():
+        expect(field).to_be_focused()
+        return field.evaluate('el => el.value.slice(el.selectionStart, el.selectionEnd)')
+
+    sign_label = tabs.filter(has_text='index.html').locator('span').first
+    assert sign_label.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), lang
+    assert selected() == start
+    p.keyboard.insert_text(heading[:1])
+    expect(app.get_by_test_id('editor-menu-fit')).to_have_attribute('data-fit','repair')
+    assert selected() == ''
+    p.keyboard.insert_text(heading[1:])
+    field.press('Control+s')
     expect(app.get_by_test_id('editor-menu-fit')).to_contain_text('style.css')
-    tabs.filter(has_text='style.css').click()
+    go.click()
     expect(app.locator('.editor-file-tab')).to_contain_text('style.css')
+    assert selected() == '960px'
     assert 'width: 960px' in field.input_value()
     panel = app.get_by_test_id('editor-menu-fit')
     expect(panel).to_contain_text('984px')
@@ -630,12 +710,24 @@ def check_direct_menu(p, lang):
     assert abs(field.bounding_box()['y'] - top) <= 1
     tabs.filter(has_text='index.html').click()
     expect(field).to_have_value(re.compile(heading))
-    tabs.filter(has_text='style.css').click()
+    failed = state(p)['tests']
+    go.click()
+    expect(app.locator('.editor-file-tab')).to_contain_text('style.css')
+    assert selected() == '360px'
+    assert state(p)['tests'] == failed and not state(p)['completed']
     assert 'width: 360px' in field.input_value()
     assert save_replacement('min(100%, 1000px)') == '360px'
     expect(panel).not_to_contain_text('384px')
     expect(panel).to_have_attribute('data-fit', 'ready')
-    field.press('Control+Enter')
+    # Our working CSS is different from the starter solution. Focus only, never auto-test.
+    expect(go).to_have_text({'ko':'검사 버튼으로','ja':'検査ボタンへ','zh':'定位到检查按钮','en':'Go to Run checks'}[lang])
+    previous = state(p)['tests']
+    go.click()
+    run = app.locator('.editor-actions button.primary-button')
+    expect(run).to_be_focused()
+    expect(app.locator('.editor-file-tab')).to_contain_text('style.css')
+    assert state(p)['tests'] == previous and not state(p)['completed']
+    run.press('Enter')
     p.wait_for_function("() => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).tests?.checks.every(c => c.passed)")
     expect(app.locator('.check-result.passed')).to_have_count(len(checks))
     expect(panel).to_have_attribute('data-fit', 'passed')

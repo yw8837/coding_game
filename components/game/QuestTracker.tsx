@@ -7,7 +7,7 @@ import {CAREER_JOBS} from '@/lib/game/career-content';
 import {DEMO_SAMPLE_JOB} from '@/lib/game/edition';
 import {coachStage,coachRepair,COACH_COPY} from '@/lib/game/coach';
 import {coachCue} from '@/lib/game/coach-cue';
-import {questGuidance,terminalSetupTask,type WindowTask} from '@/lib/game/quest-guidance';
+import {editorDestination,questGuidance,terminalSetupTask,type WindowTask} from '@/lib/game/quest-guidance';
 import {questProgress,type QuestProgress} from '@/lib/game/quest-progress';
 import {CampaignGoal} from './CampaignGoal';
 import {DemoGoal} from './DemoBoundary';
@@ -92,9 +92,19 @@ function TaskTarget({task,target=task.app}:{task:Task;target?:string}){
  return <p className="quest-target"><span>{(task.id==='demo-complete'?localizedCopy('데모 완료 기록','Demo summary','デモの記録'):localizedCopy(...names[target]??[target,target,target]))[lang]}</span>{task.file&&<code>{task.file}</code>}</p>;
 }
 
+function followLabel(task:QuestTask,lang:ReturnType<typeof useLanguage>){
+ const dest=!task.cue&&editorDestination(task);
+ if(dest==='source')return localizedCopy('고칠 위치로','Go to the code','修正箇所へ','定位到修改处')[lang];
+ if(dest==='test')return localizedCopy('검사 버튼으로','Go to Run checks','検査ボタンへ','定位到检查按钮')[lang];
+ if(task.command)return localizedCopy('명령 넣기','Insert command','コマンドを入力')[lang];
+ if(task.next)return localizedCopy('다음 의뢰 받기','Get next request','次の依頼を受ける')[lang];
+ if(task.app==='career')return localizedCopy('의뢰 센터 열기','Open Contracts','依頼センターを開く')[lang];
+ return localizedCopy('해당 앱 열기','Open app','アプリを開く')[lang];
+}
+
 function taskForWindow(props:QuestProps,lang:ReturnType<typeof useLanguage>):QuestTask{
  const {state,edition,guided,visibleApps=[]}=props;
- const task=currentTask(state,edition);
+ const task=props.menuQuest??currentTask(state,edition);
  if(!guided||!state.accepted||state.completed.includes(state.mission)||state.gameplay.openingCelebrated){
   return terminalSetupTask(state,task,visibleApps,lang);
  }
@@ -149,7 +159,7 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
  const task=taskForWindow(props,lang);
  const {showAction,target}=questGuidance(task,!!task.cue,props.visibleApps??[],props.browserUrl),progress=questProgress(state,props.edition),job=props.edition==='demo'?CAREER_JOBS.find(job=>job.id===DEMO_SAMPLE_JOB)??null:careerCurrent(state);
  const title=task.localized?.title[lang]??task.title,detail=task.localized?.detail[lang]??task.detail;
- const action=task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):task.app==='career'?tr('의뢰 센터 열기','Open Contracts','依頼センターを開く'):tr('해당 앱 열기','Open app','アプリを開く');
+ const action=followLabel(task,lang);
  const chapter=task.id==='demo-complete'?tr('데모 이야기 완료','Demo story complete','デモの物語クリア'):task.localized?tr('독립 작업실','Independent studio','独立した作業場'):CHAPTERS[state.mission].title;
  const handoff=task.id==='complete'?(task.next
   ?tr('전달을 마쳤어요. 지우의 새 메시지를 열어 다음 문제를 확인하세요.','Delivered. Read Jiwoo’s new message for your next job.','提出できました。ジウの新着メッセージで次の依頼を確認しましょう。','已交付。打开智友的新消息，查看下一个委托。')
@@ -205,7 +215,7 @@ export function QuestRibbon(props:QuestProps){
    {task.cue?<p className="quest-goal" data-testid="quest-cue">{task.cue}</p>:<WorkDetails task={task} detail={detail}/>}
   </div>
   <button className="primary-button small" onClick={onFollow} data-testid="follow-task">
-   {task.command?tr('명령 넣기','Insert command','コマンドを入力'):task.next?tr('다음 의뢰 받기','Get next request','次の依頼を受ける'):tr('해당 앱 열기','Open app','アプリを開く')}<ArrowRight size={16}/>
+   {followLabel(task,lang)}<ArrowRight size={16}/>
   </button>
  </section>);
 }

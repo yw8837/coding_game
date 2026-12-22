@@ -228,3 +228,22 @@
  .game .result { gap:4px 10px; }
  .game .result .tally { font-size:14px; }
 }
+.game .bonus {
+ display: inline-flex;
+ gap: 8px;
+ align-items: center;
+ padding: 8px 12px;
+ margin: 0 0 8px 8px;
+ min-height: 44px;
+ border: 1px solid #9d90c2;
+ border-radius: 6px;
+ background: #303053;
+ font-size: 13px;
+ color: #f7e2a8;
+}
+.game .bonus:hover { background: #434373; }
+.game .bonus svg { flex: none; }
+.game[data-shift=weekend] .brief strong { color: #f9dbab; font-weight: 600; }
+@container (max-width: 620px) {
+ .game .bonus { display: flex; margin-left: 0; }
+}

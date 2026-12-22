@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {previewDocument,type CafePhoneWidth} from '@/lib/game/preview';
 import type {Files} from '@/lib/game/engine';
 import {useMenuInspection} from './MenuFit';
@@ -32,8 +32,9 @@ export function CafePhone({files,initial=false,draft=false,focusMenu=false,width
   screen.current?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
  // Keep the last picture position while the next draft is being measured.
- // Move the picture, never the player's focus or the surrounding window.
- useEffect(()=>{
+ // Pan before the new iframe paints. Showing the old offset even for one frame
+ // can put the next pointer press on the wrong drink during a quick switch.
+ useLayoutEffect(()=>{
   if(!focusMenu)screen.current?.style.setProperty('--phone-offset','0px');
   else if(fit){
    const top=target?.top??fit.phone.menuTop??0;

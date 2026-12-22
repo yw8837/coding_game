@@ -37,6 +37,9 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {createGame,act,runCommand,apiRequest,projectFiles,sourceHash,runCodeChecks,missionSteps,isProjectServerRunning,type GameState,type Action} from '@/lib/game/engine';
 import {currentTask} from '@/lib/game/workflow';
+import {currentMissionChecks} from '@/lib/game/check-feedback';
+import {directMenuTask,editorDestination} from '@/lib/game/quest-guidance';
+import {useMenuInspection} from './MenuFit';
 import {defaultWorkContext,workContextApp,workContextForFile,type WorkContext} from '@/lib/game/work-context';
 import {useQuestPanel} from './useQuestPanel';
 import {useGameFeedback} from './useGameFeedback';
@@ -78,7 +81,7 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  useEffect(()=>{if(!moment)return;const timer=setTimeout(()=>setMoment(null),3200);return()=>clearTimeout(timer);},[moment]);
  const [careerFocus,setCareerFocus]=useState(0),[toolsFocus,setToolsFocus]=useState(0);
  const [careerTarget,setCareerTarget]=useState<CareerFileTarget|null>(null);
- const [editorTarget,setEditorTarget]=useState<{file:string;token:number}|null>(null);
+ const [editorTarget,setEditorTarget]=useState<GameProps['editorTarget']>(null);
  const [workContext,setWorkContext]=useState<WorkContext|null>(null);
  const [workSelections,setWorkSelections]=useState<Partial<Record<string,WorkContext>>>({});
  const workSelectionRef=useRef<Partial<Record<string,WorkContext>>>({});
@@ -94,6 +97,12 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  const [advanced,setAdvanced]=useState(false),[sound,setSound]=useState(true);
  const [feedbackPreferences,setFeedbackPreferences]=useState(DEFAULT_FEEDBACK_PREFERENCES);
  const [state,setState]=useState<GameState>(createGame);
+ // Reuse the editor's keyed layout measurement for equivalent HTML and CSS.
+ // This never writes a test result, costs progress or triggers a check.
+ const directMenu=!guided&&!titleOpen&&state.mission===0&&state.accepted&&!state.completed.includes(0)&&state.gameplay.inspected.includes(0);
+ const menuFiles=directMenu?projectFiles(state):undefined;
+ const {fit:menuFit}=useMenuInspection(menuFiles?.['index.html'],menuFiles?.['style.css']);
+ const menuQuest=directMenu&&menuFit?directMenuTask(currentTask(state,edition),menuFit,!!currentMissionChecks(state)):undefined;
  const suggestedCoachStage=coachStage(state);
  const coachDisplayStage=guided&&state.mission===0&&suggestedCoachStage==='sign'&&coachFirstRepair==='size'&&!lessonFacts(state).size?'size':suggestedCoachStage;
  const loadout=effectiveLoadout(state,edition);
@@ -204,8 +213,22 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  useEffect(()=>{const escape=(event:KeyboardEvent)=>{if(event.key!=='Escape'||event.defaultPrevented||settings||reset||reward||levelUp||titleOpen)return;if(sidebarOpen&&window.innerWidth<=1000){event.preventDefault();closeSidebar();}else if(terminalOpen){event.preventDefault();setTerminalOpen(false);}else if(app!=='desktop'){event.preventDefault();closeApp();}else if(sidebarOpen){event.preventDefault();closeSidebar();}};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape);},[app,sidebarOpen,terminalOpen,settings,reset,reward,levelUp,titleOpen,closeApp,closeSidebar]);
  useEffect(()=>{const context=(document as Document&{modelContext?:ModelContext}).modelContext;if(!context?.registerTool)return;const lifecycle=new AbortController();const tools=[{name:'read_game_state',title:'Read coding simulator progress',description:'Read the current simulated machine, project files and contract steps. No real computer operations.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,untrustedContentHint:true},execute:()=>({mission:MISSIONS[current.current.mission].title,machine:current.current.machine,cwd:current.current.machines[current.current.machine].cwd,steps:missionSteps(current.current),files:!current.current.repo||editionAllowsProject(edition,current.current.repo.root)?projectFiles(current.current):{},credits:current.current.credits})},{name:'run_game_commands',title:'Run simulated terminal commands',description:'Run up to 12 commands in the game terminal and update the same visible game state. Never accesses the host shell or real network. Does not edit code or claim mission completion.',inputSchema:{type:'object',properties:{commands:{type:'array',items:{type:'string'},minItems:1,maxItems:12}},required:['commands'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:true},execute:async(input:unknown)=>{if(!input||typeof input!=='object'||!('commands'in input))throw new Error('commands is required');const commands=(input as {commands:unknown}).commands;if(!Array.isArray(commands)||!commands.length||commands.length>12||commands.some(c=>typeof c!=='string'||c.length>3000))throw new Error('Provide 1–12 string commands of at most 3000 characters.');setApp('terminal');const results=[];for(const cmd of commands){const r=runCommand(current.current,cmd,edition,getLanguage());const before=current.current.testRequest;update(r.state);if(r.state.testRequest!==before)await runTests(r.state);results.push({command:cmd,output:r.output,error:r.error});}await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));return {results,machine:current.current.machine,cwd:current.current.machines[current.current.machine].cwd};}}];for(const tool of tools){try{void Promise.resolve(context.registerTool(tool,{signal:lifecycle.signal})).catch(()=>{});}catch{}}return ()=>lifecycle.abort();},[update,runTests,setApp,edition]);
  useEffect(()=>{document.title=GAME_BRAND;},[]);
- const onFollow=()=>{noteWorkContext(null);if(edition==='demo'&&isDemoComplete(current.current)){setDemoCompleteOpen(true);onOpen('achievements');return;}const task=currentTask(current.current,edition);if(task.app==='career'){setToolsFocus(0);setCareerTarget(null);setCareerFocus(x=>x+1);onOpen('career');return;}if(task.next){onAction({type:'next-mission'});onOpen('messages');return;}if(guided&&current.current.accepted&&!current.current.completed.includes(current.current.mission)&&task.app!=='messages'){onOpen('repair');return;}if(task.command){queueCommand(task.command);return;}if(task.file)setEditorTarget({file:task.file,token:Date.now()});if(task.url)onNavigate(task.url);else onOpen(task.app);};
- const props:GameProps={edition,workContext,workSelections,onWorkContext:noteWorkContext,onBackup:()=>setSettings(true),browserUrl:url,onOpenTools:()=>{setCareerFocus(0);setCareerTarget(null);setToolsFocus(x=>x+1);onOpen('career');},guided,coachFirstRepair,onCoachFirstRepair:setCoachFirstRepair,coachDisplayStage,onAssist,onFollow,openCareerFile:(jobId,file)=>{if(edition==='demo'&&(jobId!==DEMO_SAMPLE_JOB||!isDemoCafeComplete(current.current))){toast(demoLockedMessage(getLanguage()));return;}setCareerFocus(0);setToolsFocus(0);onAction({type:"career-accept",id:jobId});setCareerTarget({jobId,file,requestId:Date.now()});onOpen("career");},openFile:(file)=>{if(!editionAllowsPath(edition,file,current.current.repo?.root??current.current.machines.local.cwd,current.current)){toast(demoLockedMessage(getLanguage()));return;}setEditorTarget({file,token:Date.now()});onOpen('editor');noteWorkContext(workContextForFile(file));},editorTarget,state,onAction,onCommand,onOpen,onNavigate,onTest:()=>void runTests(),testing,queueCommand,onRequest};
+ const onFollow=()=>{
+  noteWorkContext(null);
+  if(edition==='demo'&&isDemoComplete(current.current)){setDemoCompleteOpen(true);onOpen('achievements');return;}
+  const task=current.current===state&&menuQuest?menuQuest:currentTask(current.current,edition);
+  if(task.app==='career'){setToolsFocus(0);setCareerTarget(null);setCareerFocus(x=>x+1);onOpen('career');return;}
+  if(task.next){onAction({type:'next-mission'});onOpen('messages');return;}
+  if(guided&&current.current.accepted&&!current.current.completed.includes(current.current.mission)&&task.app!=='messages'){onOpen('repair');return;}
+  if(task.command){queueCommand(task.command);return;}
+  if(task.url){onNavigate(task.url);return;}
+  onOpen(task.app);
+  if(task.app==='editor'&&task.file){
+   noteWorkContext(null,'editor');
+   setEditorTarget({file:task.file,token:Date.now(),focus:editorDestination(task)});
+  }
+ };
+ const props:GameProps={edition,menuQuest,workContext,workSelections,onWorkContext:noteWorkContext,onBackup:()=>setSettings(true),browserUrl:url,onOpenTools:()=>{setCareerFocus(0);setCareerTarget(null);setToolsFocus(x=>x+1);onOpen('career');},guided,coachFirstRepair,onCoachFirstRepair:setCoachFirstRepair,coachDisplayStage,onAssist,onFollow,openCareerFile:(jobId,file)=>{if(edition==='demo'&&(jobId!==DEMO_SAMPLE_JOB||!isDemoCafeComplete(current.current))){toast(demoLockedMessage(getLanguage()));return;}setCareerFocus(0);setToolsFocus(0);onAction({type:"career-accept",id:jobId});setCareerTarget({jobId,file,requestId:Date.now()});onOpen("career");},openFile:(file)=>{if(!editionAllowsPath(edition,file,current.current.repo?.root??current.current.machines.local.cwd,current.current)){toast(demoLockedMessage(getLanguage()));return;}setEditorTarget({file,token:Date.now()});onOpen('editor');noteWorkContext(workContextForFile(file));},editorTarget,state,onAction,onCommand,onOpen,onNavigate,onTest:()=>void runTests(),testing,queueCommand,onRequest};
  const renderApp=(id:AppId)=>{if(!editionAllowsApp(edition,id))return <DemoBoundary/>;switch(id){
  case 'computer':return <ComputerView {...props}/>;
  case 'notes':return <Notepad/>;
