@@ -1,0 +1,85 @@
+import {runCode} from './code-lab-runtime.ts';
+import {evaluateCareer} from './career-evaluation.ts';
+import {tryShop} from './shop-trials.ts';
+import type {CafeReturnKind,DeliveredWork} from './neighborhood-followthrough.ts';
+
+export const counterJobs=['bakery-price','library-loans'] as const satisfies readonly CafeReturnKind[];
+export type CounterJob=typeof counterJobs[number];
+export type CounterMode='regular'|'special';
+export type CounterRules=Partial<Record<CounterJob,Partial<Record<CounterMode,string>>>>;
+export type CounterAction={type:'career-counter-rule';id:CounterJob;mode:CounterMode;source:string};
+export const counterRuleLimit=100;
+export type CounterRequest={kind:'rolls';budget:number;fee:number}|{kind:'seats';taken:number;reserved:number};
+export type CounterMiss={amount:number;total:number|null;accepted:boolean};
+export type CounterOrder={request:CounterRequest;amount:number;total:number|null;miss:CounterMiss|null};
+type CounterIssue='delivery'|'empty'|'syntax'|'name'|'boolean';
+export type CounterRun={orders:CounterOrder[];problem:CounterIssue|null;passed:boolean};
+
+const rolls=(budget:number,fee=0):CounterRequest=>({kind:'rolls',budget,fee});
+const seats=(taken:number,reserved=0):CounterRequest=>({kind:'seats',taken,reserved});
+
+// An exact fit, a near miss and a changing constraint. No timers or fake orders.
+export function counterRequests(id:CounterJob,mode:CounterMode):CounterRequest[]{
+ if(id==='bakery-price')return mode==='regular'?[rolls(13600),rolls(10900),rolls(9600)]:
+  [rolls(10000,500),rolls(10500,500),rolls(11800)];
+ return mode==='regular'?[seats(2),seats(0),seats(1)]:[seats(0,1),seats(2),seats(2,1)];
+}
+
+export function isCounterJob(id:string):id is CounterJob{
+ return counterJobs.some(item=>item===id);
+}
+
+function quote(work:DeliveredWork,request:CounterRequest,amount:number){
+ if(request.kind==='rolls'){
+  const sale=tryShop({id:'bakery-price',input:{quantity:amount}},work.files);
+  if(!sale?.passed||typeof sale.actual!=='number')return null;
+  return {total:sale.actual,allowed:sale.actual+request.fee<=request.budget};
+ }
+ const borrowed=request.taken+request.reserved;
+ const booking=tryShop({id:'library-loans',input:{borrowed,requested:amount,overdueDays:0}},work.files);
+ if(!booking?.passed||typeof booking.actual!=='boolean')return null;
+ return {total:null,allowed:booking.actual};
+}
+
+/** Players decide which options are allowed. The counter picks the largest.
+ * Validate every option against their actual delivery, even if a lucky filter
+ * would happen to pack the largest tray. Only the bounded game interpreter runs. */
+export function runCounter(work:DeliveredWork,mode:CounterMode,source:string):CounterRun{
+ const fail=(problem:CounterIssue):CounterRun=>({orders:[],passed:false,problem});
+ const id=work.job.id;
+ if(!isCounterJob(id)||!['regular','special'].includes(mode))return fail('delivery');
+ if(typeof source!=='string'||!source.trim())return fail('empty');
+ if(source.length>counterRuleLimit||/[^a-zA-Z0-9_ .+*/%!?():&|=<>-]|\/[/*]/.test(source))return fail('syntax');
+ if(!evaluateCareer(id,work.files).passed)return fail('delivery');
+ const extra=mode==='special';
+ const bindings=id==='bakery-price'?['total','budget',...(extra?['fee']:[])]:['party','taken',...(extra?['reserved']:[])];
+ const program='function solve(input){'+bindings.map(name=>'const '+name+' = input.'+name+';').join('')+'return ('+source+');}';
+ const orders:CounterOrder[]=[];
+ for(const request of counterRequests(id,mode)){
+  const order:CounterOrder={request,amount:0,total:request.kind==='rolls'?0:null,miss:null};
+  for(let amount=request.kind==='rolls'?8:4;amount>=1;amount--){
+   const price=quote(work,request,amount);
+   if(!price)return fail('delivery');
+   const input:Record<string,number>={};
+   if(request.kind==='rolls'){
+    input.budget=request.budget;input.total=price.total!;
+    if(extra)input.fee=request.fee;
+   }else{
+    input.taken=request.taken;input.party=amount;
+    if(extra)input.reserved=request.reserved;
+   }
+   const answer=runCode(program,input);
+   if(answer.error)return fail(answer.error.message.startsWith('Unknown variable')?'name':'syntax');
+   if(typeof answer.value!=='boolean')return fail('boolean');
+   if(answer.value!==price.allowed&&!order.miss){
+    order.miss={amount,total:price.total,accepted:answer.value};
+   }
+   if(answer.value&&order.amount===0){
+    order.amount=amount;
+    if(request.kind==='rolls')order.total=price.total!+request.fee;
+   }
+  }
+  orders.push(order);
+ }
+ return {orders,passed:orders.every(row=>!row.miss),problem:null};
+}

@@ -4,6 +4,7 @@ import json
 import os
 import re
 from playwright.sync_api import sync_playwright, expect
+from counter_desk import exercise_counter
 
 base = os.getenv('CODESHIFT_QA_URL','http://127.0.0.1:5173/')
 out = Path(os.getenv('CODESHIFT_QA_DIR','output/coach-qa'))
@@ -107,9 +108,11 @@ def visit_repair(p,w,lang,name):
     if lang!='ko':
         assert not re.search('[가-힣]',view.inner_text())
     p.screenshot(path=str(out/f'{lang}-visit-{name}-perfect.png'),animations='disabled')
+    assert state(p)['gameplay']['career']==previous['gameplay']['career']
+    expected=exercise_counter(p,view,name,lang,out)
     get('cafe-return-skip').click()
     after=state(p)
-    assert after['credits']==previous['credits'] and after['gameplay']['career']==previous['gameplay']['career']
+    assert after['credits']==previous['credits'] and after['gameplay']==expected
     assert after['machines']['local']['files']==previous['machines']['local']['files']
 
 
@@ -547,9 +550,19 @@ def exercise_list_tools(browser, seed, lang, kind):
         assert 'Night routes' in authored
         field.fill(authored)
         preview=page.frame_locator('[data-testid="project-preview"]')
+        # A finished edit can have the same row count as the old document.
+        # Switch to the visible preview and check the new revision before using it.
+        caret=authored.index('Night routes')
+        field.evaluate('(el,at)=>el.setSelectionRange(at,at+5)',caret)
+        get('project-open-preview').click()
+        expect(get('project-expand')).to_be_focused()
+        expect(field).to_be_hidden()
+        get('project-preview').scroll_into_view_if_needed()
+        expect(preview.get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
         if kind=='website':
             rows=preview.locator('[data-app="catalog"] details')
             expect(rows).to_have_count(2)
+            expect(rows.first.locator('summary')).to_be_in_viewport(ratio=0.95)
             rows.first.locator('summary').click()
             expect(rows.first.locator('p')).to_be_visible()
         else:
@@ -560,6 +573,10 @@ def exercise_list_tools(browser, seed, lang, kind):
             expect(rows).to_have_count(0)
             search.clear()
             expect(rows).to_have_count(2)
+        get('project-expand').click()
+        expect(field).to_be_focused()
+        assert field.evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)')=='Night'
+        expect(field).to_have_value(authored)
         get('project-test').click()
         wait_saved(page,'release.proof.passed',True)
         expect(get('release-build')).to_be_enabled()
@@ -713,6 +730,12 @@ with sync_playwright() as pw:
                     expect(receipt.get_by_test_id('career-extra')).to_have_count(0)
                 action=receipt.get_by_test_id('career-final-project' if index>=15 else 'career-delivery-map')
                 expect(action).to_be_in_viewport(ratio=0.98)
+                visit=receipt.get_by_test_id('career-cafe-return')
+                if name in ('bakery-price','library-loans'):
+                    expect(visit).to_be_in_viewport(ratio=0.98)
+                    expect(visit).to_be_enabled()
+                else:
+                    expect(visit).to_have_count(0)
                 if earned==4 and district<3:
                     expect(action).to_contain_text(str(district+1))
                 stamps=p.get_by_test_id('quest-district')
@@ -745,6 +768,7 @@ with sync_playwright() as pw:
                 exercise_list_tools(b,before_release,lang,kind)
             assert not errors,errors
             reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,
+                savedCounterRules=['bakery-price','library-loans'],regularAndSpecial=True,
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,

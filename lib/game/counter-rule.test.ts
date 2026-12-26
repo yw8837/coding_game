@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {act,createGame} from './engine.ts';
+import {exampleSolution} from './career-evaluation.ts';
+import {cafeReturns} from './neighborhood-followthrough.ts';
+import {counterRuleLimit,runCounter,type CounterJob,type CounterMode} from './counter-rule.ts';
+import {readSave} from './save.ts';
+
+function counter(id:CounterJob,js?:string){
+ let s=createGame();
+ s.completed=[0,1,2];s.mission=2;
+ s=act(s,{type:'celebrate-opening'});
+ s=act(s,{type:'career-accept',id});
+ s=act(s,{type:'career-inspect',id});
+ if(js){
+  s=act(s,{type:'career-code-mode',id,mode:'javascript'});
+  s=act(s,{type:'career-edit',id,file:'solution.js',content:js});
+ }else{
+  for(const [file,content] of Object.entries(exampleSolution(id)))s=act(s,{type:'career-edit',id,file,content});
+ }
+ s=act(s,{type:'career-test',id});
+ s=act(s,{type:'career-deliver',id,choice:'care'});
+ const [work]=cafeReturns(s);
+ assert.equal(work.job.id,id);
+ return {s,work};
+}
+
+test('bakery counter compares every tray, accepts equivalent conditions, and uses the delivered discount',()=>{
+ for(const js of [undefined,'function solve(input){return Math.floor(input.quantity / 6) * 10000 + input.quantity % 6 * 1800;}']){
+  const {work}=counter('bakery-price',js);
+  for(const source of ['total <= budget','budget - total >= 0','!(total > budget)']){
+   const result=runCounter(work,'regular',source);
+   assert.equal(result.problem,null);
+   assert.equal(result.passed,true);
+   assert.deepEqual(result.orders.map(row=>row.amount),[8,6,5]);
+   assert.deepEqual(result.orders.map(row=>row.total),[13600,10000,9000]);
+  }
+  const strict=runCounter(work,'regular','total < budget');
+  assert.equal(strict.passed,false);
+  assert.deepEqual(strict.orders[0].miss,{amount:8,total:13600,accepted:false});
+  assert.equal(runCounter(work,'regular','total === budget').passed,false);
+  assert.equal(runCounter(work,'special','total <= budget').passed,false);
+  const gift=runCounter(work,'special','budget >= total + fee');
+  assert.equal(gift.passed,true);
+  assert.deepEqual(gift.orders.map(row=>row.amount),[5,6,7]);
+  assert.deepEqual(gift.orders.map(row=>row.total),[9500,10500,11800]);
+ }
+});
+
+test('book club counter counts occupied and reserved seats, including a full table',()=>{
+ for(const js of [undefined,'function solve(input){return input.overdueDays===0 && input.requested+input.borrowed<=3;}']){
+  const {work}=counter('library-loans',js);
+  for(const source of ['party + taken <= 3','3 - taken >= party']){
+   const result=runCounter(work,'regular',source);
+   assert.equal(result.passed,true);
+   assert.deepEqual(result.orders.map(row=>row.amount),[1,3,2]);
+  }
+  assert.equal(runCounter(work,'regular','party <= 3').passed,false);
+  assert.equal(runCounter(work,'special','party + taken <= 3').passed,false);
+  const event=runCounter(work,'special','party <= 3 - taken - reserved');
+  assert.equal(event.passed,true);
+  assert.deepEqual(event.orders.map(row=>row.amount),[2,1,0]);
+ }
+});
+
+test('a counter must classify smaller options too and rejects empty, non-boolean and bad rules',()=>{
+ const {work}=counter('bakery-price');
+ const onlyBiggest=runCounter(work,'regular','total === 13600 || total === 10000 || total === 9000');
+ assert.equal(onlyBiggest.passed,false);
+ assert.equal(onlyBiggest.orders[0].amount,8);
+ assert.ok(onlyBiggest.orders[0].miss);
+ for(const text of ['true','false','1','budget','total <> budget','total = budget','+','a'.repeat(counterRuleLimit+1),'/* skip */true','total; return true',' ']){
+  assert.equal(runCounter(work,'regular',text).passed,false,text);
+ }
+ assert.equal(runCounter(work,'regular','money >= total').problem,'name');
+ assert.equal(runCounter(work,'regular','total - budget').problem,'boolean');
+ assert.equal(runCounter(work,'regular','').problem,'empty');
+ assert.equal(runCounter(work,'regular','fee === 0').problem,'name');
+ assert.equal(runCounter({...work,files:{}},'regular','total <= budget').problem,'delivery');
+ assert.equal(runCounter(work,'other' as CounterMode,'total <= budget').passed,false);
+});
+
+test('only a passing, deliberately saved rule survives reload and it never gives career credit',()=>{
+ for(const id of ['bakery-price','library-loans'] as const){
+  const {s}=counter(id);
+  const source=id==='bakery-price'?'budget >= total':'party + taken <= 3';
+  const save={type:'career-counter-rule',id,mode:'regular',source} as const;
+  assert.equal(act(s,{...save,source:'true'}).gameplay.career.counterRules,undefined);
+  assert.equal(act(s,{...save,mode:'special'}).gameplay.career.counterRules,undefined);
+  assert.equal(act(createGame(),save).gameplay.career.counterRules,undefined);
+  const saved=act(s,save);
+  assert.deepEqual(saved.gameplay.career.counterRules,{[id]:{regular:source}});
+  const replay=act(saved,{...save,source:'false'});
+  assert.deepEqual(replay.gameplay.career.counterRules,saved.gameplay.career.counterRules);
+  const restored=readSave(JSON.stringify(replay));
+  assert.deepEqual(restored.gameplay.career.counterRules,saved.gameplay.career.counterRules);
+  assert.deepEqual(restored.machines.local.files,s.machines.local.files);
+  assert.deepEqual(restored.gameplay.career.completed,s.gameplay.career.completed);
+  assert.equal(restored.credits,s.credits);
+  assert.equal(restored.xp,s.xp);
+  const demo=act(s,save,'demo');
+  assert.deepEqual(demo.gameplay.career.counterRules,id==='bakery-price'?saved.gameplay.career.counterRules:undefined);
+  const invalid=structuredClone(saved);
+  invalid.gameplay.career.counterRules![id]!.regular='x'.repeat(counterRuleLimit+1);
+  assert.throws(()=>readSave(JSON.stringify(invalid)));
+  const legacy=readSave(JSON.stringify(s));
+  assert.equal(legacy.gameplay.career.counterRules,undefined);
+ }
+});

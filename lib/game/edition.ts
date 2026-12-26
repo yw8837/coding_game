@@ -44,6 +44,7 @@ export function demoProgressStage(s:GameState,titleOpen:boolean,step:CoachStage)
 }
 export function editionAllowsAction(s:GameState,action:Action,edition:GameEdition='full'):boolean{
  if(edition!=='demo')return true;
+ if(action.type==='career-counter-rule')return action.id===DEMO_SAMPLE_JOB&&isDemoComplete(s);
  if(action.type.startsWith('career-'))return isDemoCafeComplete(s)&&'id'in action&&action.id===DEMO_SAMPLE_JOB&&['career-accept','career-inspect','career-code-mode','career-edit','career-test','career-deliver'].includes(action.type);
  if(/^(lab|practice|ops|finale)-/.test(action.type))return false;
  if(action.type==='genericfile-edit')return editionAllowsPath(edition,action.path,s.machines.local.cwd,s);

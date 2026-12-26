@@ -99,7 +99,7 @@ PR 병합을 누르면 검토한 수정본이 공개할 버전으로 정해져�
 프로젝트 열기¦Open project¦プロジェクトを開く
 작업 시작하기¦Start working¦作業を始める
 좋아요. 파일을 열어서 확인해 볼게요!¦Sure. I’ll open the files and take a look!¦わかりました。ファイルを開いて確認します！
-모노 카페 사장 지우예요. 메뉴판에 다른 이름이 떠요. 휴대폰에서는 메뉴도 잘리고요. 카페 파일을 보낼 테니 고쳐 주실래요? 의뢰를 수락하면 오른쪽에 할 일이 표시돼요.¦I’m Jiwoo, the owner of Mono Cafe. The menu shows the wrong name, and it gets cut off on phones. Can you fix the files? Accept the request and your tasks will appear on the right.¦モノカフェの店主ジウです。メニューに違う名前が表示され、スマホではメニューも切れています。ファイルを送るので直してもらえますか？依頼を受けると右側にやることが出ます。
+모노 카페 지우예요. 첫 손님이 가게를 잘못 찾은 줄 알았대요. 메뉴판엔 다른 이름이 뜨고 휴대폰에선 주문 버튼도 안 보여요. 둘 다 고쳐 주실래요?¦Hi, I’m Jiwoo from Mono Cafe. Our first customer thought they had the wrong café. The menu shows another name, and the Add button is missing on their phone. Can you fix both?¦モノカフェのジウです。最初のお客さんが、店を間違えたかと思ったそうです。メニューの店名が違ううえに、スマホでは追加ボタンも見えません。両方直してもらえますか？
 모든 앱 표시¦Show all apps¦すべてのアプリを表示
 아직 이야기에서 열리지 않은 서버와 API 앱도 표시해요.¦Also show Server and API before they appear in the story.¦物語でまだ登場していないサーバーとAPIアプリも表示します。
 모노 카페 이야기 · 0.6¦The Mono Cafe story · 0.6¦モノカフェの物語 · 0.6

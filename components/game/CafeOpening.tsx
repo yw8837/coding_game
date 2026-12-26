@@ -32,7 +32,7 @@ export function CafeOpening({files,initial,request,onSetup,onManual,onInvestigat
      <p data-testid="coach-request" role="status">{request}</p>
     </div>
    </div>
-   <div className={styles.actions}>
+   <div className={styles.actions} data-coach-next>
     {initial?<><p data-testid="coach-goal">
      {tr('카페 파일을 가져오면 고장 난 곳을 직접 고칠 수 있어요.','Get a working copy of the café site so you can make the repairs.','カフェのファイルを手元に用意したら、自分で直せます。','先取得咖啡馆网站的副本，再动手修复。')}
     </p>

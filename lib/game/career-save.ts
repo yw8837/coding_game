@@ -1,4 +1,5 @@
 import {z} from 'zod/v3';
+import {counterJobs,counterRuleLimit} from './counter-rule.ts';
 import {RUSH_IDS,RUSH_RULE_LIMIT} from './cafe-rush.ts';
 import {CAREER_JOBS} from './career-content.ts';
 import {createCareer,CAREER_UPGRADES} from './career.ts';
@@ -10,7 +11,9 @@ const studioFilesSchema=z.record(z.string().max(100),z.string().max(500000)).ref
 const jobId=z.string().max(64).refine(id=>CAREER_JOBS.some(j=>j.id===id));
 const ids=z.array(jobId).max(18).refine(a=>new Set(a).size===a.length);
 const rushRule=z.string().min(1).max(RUSH_RULE_LIMIT);
+const counterRule=z.string().min(1).max(counterRuleLimit);
 export const careerSchema=z.object({
+ counterRules:z.record(z.enum(counterJobs),z.object({regular:counterRule.optional(),special:counterRule.optional()})).optional(),
  rush:z.record(z.enum(RUSH_IDS),z.object({last:rushRule,best:rushRule.optional()})).optional(),
  studio:z.object({authoredFormat:z.enum(['website','webapp']).optional(),appId:z.string().regex(/^[a-f0-9]{16}$/),nextId:z.number().int().min(1).max(1_000_000_000),proof:z.object({hash:z.string().regex(/^[a-f0-9]{16}$/),passed:z.boolean()}).nullable(),snapshots:z.array(z.object({id:z.number().int().min(1),hash:z.string().regex(/^[a-f0-9]{16}$/),files:studioFilesSchema})).max(STUDIO_MAX_SNAPSHOTS)}).nullable().default(null),
  rulesRevision:z.union([z.literal(1),z.literal(2)]).default(1),
@@ -23,6 +26,7 @@ export const careerSchema=z.object({
  ending:z.enum(['community','studio','balanced']).nullable(),
  endingJobs:ids.default([]),
 }).superRefine((c,ctx)=>{
+ if(Object.keys(c.counterRules??{}).some(id=>!c.completed.includes(id)))ctx.addIssue({code:'custom',message:'A counter rule requires a delivered job'});
  const release=c.release;if(release.authoredFormat&&(!release.started||release.formatRevision!==2))ctx.addIssue({code:'custom',message:'Authored format requires a started current project'});if(!release.started&&(release.proof||release.build||release.published))ctx.addIssue({code:'custom',message:'Release records require a started project'});
  if(release.build&&(!release.proof?.passed||release.build.hash!==release.proof.hash))ctx.addIssue({code:'custom',message:'Release build requires matching passed proof'});
  if(release.published&&(!release.build||release.published.hash!==release.build.hash))ctx.addIssue({code:'custom',message:'Published release requires matching build'});

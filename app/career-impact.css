@@ -24,10 +24,14 @@
 .delivery-route progress { display: block; width: 100%; height: 7px; margin-top: 7px; accent-color: #8bc9ad; }
 .career-impact .delivery-route p { font-size: 12px; margin-top: 4px; color: #d3e4e6; }
 .delivery-route small { display: block; color: #afc0d2; font-size: 11px; margin-top: 4px; }
-.delivery-route button { max-width: 45%; white-space: normal; line-height: 1.35; }
+.delivery-route > .delivery-actions { flex: 0 1 auto; display: grid; gap: 7px; max-width: 45%; }
+.delivery-actions button { min-width: 0; white-space: normal; line-height: 1.35; overflow-wrap: anywhere; }
+.delivery-actions .outline-button { min-height: 38px; color: #fbe2a7; background: #2d3028; border-color: #8c7953; }
+.delivery-actions .outline-button:hover { background: #484331; }
+.delivery-actions svg { flex: none; }
 @container (max-width: 385px) {
  .delivery-route { display: grid; gap: 9px; }
- .delivery-route button { width: 100%; max-width: none; }
+ .delivery-route > .delivery-actions { max-width: none; }
 }
 @media(max-width:620px){.career-impact{padding:12px}.career-impact header{flex-wrap:wrap;gap:9px}.career-impact-reward{margin-left:39px}.career-impact-reward span{display:inline;margin-left:10px}.career-impact-rows dd{gap:7px}.career-impact-rows dd>span{padding:7px}}
 @media(prefers-reduced-motion:reduce){.career-impact *{animation:none!important;transition:none!important}}

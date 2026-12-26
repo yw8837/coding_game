@@ -80,7 +80,7 @@ function CareerEditor({job,files,file,onFile,onEdit,onTest,readOnly,text,localiz
 }
 
 export type CareerFileTarget={jobId:string;file:string;requestId?:number};
-export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;muted?:boolean;careerFileTarget?:CareerFileTarget|null;focusRequest?:number;toolsRequest?:number}){
+export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void;muted?:boolean;careerFileTarget?:CareerFileTarget|null;focusRequest?:number;toolsRequest?:number}){
  const {state,onAction}=props,language:Language=useLanguage();
  const text:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[language];
  const localize:Localize=value=>value[language];
@@ -122,12 +122,12 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
  useEffect(()=>{if(main.current)main.current.scrollTop=0;},[view,selectedId]);
  const job=jobs.find(item=>item.id===selectedId)??current??jobs[0];
  const safeView=demo?'job':view;
- const {onRushFocus}=props;
+ const {onShiftFocus}=props;
  useEffect(()=>{
-  if(safeView!=='rush'||!onRushFocus)return;
-  onRushFocus(true);
-  return ()=>onRushFocus(false);
- },[safeView,onRushFocus]);
+  if(!onShiftFocus||(safeView!=='rush'&&safeView!=='cafe'))return;
+  onShiftFocus(true);
+  return ()=>onShiftFocus(false);
+ },[safeView,onShiftFocus]);
  const returnAvailable=useMemo(()=>!demo&&view==='job'&&career.completed.includes(selectedId)&&['bakery-price','library-loans'].includes(selectedId)&&cafeReturns(state).some(item=>item.job.id===selectedId),[demo,view,career.completed,selectedId,state]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- External accepted-contract changes update the local selection.
  useEffect(()=>{if(current?.id)setSelectedId(current.id);},[current?.id]);
@@ -233,7 +233,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
    <CareerNavigation state={state} jobs={jobs} demo={demo} view={view} selected={job.id} listOpen={listOpen}
     onPage={page=>{setView(page);setListOpen(false);}} onSelect={selectJob}/>
    <main className="career-main" ref={main}>
-    {safeView==='cafe'?<CafeReturn state={state} initialJob={selectedId} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onLab={id=>{
+    {safeView==='cafe'?<CafeReturn state={state} onStore={onAction} initialJob={selectedId} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onLab={id=>{
      props.onWorkContext?.({kind:'lab',id});
      props.onOpen('challenges');
     }} onSelect={selectJob} onRush={()=>setView('rush')} onCafe={()=>setView('cafe')} onRelease={()=>setView(career.release.published?'ending':'release')}/>:safeView==='tools'?<section className="career-shop"><StudioScene upgrades={career.upgrades}/><span className="career-section-label">{text('작업실','Studio','作業場')}</span><h2>{text('필요한 도구를 골라 준비하세요.','Choose tools for your workspace.','作業場に必要な道具を選びましょう。')}</h2><p>{text('의뢰로 모은 게임 크레딧을 사용합니다. 구입한 도구는 계속 사용할 수 있어요.','Use game credits earned from jobs. Purchased tools remain available.','依頼で得たゲーム内クレジットを使います。購入した道具は使い続けられます。')}</p><strong className="career-balance">{text('보유','Available','所持')} {state.credits.toLocaleString()} cr</strong><div className="career-upgrades">{CAREER_UPGRADES.map(item=>{
@@ -258,7 +258,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
        {!simple&&<div className="career-work-toolbar"><WorkTabs tab={tab} onChange={setTab} text={text}/>{demo&&!completed&&<button type="button" className="outline-button" data-testid="demo-sample-locate" onClick={()=>{setTab('files');requestAnimationFrame(()=>{const input=main.current?.querySelector<HTMLTextAreaElement>(javascript?'[data-testid="career-js-editor"] textarea':'.career-editor textarea');if(!input)return;input.scrollIntoView({block:'center'});input.focus();const match=(javascript?/return\s+([^;\n}]+)/:/"packSize"\s*:\s*(\d+)/).exec(input.value);if(match){const start=match.index+match[0].lastIndexOf(match[1]);input.setSelectionRange(start,start+match[1].length);}});}}>{text('고칠 코드 위치로','Locate the code to edit','直すコードの場所へ')}</button>}{!completed&&<button type="button" className="primary-button" data-testid="career-test" disabled={unsaved} onClick={test}>{passed?text('다시 검사','Run again','再検査','重新检查'):text('현재 파일 검사','Check current files','現在のファイルを検査')}</button>}</div>}
        {completed?<div className="career-proof-status" role="status">{text('전달 완료 · 파일과 고객 답장을 다시 읽을 수 있습니다.','Delivered · you can revisit the files and client reply.','提出済み · ファイルとお客さんの返事を読み返せます。')}</div>:(!simple||hasProof)&&<CareerDiagnostic model={careerFeedback(job.id,files,evaluation,proof,unsaved)} language={language} onOpen={target=>openFile(job.id,target)} onChecks={()=>setTab('checks')}/>}
        {!demo&&<CareerImpact onReply={chooseReply} model={careerImpact(state,job.id,unsaved)} event={impactEvent} main={main} language={language}
-        freePlay={freePlay} onNext={()=>setView(afterDelivery)}/>}
+        freePlay={freePlay} onNext={()=>setView(afterDelivery)} onVisit={returnAvailable?()=>setView('cafe'):undefined}/>}
        {completed&&!demo&&<ClientRequest state={state} delivery={job.id} client={localize(job.client)} edition={props.edition}
         onWorkContext={props.onWorkContext} onOpen={props.onOpen}/>}
        {completed?<section className="career-client-reply delivery-receipt">
@@ -267,14 +267,6 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
          <p>{localize(savedReply.label)}</p>
          {demo&&<blockquote><strong>{localize(job.client)}</strong><p>{localize(savedReply.reply)}</p></blockquote>}
         </>}
-        {returnAvailable&&<div className="cafe-return-invite">
-         <p>{job.id==='bakery-price'
-          ?text('카페에서 빵을 골라 방금 고친 계산기로 주문해 보세요.','Pick up rolls at the café and try your own pricing rule.','カフェでパンを選んで、直した計算を試してみよう。','去咖啡馆选几个面包，试试自己修好的计价规则。')
-          :text('카페에 독서 모임 자리를 예약하고 내가 정한 한도를 확인해 보세요.','Book a reading table at the café and try your own limit.','カフェで読書会の席を予約して、自分で直した上限を試してみよう。','去咖啡馆预订读书会的座位，试试自己设置的上限。')}</p>
-         <button type="button" className="outline-button" data-testid="career-cafe-return" onClick={()=>setView('cafe')}>
-          {text('모노 카페에 들르기','Visit Mono Cafe','モノカフェに寄る','去莫诺咖啡馆')}
-         </button>
-        </div>}
         {demo?<button type="button" className="primary-button" data-testid="demo-sample-summary" onClick={props.onFollow}>
          {text('데모에서 해결한 일 돌아보기','Review your demo work','デモで解決した仕事を振り返る','回顾试玩中完成的工作')}
         </button>:<>

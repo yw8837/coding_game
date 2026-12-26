@@ -1,0 +1,142 @@
+"""Use a real delivered repair. Only an explicit keep action may change the save."""
+import json
+import re
+from playwright.sync_api import expect
+
+
+def saved(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('codeshift-intro-demo-v1'))")
+
+
+def active_contrast(button):
+    return button.evaluate("""el => {
+        const luminance = rgb => rgb.match(/[0-9.]+/g).slice(0,3).map(x => {
+            const n=Number(x)/255;
+            return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;
+        }).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0);
+        const style=getComputedStyle(el);
+        const a=luminance(style.color),b=luminance(style.backgroundColor);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    }""")
+
+
+def compact_counter(page, view, extra, demo):
+    viewport = page.viewport_size
+    desk = view.get_by_test_id('counter-desk')
+    get = desk.get_by_test_id
+    rule = get('counter-rule')
+    try:
+        for width, height in [(960, 540), (390, 844), (320, 568), (844, 390)]:
+            page.set_viewport_size({'width':width, 'height':height})
+            page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            if not demo:
+                expect(page.locator('.pc-compact-quest')).not_to_be_visible()
+                area = page.locator('.career-main').bounding_box()
+                assert area['height'] >= min(200, height * .49), (width, height, area)
+            for panel in [desk, view]:
+                assert panel.evaluate('el=>el.scrollWidth<=el.clientWidth+1'), (width, height)
+            expect(rule).to_have_value(extra)
+            assert rule.evaluate('el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1'), (width, height)
+            rule.click()
+            expect(rule).to_be_in_viewport(ratio=.98)
+            rule.press('Enter')
+            expect(get('counter-result')).to_have_attribute('data-status', 'passed')
+            expect(get('counter-result')).to_be_in_viewport(ratio=.98)
+            expect(get('counter-save')).to_be_in_viewport(ratio=.98)
+    finally:
+        page.set_viewport_size(viewport)
+
+
+def exercise_counter(page, view, job, lang, out, *, demo=False):
+    original = saved(page)
+    bakery = job == 'bakery-price'
+    wrong = 'total < budget' if bakery else 'party <= 3'
+    standard = '!(total > budget)' if bakery else 'party <= 3 - taken'
+    extra = 'budget - fee >= total' if bakery else 'taken + reserved + party <= 3'
+    button = view.get_by_test_id('counter-open')
+    button.click()
+    desk = view.get_by_test_id('counter-desk')
+    get = desk.get_by_test_id
+    rule = get('counter-rule')
+    result = get('counter-result')
+    expect(rule).to_be_focused()
+    assert active_contrast(get('counter-regular')) >= 4.5
+    expect(rule).to_have_value('')
+    expect(get('counter-run')).to_be_disabled()
+    expect(get('counter-restore')).to_have_count(0)
+    expect(get('counter-ticket')).to_have_count(3)
+    get('counter-hint').click()
+    expect(get('counter-example')).to_contain_text('height')
+    assert 'total <=' not in desk.inner_text() and 'party <=' not in desk.inner_text()
+    get('counter-hint').click()
+    for bad in ('true', 'false', 'nothing', 'total' if bakery else 'party', wrong):
+        rule.fill(bad)
+        rule.press('Enter')
+        expect(result).to_have_attribute('data-status', 'retry')
+        expect(get('counter-save')).to_have_count(0)
+    expect(result).to_contain_text('₩13,600' if bakery else '2 + 3 = 5')
+    expect(result).to_be_in_viewport(ratio=.98)
+    assert not re.search('[가-힣]', desk.inner_text()) or lang == 'ko'
+    page.screenshot(path=str(out / f'{lang}-{job}-counter-retry.png'), animations='disabled')
+    get('counter-back').click()
+    expect(button).to_be_focused()
+    button.click()
+    expect(rule).to_have_value(wrong)
+    rule.fill(standard)
+    get('counter-run').click()
+    expect(result).to_have_attribute('data-status', 'passed')
+    expect(desk.locator('[data-status="ok"]')).to_have_count(3)
+    expect(get('counter-ticket').first).to_contain_text('8' if bakery else '+1')
+    expect(get('counter-save')).to_be_in_viewport(ratio=.98)
+    expect(get('counter-upgrade')).to_be_in_viewport(ratio=.98)
+    assert saved(page)['gameplay']['career'] == original['gameplay']['career']
+    get('counter-save').click()
+    expect(get('counter-save')).to_be_disabled()
+    get('counter-upgrade').click()
+    assert active_contrast(get('counter-special')) >= 4.5
+    expect(rule).to_have_value(standard)
+    rule.press('Enter')
+    expect(result).to_have_attribute('data-status', 'retry')
+    expect(result).to_contain_text('₩500' if bakery else '0 + 1 + 3')
+    rule.fill(extra)
+    expect(result).to_have_attribute('data-status', 'ready')
+    rule.press('Enter')
+    expect(result).to_have_attribute('data-status', 'passed')
+    expect(get('counter-ticket').last).to_contain_text('₩11,800' if bakery else
+        {'ko':'만석','en':'Full','ja':'満席','zh':'满座'}[lang])
+    get('counter-save').click()
+    expect(get('counter-save')).to_be_disabled()
+    assert not re.search('[가-힣]', desk.inner_text()) or lang == 'ko'
+    assert desk.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+    page.screenshot(path=str(out / f'{lang}-{job}-counter-perfect.png'), animations='disabled')
+    compact_counter(page, view, extra, demo)
+    get('counter-regular').click()
+    expect(rule).to_have_value(standard)
+    rule.fill('false')
+    rule.press('Enter')
+    expect(result).to_have_attribute('data-status', 'retry')
+    get('counter-restore').click()
+    expect(rule).to_be_focused()
+    expect(rule).to_have_value(standard)
+    expect(result).to_have_attribute('data-status', 'ready')
+    expect(get('counter-restore')).to_have_count(0)
+    get('counter-special').click()
+    expect(rule).to_have_value(extra)
+    rule.fill('false')
+    get('counter-restore').click()
+    expect(rule).to_have_value(extra)
+    rule.press('Enter')
+    expect(result).to_have_attribute('data-status', 'passed')
+    expect(get('counter-save')).to_be_disabled()
+    get('counter-back').click()
+    page.wait_for_function("""([job, standard, extra]) => {
+        const c=JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).gameplay.career.counterRules?.[job];
+        return c?.regular===standard && c.special===extra;
+    }""", arg=[job, standard, extra])
+    now = saved(page)
+    assert now['credits']==original['credits'] and now['xp']==original['xp']
+    assert now['completed']==original['completed'] and now['machines']==original['machines']
+    expected = json.loads(json.dumps(original['gameplay']))
+    expected['career'].setdefault('counterRules',{})[job]={'regular':standard, 'special':extra}
+    assert now['gameplay'] == expected
+    return expected

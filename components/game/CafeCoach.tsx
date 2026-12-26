@@ -105,8 +105,21 @@ export function CafeCoach(props:GameProps){
  const repair=coachRepair(stage);
  const [phoneWidth,setPhoneWidth]=useState<CafePhoneWidth>(360);
  const pane=useRef<HTMLElement>(null);
- // A new task starts at the top of this window. Never move the caret while typing.
- useLayoutEffect(()=>{if(pane.current)pane.current.scrollTop=0;},[stage]);
+ // Reveal both opening choices, the new repair line or the next check even
+ // when a narrow window stacks the preview above it. Never scroll as they type.
+ useLayoutEffect(()=>{
+  const task=pane.current;
+  if(!task)return;
+  task.scrollTop=0;
+  const target=task.querySelector<HTMLElement>(
+   '[data-coach-next], .coach-code-lines [data-target="true"], .cafe-ready, .coach-action > button.primary-button'
+  );
+  if(!target)return;
+  const frame=task.getBoundingClientRect(),next=target.getBoundingClientRect();
+  if(next.bottom>frame.bottom){
+   task.scrollTop=Math.max(0,Math.min(next.top-frame.top-8,next.bottom-frame.bottom+12));
+  }
+ },[stage]);
  // On resume there is no previous focus in this window. Reveal the action after
  // resetting the task scroll, but only transfer focus after an in-window serve.
  useLayoutEffect(()=>{
@@ -347,6 +360,7 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
    if(hintLevel===2)exercise?.querySelector('button')?.focus({preventScroll:true});
    target.scrollIntoView({block:'nearest',inline:'nearest'});
    exercise?.scrollIntoView({block:'nearest',inline:'nearest'});
+   if(hintLevel===1)exercise?.parentElement?.querySelector('.coach-source-actions')?.scrollIntoView({block:'nearest'});
   }
  },[testing,hintLevel]);
  const locate=()=>{

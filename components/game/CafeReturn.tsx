@@ -5,6 +5,8 @@ import {localizedCopy,useLanguage} from '@/lib/game/i18n';
 import {cafeReturns,type DeliveredWork} from '@/lib/game/neighborhood-followthrough';
 import {CAFE_GUESTS,guestRequest,checkGuestOrder,chooseGuestAmount,nextGuest,startGuestShift,type GuestRequest,type GuestResult} from '@/lib/game/cafe-guests';
 import {sourceHash,type GameState} from '@/lib/game/engine';
+import {CounterDesk,type CounterDrafts,type ManualReceipt} from './CounterDesk';
+import {isCounterJob,type CounterAction,type CounterRules} from '@/lib/game/counter-rule';
 import {playGameFeedback} from './useGameFeedback';
 import '@/app/bakery-packing.css';
 import './neighborhood-followthrough.css';
@@ -65,11 +67,18 @@ function VisitCounter({request,amount,result}:{request:GuestRequest;amount:numbe
  </div>;
 }
 
-export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
+type CounterProps={book?:CounterRules;onStore:(action:CounterAction)=>void};
+export function CafeGuestVisit({work,tr,book,onStore}:{work:DeliveredWork;tr:Tr}&CounterProps){
  const lang=useLanguage();
  const [turn,setTurn]=useState(()=>startGuestShift());
  const {round,shift,amount,result,firstTries,servedUnits,savedWon}=turn;
  const [previousScore,setPreviousScore]=useState<number|null>(null);
+ const [desk,setDesk]=useState(false),[last,setLast]=useState<ManualReceipt>();
+ const [drafts,setDrafts]=useState<CounterDrafts>({});
+ const auto=useRef<HTMLButtonElement>(null),returning=useRef(false);
+ useLayoutEffect(()=>{
+  if(!desk&&returning.current){returning.current=false;auto.current?.focus();}
+ },[desk]);
  const select=useRef<HTMLSelectElement>(null);
  const refocus=useRef(false);
  useLayoutEffect(()=>{
@@ -77,8 +86,11 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
   refocus.current=false;
   select.current?.focus();
  },[round,shift]);
- const request=guestRequest(work.job.id,round,shift);
- if(!request)return null;
+ const id=work.job.id,request=guestRequest(id,round,shift);
+ if(!request||!isCounterJob(id))return null;
+ const saved=book?.[id];
+ if(desk)return <CounterDesk id={id} work={work} saved={saved} last={last} drafts={drafts} onStore={onStore}
+  onBack={items=>{setDrafts(items);returning.current=true;setDesk(false);}}/>;
  const bakery=request.kind==='rolls',served=result?.decision==='served';
  const done=served&&round===CAFE_GUESTS-1;
  const serve=()=>{
@@ -86,7 +98,12 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
   if(checked===turn)return;
   setTurn(checked);
   const success=checked.result?.decision==='served';
-  if(!success)select.current?.focus();
+  if(success)setLast({
+   amount,request:request.kind==='rolls'?{kind:'rolls',budget:request.budget,fee:0}:
+    {kind:'seats',taken:request.occupied,reserved:0},
+   total:typeof checked.result?.actual==='number'?checked.result.actual:null,
+  });
+  else select.current?.focus();
   playGameFeedback(success?'success':'eval-pulse');
  };
  const move=()=>{
@@ -150,13 +167,20 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
     </b>}
    </span>
   </div>
+  {(last||saved)&&<div className={styles.auto}>
+   <button type="button" ref={auto} data-testid="counter-open" onClick={()=>setDesk(true)}>
+    {saved?tr('내 자동 응대 규칙','My saved rules','保存した条件','我的自动接单条件'):
+     tr('한 줄로 세 팀 자동 응대','Automate three orders in one line','1行で3組を自動接客','用一行代码自动接待三组')}
+    <ArrowRight size={15} aria-hidden="true"/>
+   </button>
+  </div>}
   <footer><span>{work.job.client[lang]}</span>
    <code>{Object.keys(work.files).filter(file=>!file.startsWith('.')).join(' · ')}</code>
   </footer>
  </article>;
 }
 
-export function CafeReturn({state,onBack,initialJob}:{state:GameState;onBack:()=>void;initialJob?:string}){
+export function CafeReturn({state,onBack,initialJob,onStore}:{state:GameState;onBack:()=>void;initialJob?:string;onStore:CounterProps['onStore']}){
  const lang=useLanguage(),tr:Tr=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
  const works=useMemo(()=>cafeReturns(state),[state]);
  const [selected,setSelected]=useState(()=>works.find(item=>item.job.id===initialJob)?.job.id??works[0]?.job.id??'');
@@ -173,9 +197,9 @@ export function CafeReturn({state,onBack,initialJob}:{state:GameState;onBack:()=
     {job.id==='bakery-price'?tr('빵 포장','Bread orders','パンの持ち帰り','面包打包'):tr('독서 모임','Book club','読書会','读书会')}
    </button>)}
   </div>
-  {work?<CafeGuestVisit key={work.job.id+sourceHash(work.files)} work={work} tr={tr}/>:<p>
+  {work?<CafeGuestVisit key={work.job.id+sourceHash(work.files)} work={work} tr={tr} book={state.gameplay.career.counterRules} onStore={onStore}/>:<p>
    {tr('먼저 빵집이나 도서관에 수정한 파일을 전달하세요.','Deliver a repair to the bakery or library first.','まずパン屋か図書館に修正を提出してください。','请先向面包店或图书馆交付修好的文件。')}
   </p>}
-  <small>{tr('내가 전달한 코드로 진행하는 선택 방문입니다. 진행도와 보상은 바뀌지 않아요.','A side trip powered by your delivered code. Progress and rewards stay the same.','自分が提出したコードで遊ぶ寄り道です。進行と報酬は変わりません。','用你交付的代码体验支线，不影响进度和奖励。')}</small>
+  <small>{tr('손님 한 팀을 응대하면 한 줄로 자동화할 수 있어요. 진행도와 보상은 그대로예요.','Serve one group to try automation. Progress and rewards stay the same.','1組を接客すると自動化に挑戦できます。進行と報酬は変わりません。','接待一组后可以尝试自动接单。进度和奖励不变。')}</small>
  </section>;
 }

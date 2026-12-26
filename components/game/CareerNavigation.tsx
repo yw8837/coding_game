@@ -53,7 +53,7 @@ export function CareerNavigation({state,jobs,demo,view,selected,listOpen,onPage,
    </button>
    <button type="button" data-testid="career-record-button" aria-pressed={view==='ending'} onClick={()=>onPage('ending')}>
     {tr('경력 기록','Career','仕事の記録','职业记录')}
-    {careerRouteReady(completed)&&!ending&&<span>{tr('새 이야기','New','新着','新篇章')}</span>}
+    {careerRouteReady(completed)&&!ending&&<span className="career-new">{tr('새 이야기','New','新着','新篇章')}</span>}
    </button>
   </div>}
   <div ref={list} className="career-job-sections">

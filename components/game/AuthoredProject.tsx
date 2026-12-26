@@ -68,6 +68,19 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const [choice,setChoice]=useState<AuthoredFormat>('website'),[file,setFile]=useState('index.html'),[hint,setHint]=useState(false),[images,setImages]=useState(false);
  const [width,setWidth]=useState<PreviewWidth>(360),[expanded,setExpanded]=useState(false);
  const editorPane=useRef<HTMLElement>(null);
+ const previewToggle=useRef<HTMLButtonElement>(null);
+ // The code and preview stack in a small job window. Keep the editor mounted
+ // so switching views preserves both its selection and its undo history.
+ const focusPreview=(show:boolean)=>{
+  setExpanded(show);
+  requestAnimationFrame(()=>{
+   const target=show?previewToggle.current:editorPane.current?.querySelector<HTMLElement>('textarea, .authored-readonly');
+   if(!target)return;
+   target.focus({preventScroll:true});
+   const anchor=show?target.closest('header')??target:target;
+   anchor.scrollIntoView({block:show?'start':'center',inline:'nearest'});
+  });
+ };
  const [notice,setNotice]=useState(''),[exporting,setExporting]=useState(false),[restore,setRestore]=useState<number|null>(null);
  const smart=useCodeControls(),busy=useRef(false);
  const preview=useMemo(()=>{
@@ -232,8 +245,10 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
       if(key>=0)requestAnimationFrame(()=>smart.ref.current?.select(key,key+11));
      }}
     />}
-    {!published&&<div className="career-editor-tools"><HistoryButtons controls={smart}/><button onClick={()=>smart.ref.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
-    {published?<pre className="authored-readonly">{files[file]}</pre>:<div className="career-code-input release-code" data-testid="project-editor"><SmartCodeInput controls={smart} file={file} value={files[file]??''} onChange={value=>edit(file,value)} onScroll={()=>{}} onTest={test}/></div>}
+    {!published&&<div className="career-editor-tools"><HistoryButtons controls={smart}/><button onClick={()=>smart.ref.current?.complete()}>{tr('자동완성','Complete','補完')}</button>
+     <button type="button" className="project-open-preview" data-testid="project-open-preview" onClick={()=>focusPreview(true)}>{tr('미리보기','Preview','プレビュー','预览')}</button>
+     <span>Tab · Ctrl+Enter</span></div>}
+    {published?<pre className="authored-readonly" tabIndex={0}>{files[file]}</pre>:<div className="career-code-input release-code" data-testid="project-editor"><SmartCodeInput controls={smart} file={file} value={files[file]??''} onChange={value=>edit(file,value)} onScroll={()=>{}} onTest={test}/></div>}
     {!published&&<><button className="career-text-button" data-testid="project-hint" aria-expanded={hint} onClick={()=>setHint(!hint)}>{tr('작성 힌트와 예시 보기','View writing hints and an example','書き方のヒントと例を見る')}</button>{hint&&<div className="authored-help" data-testid="project-help"><p>{currentHelp.text}</p><pre>{currentHelp.example}</pre><p>{tr('예시는 참고용입니다. 내용과 디자인은 원하는 대로 작성하세요. 태그·괄호·따옴표의 짝이 맞는지 확인해 보세요.','Use the example as a reference. Choose your own content and design. Check matching tags, brackets and quotes.','例は参考です。内容とデザインは自由に書いてください。タグ・括弧・引用符の対応を確認しましょう。')}</p></div>}</>}
     <button className="outline-button" data-testid="project-images-toggle" aria-expanded={images} onClick={()=>setImages(!images)}>{tr('내 이미지','My images','自分の画像')}</button>
     {images&&<ProjectImageLibrary source={files['assets.json']} disabled={published} onChange={value=>edit('assets.json',value)} onInsert={(id,alt)=>{const tag='\n    <img src="asset:'+id+'" alt="'+escapeAttribute(alt)+'">\n',html=files['index.html']??'';edit('index.html',html.includes('</main>')?html.replace('</main>',tag+'</main>'):html.includes('</body>')?html.replace('</body>',tag+'</body>'):html+tag);setFile('index.html');}}/>}
@@ -241,7 +256,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     {studio&&original&&release.authoredFormat&&<button type="button" className="outline-button" data-testid="studio-compare" aria-pressed={compare} onClick={()=>setComparing(!compare)}>
      {compare?tr('현재 초안 보기','Show draft','下書きを見る','查看当前草稿'):tr('1.0과 비교','Compare with 1.0','1.0 と比較','与 1.0 对比')}
     </button>}
-    <button className="outline-button" type="button" aria-pressed={expanded} data-testid="project-expand" onClick={()=>setExpanded(!expanded)}>{expanded?tr('코드로 돌아가기','Back to code','コードに戻る','返回代码'):tr('크게 보기','Enlarge','拡大表示','放大预览')}</button>
+    <button className="outline-button" type="button" aria-pressed={expanded} ref={previewToggle} data-testid="project-expand" onClick={()=>focusPreview(!expanded)}>{expanded?tr('코드로 돌아가기','Back to code','コードに戻る','返回代码'):tr('크게 보기','Enlarge','拡大表示','放大预览')}</button>
    </div></header><p>{compare?tr('첫 배포본 1.0을 보고 있어요. 코드를 바꾸면 초안으로 돌아와요.','Viewing release 1.0. Editing returns you to the draft.','最初の公開版 1.0 を表示中。編集すると下書きに戻ります。','正在查看首发版本 1.0。修改后会回到草稿。'):tr('이미지와 HTML·CSS는 내보낸 파일에도 그대로 반영됩니다.','Your images, HTML and CSS also appear in the exported file.','画像・HTML・CSSは書き出したファイルにも反映されます。')}</p><ProjectViewport width={width} title={tr('내 작품 미리보기','My project preview','自分の作品のプレビュー')} html={preview}/><small>{format==='webapp'?tr('게임 안의 미리보기 문의는 임시입니다. 내보낸 웹앱은 그 브라우저 안에 보관합니다.','Preview inquiries are temporary. The exported web app stores them in that browser.','ゲーム内プレビューの問い合わせは一時的です。書き出したアプリはそのブラウザに保存します。'):tr('웹사이트 · HTML + CSS','Website · HTML + CSS','ウェブサイト · HTML + CSS')}</small></section></div>
    <section className="authored-checks">
     <div ref={checkPanel} className="project-check-panel" data-checked={checked} data-ready={fresh}>

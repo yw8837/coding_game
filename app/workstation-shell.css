@@ -106,3 +106,55 @@
 @media(max-width:759px){.pc-flyout{right:12px;bottom:66px}.pc-shell .pc-tray>.pc-tray-settings{display:none}}
 @media(prefers-reduced-motion:reduce){.pc-flyout{animation:none}.pc-snap-preview{transition:none}}
 @media(prefers-reduced-transparency:reduce){.pc-flyout{background:#172737;backdrop-filter:none}}
+
+/* A short desktop still needs room to work. Keep the task, destination and
+   help together. A long, expanded instruction scrolls within the ribbon. */
+@media (max-width: 1000px) {
+ .pc-shell .pc-compact-quest .quest-current[data-guided=false] {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px;
+  max-height: min(160px, 24dvh); overflow: auto; padding: 5px 12px;
+ }
+ .pc-shell .pc-compact-quest .quest-current[data-guided=false] > small,
+ .pc-shell .pc-compact-quest .task-instruction > small { display: none; }
+ .pc-shell .pc-compact-quest .quest-current strong { min-width: 0; overflow-wrap: anywhere; }
+ .pc-shell .pc-compact-quest .quest-target { margin: 0 !important; max-width: 100%; overflow-wrap: anywhere; }
+ .pc-shell .pc-compact-quest .quest-help { min-width: 0; overflow-wrap: anywhere; }
+ .pc-shell .pc-compact-quest .quest-current .quest-help:not([open]) { margin-left: auto; }
+ .pc-shell .pc-compact-quest .quest-help[open] { flex-basis: 100%; }
+ .pc-shell .pc-compact-quest .quest-help p { margin: 0 0 4px; }
+ .pc-shell .pc-compact-quest .task-guidance { padding-block: 6px; }
+ .pc-shell .pc-compact-quest .task-instruction { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+ .pc-shell .pc-compact-quest .task-instruction .quest-goal { flex-basis: 100%; margin: 0; }
+}
+@media (max-height: 600px) {
+ .pc-shell .pc-topbar { height: 33px; }
+ .pc-shell .pc-titlebar { min-height: 34px; height: 34px; }
+ .pc-shell .pc-taskbar { height: 45px; min-height: 45px; padding-block: 2px; }
+ .pc-shell .pc-taskbar button { min-height: 36px; }
+ .pc-shell .pc-taskbar .pc-task-apps { padding-block: 0; scrollbar-width: none; }
+ .pc-shell .pc-taskbar .pc-task-apps>button { min-height: 38px; }
+ .pc-shell .pc-compact-quest .quest-current[data-guided=false] { max-height: min(105px, 27dvh); }
+ .pc-shell .career-app-header { min-height: 39px; padding: 3px 10px; gap: 4px 9px; }
+ .pc-shell .career-app-header .career-release-link { min-height: 32px; padding-block: 4px; }
+}
+@media (max-width: 420px) {
+ .pc-shell .pc-session { display: none; }
+ .pc-shell .pc-topbar > div { justify-content: space-between; }
+ .pc-shell .career-app-header { padding: 5px 8px; gap: 4px 8px; }
+}
+
+/* A long message scrolls on its own. The reply never covers the last line. */
+.pc-shell .message-body { display: flex; flex-direction: column; min-height: 0; }
+.pc-shell .message-thread { min-height: 0; overflow: auto; }
+.pc-shell .message-body > .primary-button { flex-shrink: 0; align-self: flex-start; }
+@media (max-height: 640px) {
+ .pc-shell .message-conversation > header { padding: 6px 12px; }
+ .pc-shell .message-conversation > header .character-portrait { width: 36px; height: 36px; }
+ .pc-shell .message-conversation header p { margin-top: 1px; }
+ .pc-shell .message-body { padding: 8px 12px; }
+ .pc-shell .message-day { display: none; }
+ .pc-shell .message-body > .primary-button { margin-top: 8px; min-height: 38px; }
+ .pc-shell .message-thread .npc-bubble { padding: 10px 12px; }
+ .pc-shell .message-thread .npc-bubble h3 { font-size: 14px; margin-bottom: 5px; }
+ .pc-shell .message-thread .npc-bubble p { font-size: 13px; line-height: 1.55; }
+}

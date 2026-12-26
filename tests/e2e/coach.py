@@ -2,6 +2,7 @@
 Functional QA only, not a study of novice learning or enjoyment.
 """
 from playwright.sync_api import sync_playwright, expect
+from counter_desk import exercise_counter
 from pathlib import Path
 import json, os, re
 
@@ -618,12 +619,60 @@ def fresh_game(browser, locale):
     c = browser.new_context(viewport={'width': 1366, 'height': 768}, locale=locale)
     p = c.new_page()
     p.set_default_timeout(12000)
+    p.set_default_navigation_timeout(45000)
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.on('console', lambda m: errors.append(f'{m.text} ({m.location.get("url", "unknown source")})') if m.type == 'error' and not (os.environ.get('CODESHIFT_STATIC_QA') == '1' and any(x in m.location.get('url', '') for x in ['/api/locale', '/cdn-cgi/trace'])) else None)
     p.on('requestfailed', lambda req: print(f'[{locale}] {req.failure} {req.resource_type} {req.url[:220]}', flush=True))
     p.goto(base, wait_until='networkidle')
     return c, p, errors
+
+
+def check_short_window(p, lang):
+    """Check visibility before Playwright's click can scroll a missing action into view."""
+    wide = lang in ('ja', 'en')
+    p.set_viewport_size({'width': 844 if wide else 320, 'height': 390 if wide else 568})
+    get = p.get_by_test_id
+    click(p, 'title-settings')
+    p.get_by_role('combobox', name='Language').select_option(lang)
+    p.keyboard.press('Escape')
+    p.locator('.pc-play').click()
+    toast = p.locator('.pc-mail-toast')
+    expect(toast).to_be_in_viewport(ratio=.98)
+    toast.click()
+    accept = p.locator('.message-body>.primary-button')
+    expect(accept).to_be_in_viewport(ratio=.98)
+    accept.click()
+
+    def visible(key):
+        expect(get(key)).to_be_in_viewport(ratio=.98)
+        assert get('cafe-coach').evaluate('el=>el.scrollWidth<=el.clientWidth+1'), (lang, key)
+
+    visible('coach-prepare')
+    click(p, 'coach-prepare')
+    visible('coach-inspect')
+    visible('coach-inspect-menu')
+    click(p, 'coach-inspect-menu')
+    target = p.locator('.coach-code-lines [data-target="true"]')
+    expect(target).to_be_in_viewport(ratio=.98)
+    visible('coach-hint-toggle')
+    click(p, 'coach-hint-toggle')
+    visible('coach-hint-toggle')
+    expect(get('coach-hint')).to_be_visible()
+    click(p, 'coach-hint-toggle')
+    locate_repair(p)
+    p.keyboard.insert_text('100%')
+    source(p).press('Control+s')
+    expect(get('coach-source-editor').locator('header strong')).to_have_text('index.html')
+    expect(p.locator('.pc-compact-quest .quest-target code')).to_have_text('index.html')
+    expect(target).to_be_in_viewport(ratio=.98)
+    locate_repair(p)
+    p.keyboard.insert_text({'ko':'모노 카페','en':'Mono Cafe','ja':'モノカフェ','zh':'莫诺咖啡馆'}[lang])
+    source(p).press('Control+s')
+    visible('coach-test')
+    click(p, 'coach-test')
+    visible('coach-deliver')
+    assert state(p)['completed'] == []
 
 
 def check_terminal_setup(p, lang):
@@ -812,6 +861,10 @@ with sync_playwright() as pw:
     reports = []
     try:
         for lang, locale in [('ko', 'ko-KR'), ('en', 'en-US'), ('ja', 'ja-JP'), ('zh', 'zh-CN')]:
+            c, p, errors = fresh_game(b, locale)
+            check_short_window(p, lang)
+            assert not errors, (lang, 'short window', errors)
+            c.close()
             c, p, errors = fresh_game(b, locale)
             check_terminal_setup(p, lang)
             check_direct_menu(p, lang)
@@ -1530,6 +1583,8 @@ with sync_playwright() as pw:
                 counter.get_by_test_id('cafe-return-run').dblclick()
                 expect(counter.get_by_test_id('cafe-return-result')).to_have_attribute('data-decision', 'served')
                 expect(counter.get_by_test_id('cafe-return-score').locator('b')).to_have_text('1 / 3')
+                expected_counter = exercise_counter(p, counter, 'bakery-price', lang, out, demo=True)
+                expect(counter.get_by_test_id('cafe-return-score').locator('b')).to_have_text('1 / 3')
                 counter.get_by_test_id('demo-bakery-finish').click()
                 expect(p.get_by_test_id('demo-revisit-sample')).to_be_visible()
                 check_demo_links(p.get_by_test_id('demo-summary'), lang)
@@ -1539,6 +1594,7 @@ with sync_playwright() as pw:
                 p.locator('.pc-play').click()
                 expect(p.get_by_test_id('demo-complete')).to_be_visible()
                 expect(p.get_by_test_id('demo-earned')).to_have_count(0)
+                assert state(p)['gameplay']['career']['counterRules'] == expected_counter['career']['counterRules']
                 p.get_by_test_id('demo-workspace').click()
                 expect(p.get_by_test_id('demo-bakery-visit')).to_be_visible()
                 assert state(p)['gameplay']['career']['completed'] == ['bakery-price']

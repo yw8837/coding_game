@@ -108,6 +108,13 @@
 .receipt b span { display: block; color: #ffdc9b; }
 .record small { color: #c6dacc; font-size: 13px; white-space: nowrap; }
 .visit footer { font-size: 12px; line-height: 1.4; color: #c1d8cc; padding: 10px 16px; }
+.auto { padding: 10px 14px 0; }
+.scene .auto button {
+ display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+ padding: 7px 12px; min-height: 39px; width: 100%; border: 1px solid #8cc7a4;
+ border-radius: 5px; background: #204d40; color: #d0f5d9; font-size: 14px; font-weight: 600; white-space: normal;
+}
+.scene .auto button:hover { background: #2d6352; }
 .visit footer code { font-family: var(--mono); min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
  .tray :global(.bakery-roll) { animation: arrive .24s ease-out both; }

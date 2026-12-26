@@ -148,6 +148,9 @@
 .menu-fit [data-ok=true] { color: #93e4b6; }
 .menu-fit [data-ok=true]::before { content: '✓ '; }
 
+.coach-play { min-width: 0; }
+.coach-character p { min-width: 0; overflow-wrap: anywhere; }
+.coach-character p:lang(ja), .coach-character p:lang(zh) { word-break: normal; }
 .coach-play .coach-phone { width: 372px; box-sizing: border-box; }
 .cafe-coach[data-opening=true] .coach-client-brief { margin-bottom: 16px; }
 .cafe-coach[data-opening=true] .coach-phone-viewport { height: clamp(305px, 48vh, 470px); }
@@ -201,4 +204,26 @@
  .coach-source-actions kbd { display: none; }
  .coach-source-actions { gap: 6px; }
  .coach-source-actions .coach-text-button { margin-left: 0; }
+}
+
+/* The preview can fill an entire phone. Put the check before it in a single column. */
+@container (max-width: 720px) {
+ .cafe-coach[data-stage="trial"] .coach-action { order: -1; }
+}
+@media (max-height: 640px) {
+ .cafe-coach { padding-block: 12px 26px; }
+ .cafe-coach .coach-source-editor { overflow: clip; }
+ .cafe-coach .coach-source-actions {
+  position: sticky; top: -14px; z-index: 4; background: #102230; padding-block: 4px;
+  border-bottom: 1px solid #354e60;
+ }
+ .cafe-coach .coach-source-actions :is(.primary-button,.outline-button) { min-height: 36px; padding: 7px; }
+ .coach-source-actions kbd { display: none; }
+ .cafe-coach .coach-code-lines [data-target="true"],
+ .cafe-coach .coach-hint { scroll-margin-top: 54px; }
+}
+@media (max-height: 460px) {
+ .cafe-coach .coach-source-editor { display: flex; flex-direction: column; }
+ .cafe-coach .coach-source-editor > .menu-fit { order: 1; margin-block: 8px; }
+ .cafe-coach .coach-code-surface { height: 142px; }
 }

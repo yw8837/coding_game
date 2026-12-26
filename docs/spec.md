@@ -11,10 +11,12 @@ This document describes the release branch. Confirm live availability against St
 | Demo | Offer Dawn Bakery after opening. | The demo route cannot start a full-edition project. Verify trailer playback and the return path. |
 | Full edition | Choose four of six distinct jobs in each of three districts. The other six jobs remain available. | The map gives choices before acceptance. A working example cannot unlock inspection. A draft trial never marks a delivery or earns currency. |
 | Contracts | Reproduce a failure, diagnose a case, edit, check, reply and deliver. | Evaluate the current files again at delivery. Test more than one valid solution, unseen inputs and a fixed-answer failure. Twelve jobs support an optional JavaScript solution. |
-| First release | Choose website or web app, edit, check, build and publish in the game. | Changing a source file invalidates a stale pass or build. The letter and credits reflect the published project and delivery history. |
+| First release | Choose website or web app, edit, check, build and publish in the game. | Preview opens the current draft. Returning to code preserves the selected text and undo history. Changing a source file invalidates a stale pass or build. The letter and credits reflect the published project and delivery history. |
 | Studio | Fork a released project, compare with 1.0, check and save new snapshots. | The original stays intact. A visitor request belongs to the actual snapshot. A generated list cannot earn a manually authored FAQ stamp. |
 
 ## Side activities
+
+* Deliver the bakery or library repair, then serve one group by hand to try automating the next three. The demo offers only the bakery. Evaluate a bounded Boolean expression against every candidate size using the delivered files. An exact fit is valid. A second set adds wrapping fees or reserved seats. Report the first disagreement, even if the selected maximum is correct. Keep only explicitly saved, passing rules, independently for each shop and set. Reopening an older save must not require these rules. Practice never awards XP, credits or story progress.
 
 * Café rush has three daytime cases and a combined 13-order shift. Once that passes, three single-courier night cases and a combined 12-order shift become available. Deadlines decide success. Lower total arrival time is a secondary target. Keep the last rule apart from the best passing rule. Reevaluate stored expressions before granting a stamp.
 * Code Lab has 12 optional JavaScript exercises. Five Python jobs open after the café celebration. Completing three of those unlocks five SQL jobs. These tracks do not replace district contracts.

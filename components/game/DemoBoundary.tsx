@@ -35,26 +35,27 @@ function useDemoBakery(state:GameState){
  return useMemo(()=>isDemoComplete(state)?deliveredWork(state,[DEMO_SAMPLE_JOB])[0]:null,[state]);
 }
 
-function DemoBakeryCounter({bakery}:{bakery:DeliveredWork}){
+type BakeryProps=Pick<GameProps,'state'|'onAction'>;
+function DemoBakeryCounter({bakery,state,onAction}:{bakery:DeliveredWork}&BakeryProps){
  const {tr}=useDemoCopy();
  return <DialogContent className={styles.scene+' '+styles.demoVisit} data-testid="demo-bakery-counter" closeLabel={tr('닫기','Close','閉じる','关闭')} data-no-translate>
    <DialogHeader>
     <DialogTitle>{tr('새벽빵집 · 단골 세 팀','Dawn Bakery · Three regulars','夜明けベーカリー · 常連さん3組','黎明面包店 · 三组熟客')}</DialogTitle>
     <DialogDescription>
-     {tr('손님마다 예산 안에서 빵을 최대한 많이 담아 보세요. 몇 번을 고쳐도 진행도와 보상은 그대로예요.',
-      'Pack as many rolls as each budget allows. Retry freely. Your progress and rewards stay the same.',
-      'それぞれの予算内で、できるだけ多くのパンを詰めましょう。何度試しても進行や報酬は変わりません。',
-      '在每组顾客的预算内装尽量多的面包。可以反复尝试，不影响进度和奖励。')}
+     {tr('예산 안에서 최대한 많이, 한 팀에 8개까지 담아 보세요. 첫 팀을 응대하면 자동 주문에 도전할 수 있어요.',
+      'Pack as many rolls as each budget allows, up to eight. Serve one group to try automatic orders.',
+      '予算内で1組8個まで、できるだけ多く詰めましょう。1組を接客すると自動化に挑戦できます。',
+      '每组最多 8 个，在预算内尽量多装。接待一组后就能尝试自动接单。')}
     </DialogDescription>
    </DialogHeader>
-   <CafeGuestVisit work={bakery} tr={tr}/>
+   <CafeGuestVisit work={bakery} tr={tr} book={state.gameplay.career.counterRules} onStore={onAction}/>
    <DialogClose className="outline-button" data-testid="demo-bakery-finish">
     {tr('작업실로 돌아가기','Back to the workspace','作業場に戻る','返回工作室')}
    </DialogClose>
   </DialogContent>;
 }
 
-function DemoBakeryVisit({state}:{state:GameState}){
+function DemoBakeryVisit({state,onAction}:BakeryProps){
  const {tr}=useDemoCopy();
  const bakery=useDemoBakery(state);
  if(!bakery)return <p data-testid="demo-bakery-unavailable">{tr(
@@ -68,7 +69,7 @@ function DemoBakeryVisit({state}:{state:GameState}){
     {tr('내 코드로 빵 주문 세 건 받기','Take three orders with my code','自分のコードでパンの注文を3組分受ける','用自己的代码接三组面包订单')}
    </button>
   </DialogTrigger>
-  <DemoBakeryCounter bakery={bakery}/>
+  <DemoBakeryCounter bakery={bakery} state={state} onAction={onAction}/>
  </Dialog>;
 }
 
@@ -81,7 +82,7 @@ export function DemoSummary(props:GameProps){
    'Your menu, checkout and order box opened the café. Three groups are waiting at Dawn Bakery.',
    'メニュー、レジ、注文箱を直してカフェを開きました。夜明けベーカリーでは常連さんが待っています。',
    '你修好了菜单、收银台和订单箱，咖啡馆开业了。黎明面包店里还有三组熟客在等你。')}</p>
-  <DemoBakeryVisit state={props.state}/>
+  <DemoBakeryVisit state={props.state} onAction={props.onAction}/>
   <CafeScene completed={props.state.completed} opened/>
   <DemoGoal state={props.state}/>
   <div className="ending-actions">
@@ -97,14 +98,14 @@ export function DemoSummary(props:GameProps){
 }
 export type DemoFinish = 'resume' | {credits:number;xp:number};
 
-export function DemoComplete({state,finish,onClose,onBackup}:{
- state:GameState;finish:DemoFinish;onClose:()=>void;onBackup:()=>void;
+export function DemoComplete({state,onAction,finish,onClose,onBackup}:BakeryProps&{
+ finish:DemoFinish;onClose:()=>void;onBackup:()=>void;
 }){
  const {tr}=useDemoCopy();
  const bakery=useDemoBakery(state);
  const [serving,setServing]=useState(false);
  return <Dialog open onOpenChange={value=>{if(!value)onClose();}}>
-  {serving&&bakery?<DemoBakeryCounter bakery={bakery}/>:(
+  {serving&&bakery?<DemoBakeryCounter bakery={bakery} state={state} onAction={onAction}/>:(
    <DialogContent className={'reward-dialog '+styles.finish} data-testid="demo-complete"
     closeLabel={tr('닫기','Close','閉じる','关闭')} data-no-translate>
     <DialogHeader>
