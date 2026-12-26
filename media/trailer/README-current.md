@@ -1,8 +1,33 @@
-# Current gameplay trailer
+# Localhost Hero gameplay trailer
+
+## December 2026 cut
+
+The four 36-second files in [public/media](../../public/media) use separate captures
+of the Korean, English, Japanese and Simplified Chinese interfaces. All were filmed
+with automated input in the Windows game from [run 50936283744](https://github.com/yw8837/coding_game/actions/runs/50936283744)
+at commit `e1878a0467fb280c0a40e93b62e0cc4096e7863e`. The edited footage includes
+completed saves and a custom website. It shows examples from across the game, so
+the order of shots differs from a new playthrough. Later UI changes can differ.
+
+| Time | Gameplay |
+| --- | --- |
+| 0–5.5 s | The till charges 4,503 for three coffees. An operator change fixes the receipt. |
+| 5.5–14 s | Open the job, clone the files, fit the menu to the phone and check the kitchen. |
+| 14–19 s | Light the café sign, visit the map and check the bakery’s box rule. |
+| 19–28 s | Catch the last bus, then cut the total wait for 12 orders by 18 minutes. |
+| 28–36 s | Edit a custom site, publish it in town and close on the title illustration. |
+
+The music is “Last Stop” from the game, edited to 120 BPM with game sound effects.
+See [credits](../../public/media/ATTRIBUTION.txt). After the web build, run
+`node --test tests/e2e/demo-media.mjs` to check the deployed copies against source,
+track tags, dimensions, frame count, duration, audio and fast start.
+Steam uses a separate higher-bitrate export of the same edit.
+
+# Historical capture notes
 
 ## Gameplay action revision — October 10
 
-The newest English delivery uses `action-edit.py` and the accepted source in
+The October English delivery used `action-edit.py` and the accepted source in
 `output/trailer-action-20261010/take2/`. It includes 14.067 seconds of actual
 terminal/code work, then delivery, equipment, personal-app interaction, build,
 publish and the final letter. See `docs/QA-action-trailer-2026-10-10.md`.

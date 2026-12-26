@@ -11,7 +11,7 @@ out = Path(os.environ.get('CODESHIFT_QA_DIR', 'output/about-store'))
 out.mkdir(parents=True, exist_ok=True)
 locales = {'ko': 'koreana', 'en': 'english', 'ja': 'japanese', 'zh': 'schinese'}
 new_game = {'ko': '새로 시작', 'en': 'New game', 'ja': 'はじめから', 'zh': '新游戏'}
-image_path = '/media/localhost-hero-receipt.png'
+image_path = '/media/localhost-hero-night.png'
 share_image = 'https://code.yeolmaeapps.kr' + image_path
 reports = []
 

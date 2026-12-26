@@ -153,7 +153,9 @@ with sync_playwright() as pw:
    assert page.locator('meta[property="og:site_name"]').get_attribute('content')=='Localhost Hero'
    data=json.loads(page.locator('script[type="application/ld+json"]').inner_text())
    assert data['name']=='Localhost Hero' and data['isAccessibleForFree'] is True
-   if lang=='en':expect(page.locator('body')).to_contain_text('Actual English gameplay')
+   captures={'ko':'한국어판 실제 플레이','en':'Actual English gameplay','ja':'日本語版の実際のプレイ映像','zh':'简体中文版实机画面'}
+   expect(page.locator('body')).to_contain_text(captures[lang])
+   expect(page.locator('video')).to_have_attribute('poster','/media/localhost-hero-night.png')
    expect(page.locator('video source')).to_have_attribute('src',f'/media/localhost-hero-{lang}.mp4')
    video=page.locator('video')
    # Require the actual source to play rather than accepting only a poster or MP4 tag.

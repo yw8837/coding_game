@@ -19,7 +19,7 @@ with sync_playwright() as pw:
                 return {width:img.naturalWidth,height:img.naturalHeight};
             }""")
             assert poster == {'width':1920,'height':1080},poster
-            expected_poster='/media/localhost-hero-receipt.png'
+            expected_poster='/media/localhost-hero-night.png'
             expected_image='https://code.yeolmaeapps.kr'+expected_poster
             assert video.get_attribute('poster')==expected_poster
             canonical='https://code.yeolmaeapps.kr'+route

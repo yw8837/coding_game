@@ -3,14 +3,14 @@ import { GAME_BRAND } from '@/lib/game/brand';
 import type { Language } from '@/lib/game/translations';
 
 export const SITE_ORIGIN = 'https://code.yeolmaeapps.kr';
-export const POSTER_PATH = '/media/localhost-hero-receipt.png';
+export const POSTER_PATH = '/media/localhost-hero-night.png';
 
 export const previewImage = {
   url: SITE_ORIGIN + POSTER_PATH,
   type: 'image/png',
   width: 1920,
   height: 1080,
-  alt: 'Localhost Hero — 4,500 × 3 = 4,503?',
+  alt: 'Localhost Hero — a cat reaching for a café inside a computer',
 };
 
 export const siteLocales = { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' };

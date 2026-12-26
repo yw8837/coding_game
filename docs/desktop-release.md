@@ -1,6 +1,13 @@
-# CODE:SHIFT Windows desktop release candidate
+# Localhost Hero for Windows
 
-The desktop shell packages the existing game as an offline Windows x64 application. The working title is **CODE:SHIFT**, and the candidate version is **0.13.2-rc.0**. The latest verified delivery and remaining release gates are recorded in [launch quality QA](QA-launch-quality-2026-10-10.md). This is a runnable packaging architecture with native-save and Steam adapters; it is not a claim that Steam review, store setup, or release QA is complete.
+Localhost Hero is a Windows x64 game (Steam app 5441360, Windows depot 5441361).
+The repository keeps the CODE:SHIFT executable name and save identifiers for compatibility.
+Use the current package manifest and the candidate receipt for the version and source commit.
+The [October QA notes](QA-launch-quality-2026-10-10.md) describe a prelaunch build.
+
+For a release, first check both jobs in the Windows release QA workflow for the same commit.
+Verify the candidate ZIP against its receipt and confirm the intended build on the Steam
+default branch after upload. Web demo deployments and store assets have separate histories.
 
 ## Layout and build commands
 
