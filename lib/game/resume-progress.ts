@@ -1,7 +1,7 @@
 import {createGame,type GameState} from './engine.ts';
 import {HOME} from './content.ts';
 
-function progressState(state:GameState) {
+function progressState(state:GameState):GameState {
  // System notices/logs and save-format migrations do not represent player work.
  return {...state,notice:'',logs:[],gameplay:{...state.gameplay,career:{
   ...state.gameplay.career,rulesRevision:2,
