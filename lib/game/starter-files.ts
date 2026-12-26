@@ -1,6 +1,22 @@
 import {INITIAL_FILES} from './content.ts';
 import type {Language} from './translations.ts';
 
+/** Only used at the creation of a new game. Both files are editable. */
+export function welcomeNote(language:Language,server:boolean){
+ if(server)return {
+  ko:'mono-server · 지우의 카페 서버입니다.\nexit를 입력하면 내 PC로 돌아갑니다.\n',
+  en:'mono-server · Jiwoo’s café server.\nType exit to return to your PC.\n',
+  ja:'mono-server · ジウのカフェのサーバーです。\nexit と入力すると自分の PC に戻れます。\n',
+  zh:'mono-server · 智友的咖啡馆服务器。\n输入 exit 返回自己的电脑。\n',
+ }[language];
+ return {
+  ko:'Localhost Hero 작업실에 오신 걸 환영해요.\n메시지에서 지우의 첫 의뢰를 확인하세요.\n터미널에 help를 입력하면 명령을 볼 수 있어요.\n',
+  en:'Welcome to Localhost Hero.\nOpen Messages to read Jiwoo’s first request.\nType help in the terminal to see the commands.\n',
+  ja:'Localhost Hero へようこそ。\nメッセージでジウの最初の依頼を開いてみよう。\nターミナルで help と入力するとコマンド一覧が表示されます。\n',
+  zh:'欢迎来到 Localhost Hero。\n打开消息，看看智友发来的第一份委托。\n在终端输入 help 可以查看命令列表。\n',
+ }[language];
+}
+
 const COPY:[string,string,string,string][]=[
  ['우리 동네 카페','Our neighborhood cafe','街のカフェ','街角咖啡馆'],
  ['오늘도 당신의 속도로. 모노에서 잠깐 쉬어 가세요.','Take a little break at Mono, at your own pace.','今日もあなたのペースで。モノでひと休み。','按照自己的节奏，在莫诺稍作休息。'],

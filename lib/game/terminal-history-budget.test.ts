@@ -7,6 +7,8 @@ import {authoredStartFiles,validateAuthoredAssets} from './release-authored.ts';
 import {RELEASE_ROOT,releaseFiles,releaseHash} from './release.ts';
 import {STUDIO_ROOT,studioFiles} from './studio.ts';
 import {readSave,writeSave} from './save.ts';
+import {TERMINAL_TRUNCATED,TERMINAL_FULL} from './terminal-notices.ts';
+import {translateTerminalOutput} from './terminal-translations.ts';
 
 /** A valid complete PNG with a large ancillary text chunk, not a spoofed signature. */
 function photo():string{
@@ -31,7 +33,7 @@ function reload(s:GameState):GameState{let raw='';writeSave({setItem:(_key,value
 test('repeated reads of three large photos and five snapshots keep every save readable',()=>{
  let s=fullPhotoStudio();const first=releaseHash(releaseFiles(s)),assets=studioFiles(s)['assets.json'],snapshots=structuredClone(s.gameplay.career.studio!.snapshots);
  for(let i=0;i<14;i++){
-  const command=i%2?'grep dataUrl '+STUDIO_ROOT+'/assets.json':'cat '+STUDIO_ROOT+'/assets.json',result=runCommand(s,command);assert.equal(result.error,false);assert.ok(result.output.length<=MAX_TERMINAL_OUTPUT_CHARS);assert.ok(Buffer.byteLength(result.output)<=MAX_TERMINAL_OUTPUT_BYTES);assert.match(result.output,/Output truncated/);assert.match(result.output,/출력 일부 생략/);assert.match(result.output,/出力の一部/);
+  const command=i%2?'grep dataUrl '+STUDIO_ROOT+'/assets.json':'cat '+STUDIO_ROOT+'/assets.json',result=runCommand(s,command);assert.equal(result.error,false);assert.ok(result.output.length<=MAX_TERMINAL_OUTPUT_CHARS);assert.ok(Buffer.byteLength(result.output)<=MAX_TERMINAL_OUTPUT_BYTES);assert.match(result.output,/Output truncated/);assert.match(result.output,/출력 일부 생략/);assert.match(result.output,/出力の一部/);assert.match(result.output,/已省略部分输出/);
   s=reload(result.state);assert.ok(JSON.stringify(s.history).length<=MAX_TERMINAL_HISTORY_JSON_CHARS);assert.equal(studioFiles(s)['assets.json'],assets);assert.equal(releaseHash(releaseFiles(s)),first);assert.deepEqual(s.gameplay.career.studio!.snapshots,snapshots);
  }
  const redirect=runCommand(s,'cat '+RELEASE_ROOT+'/assets.json > '+STUDIO_ROOT+'/assets.json');assert.equal(redirect.error,false);assert.equal(redirect.output,'');assert.equal(studioFiles(redirect.state)['assets.json'],assets);assert.equal(studioFiles(reload(redirect.state))['assets.json'],assets);
@@ -42,7 +44,33 @@ test('history pruning accounts for the whole save near the source budget',()=>{
  for(const command of ['cat '+STUDIO_ROOT+'/assets.json','grep dataUrl '+STUDIO_ROOT+'/assets.json','pwd']){const result=runCommand(s,command);assert.equal(result.error,false);s=reload(result.state);}
  assert.ok(JSON.stringify(s.history).length<12000);assert.equal(s.history.at(-1)?.command,'pwd');
  const before={...s.machines.local.files},overflow=runCommand(s,'cat /home/dev/filler-0 > /home/dev/extra.txt');assert.equal(overflow.error,true);assert.match(overflow.output,/save capacity is full/);assert.deepEqual(overflow.state.machines.local.files,before);assert.doesNotThrow(()=>reload(overflow.state));
+ const full=reload(overflow.state).history.at(-1)!;
+ assert.equal(full.notice,'full');
+ for(const [lang,message] of [['ko','저장 용량'],['en','save capacity'],['ja','保存容量'],['zh','存档空间']] as const){
+  const shown=translateTerminalOutput(full.command,full.output,lang,full.notice);
+  assert.ok(shown.includes(message)&&!shown.includes(' / '));
+ }
 });
+test('localize only shell notices, never identical strings printed from a file',()=>{
+ const fresh=createGame('zh');
+ fresh.machines.local.files['/home/dev/notes.txt']='メニュー ☕ '.repeat(3200);
+ const long=reload(runCommand(fresh,'cat notes.txt').state).history.at(-1)!;
+ assert.equal(long.notice,'truncated');
+ const prefix=long.output.slice(0,-TERMINAL_TRUNCATED.length);
+ for(const [lang,message] of [['ko','일부 생략'],['en','truncated'],['ja','一部を省略'],['zh','已省略部分输出']] as const){
+  const shown=translateTerminalOutput(long.command,long.output,lang,long.notice);
+  assert.ok(shown.startsWith(prefix));
+  const tail=shown.slice(prefix.length);
+  assert.ok(tail.includes(message)&&!tail.includes(' / '));
+ }
+ for(const text of ['player text'+TERMINAL_TRUNCATED,TERMINAL_FULL]){
+  fresh.machines.local.files['/home/dev/notes.txt']=text;
+  const short=reload(runCommand(fresh,'cat notes.txt').state).history.at(-1)!;
+  assert.equal(short.notice,undefined);
+  assert.equal(translateTerminalOutput(short.command,short.output,'zh',short.notice),text);
+ }
+});
+
 test('display caps UTF-8 bytes as well as characters and redirection keeps complete output',()=>{
  const s=createGame(),text='가나다🙂'.repeat(4000);s.machines.local.files['/home/dev/long.txt']=text;
  const read=runCommand(s,'cat long.txt');assert.equal(read.error,false);assert.ok(read.output.length<=MAX_TERMINAL_OUTPUT_CHARS);assert.ok(Buffer.byteLength(read.output)<=MAX_TERMINAL_OUTPUT_BYTES);assert.match(read.output,/Output truncated/);

@@ -1,4 +1,5 @@
 import {tokenize} from './engine.ts';
+import {terminalNotice,type TerminalNotice} from './terminal-notices.ts';
 import {DEMO_LOCKED_MESSAGE,demoLockedMessage} from './edition.ts';
 import type {Language} from './translations.ts';
 import {translateOpsLine} from './terminal-patterns.ts';
@@ -115,7 +116,8 @@ const lines:Record<string,readonly [string,string]>={
  * Data-producing commands are deliberately opaque, including git log/diff and
  * curl JSON. Commit text and clone destination names are also preserved.
  */
-export function translateTerminalOutput(command:string,output:string,language:Language):string{
+export function translateTerminalOutput(command:string,output:string,language:Language,notice?:TerminalNotice):string{
+ if(notice)return terminalNotice(output,notice,language);
  if(output===DEMO_LOCKED_MESSAGE)return demoLockedMessage(language);
  if(language==='ko'||!output)return output;
  const translate=(line:string)=>language==='zh'?(Object.hasOwn(zhLines,line)?zhLines[line]:translateOpsLine(line,'zh')??line):lines[line]?.[language==='en'?0:1]??translateOpsLine(line,language)??line;

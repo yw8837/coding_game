@@ -12,7 +12,7 @@ export const shiftNames:Record<RushId|ShiftId,Copy>={
  'sun-night':c('일요일 밤','Sun night','日曜・夜','周日夜间'),
  bus:c('첫차','First bus','始発','早班车'),
  rain:c('소나기','Rain','夕立','阵雨'),
- festival:c('축제 밤','Festival','祭りの夜','节日夜晚'),
+ festival:c('낮 축제','Day festival','昼の祭り','日间庆典'),
  day:c('하루 영업','All day','一日通し','全天营业'),
  'last-bus':c('막차','Last bus','終バス','末班车'),
  gallery:c('야간 개장','Late show','夜間開館','特别夜场'),

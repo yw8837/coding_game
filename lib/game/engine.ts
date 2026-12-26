@@ -10,6 +10,7 @@ import {applyLab,type LabAction} from './code-lab-state.ts';
 import {RELEASE_ROOT,invalidateRelease} from './release.ts';
 import {STUDIO_ROOT,checkStudioFileWrite,invalidateStudio} from './studio.ts';
 import {parseTerminalInput,terminalArgumentError} from './terminal-shell.ts';
+import {TERMINAL_FULL,TERMINAL_TRUNCATED,type TerminalNotice} from './terminal-notices.ts';
 import {removeVirtualEntries} from './terminal-remove.ts';
 import {checkLabFileWrite,syncLabWorkspace,dispatchLabNode} from './code-lab-terminal.ts';
 import {dispatchCareerNode} from './career-code-terminal.ts';
@@ -32,14 +33,14 @@ export type GameState = {
  repo:null|{root:string;staged:Record<string,string|null>;commits:Snapshot[];remote:Snapshot;merged:Snapshot;deployed:Snapshot;pr:null|{commit:Snapshot;status:'changes-requested'|'approved'|'merged';feedback:string}};
  tests:null|{hash:string;mission:number;checks:Check[]};testRequest:number;
  orders:{id:number;item:string;quantity:number}[];localOrders:{id:number;item:string;quantity:number}[];apiEvidence:{menu:boolean;order:boolean};
- notice:string;logs:string[];history:{command:string;output:string;error:boolean;machine:MachineId;cwd:string}[];
+ notice:string;logs:string[];history:{command:string;output:string;error:boolean;machine:MachineId;cwd:string;notice?:TerminalNotice}[];
 };
 export type Action = LabAction|CareerAction|OpsAction|FinaleAction|{type:'equip-loadout';slot:LoadoutSlot;id:string}|{type:'file-hint-seen'}|{type:'genericfile-edit';path:string;content:string}|{type:'practice-submit'|'practice-draft';id:string;answer:string}|{type:'inspect-preview';mobile:boolean;quantity:number}|{type:'serve-customer';customer:number;quantity:number}|{type:'celebrate-opening'}|{type:'accept'}|{type:'discover';what:'search'|'repo'|'preview'}|{type:'edit';path:string;content:string}|{type:'test-result';hash:string;checks:Check[];designChoice?:DesignId|null;designPassed?:boolean}|{type:'open-pr'}|{type:'merge-pr'}|{type:'deploy'}|{type:'next-mission'}|{type:'install-server'}|{type:'request-tests'}|{type:'clear-notice'}|{type:'read-message';id:string}|{type:'claim-bonus';id:string}|{type:'buy-cosmetic';id:string}|{type:'equip-cosmetic';id:string}|{type:'choose-design';id:string};
 export type CommandResult={state:GameState;output:string;error:boolean;openFile?:string};
 
-function machine():Machine{return {cwd:HOME,tools:['git'],updated:false,files:{[HOME+'/welcome.txt']:'CODE:SHIFT 작업실에 오신 것을 환영합니다.\nhelp로 지원 명령을 확인하세요.\n'},dirs:['/','/home',HOME],dependencies:[],pythonDeps:[],processes:{frontend:false,backend:false},frontendRoot:null,backendRoot:null,backendSource:null,cloned:false};}
-export function createGame():GameState{return {gameplay:createGameplay(),version:1,mission:0,accepted:false,credits:120,xp:0,completed:[],badges:[],machine:'local',machines:{local:machine(),server:{...machine(),tools:[]}},serverReady:false,discovered:{search:false,repo:false,preview:false},repo:null,tests:null,testRequest:0,orders:[],localOrders:[],apiEvidence:{menu:false,order:false},notice:'',logs:['[system] 워크스테이션이 시작되었습니다.'],history:[]};}
-import {starterFiles} from './starter-files.ts';
+function machine(language:Language,server=false):Machine{return {cwd:HOME,tools:server?[]:['git'],updated:false,files:{[HOME+'/welcome.txt']:welcomeNote(language,server)},dirs:['/','/home',HOME],dependencies:[],pythonDeps:[],processes:{frontend:false,backend:false},frontendRoot:null,backendRoot:null,backendSource:null,cloned:false};}
+export function createGame(language:Language='ko'):GameState{return {gameplay:createGameplay(),version:1,mission:0,accepted:false,credits:120,xp:0,completed:[],badges:[],machine:'local',machines:{local:machine(language),server:machine(language,true)},serverReady:false,discovered:{search:false,repo:false,preview:false},repo:null,tests:null,testRequest:0,orders:[],localOrders:[],apiEvidence:{menu:false,order:false},notice:'',logs:['[system] 워크스테이션이 시작되었습니다.'],history:[]};}
+import {starterFiles,welcomeNote} from './starter-files.ts';
 import {cafeService,kitchenPreview,parseBackend} from './cafe-backend.ts';
 import type {Language} from './translations.ts';
 
@@ -241,7 +242,6 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
 export const MAX_TERMINAL_OUTPUT_CHARS=12000;
 export const MAX_TERMINAL_OUTPUT_BYTES=24000;
 export const MAX_TERMINAL_HISTORY_JSON_CHARS=128000;
-const TERMINAL_TRUNCATED='\n[출력 일부 생략 · 원본 파일은 그대로입니다. / Output truncated; the original file is unchanged. / 出力の一部を省略しました。元のファイルはそのままです。]';
 /** Bound presentation only. Redirects have already consumed the original complete output. */
 function terminalOutput(output:string):string{
  const encoder=new TextEncoder();if(output.length<=MAX_TERMINAL_OUTPUT_CHARS&&encoder.encode(output).byteLength<=MAX_TERMINAL_OUTPUT_BYTES)return output;
@@ -249,8 +249,9 @@ function terminalOutput(output:string):string{
  while(low<high){const middle=Math.ceil((low+high)/2);if(encoder.encode(output.slice(0,middle)+TERMINAL_TRUNCATED).byteLength<=MAX_TERMINAL_OUTPUT_BYTES)low=middle;else high=middle-1;}
  let prefix=output.slice(0,low);if(/[\uD800-\uDBFF]$/.test(prefix))prefix=prefix.slice(0,-1);return prefix+TERMINAL_TRUNCATED;
 }
-function recordTerminal(s:GameState,input:string,output:string,error:boolean,machine:MachineId,cwd:string):void{
- if(input.trim())s.history.push({command:input,output,error,machine,cwd});s.history=s.history.slice(-100);
+function recordTerminal(s:GameState,input:string,output:string,error:boolean,machine:MachineId,cwd:string,notice?:TerminalNotice):void{
+ if(input.trim())s.history.push({command:input,output,error,machine,cwd,...(notice?{notice}:{})});
+ s.history=s.history.slice(-100);
  const withoutHistory=JSON.stringify({...s,history:[]}).length-2;
  const budget=Math.max(2,Math.min(MAX_TERMINAL_HISTORY_JSON_CHARS,WORKSPACE_SAVE_BUDGET_CHARS-withoutHistory));
  while(s.history.length&&JSON.stringify(s.history).length>budget)s.history.shift();
@@ -365,8 +366,16 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
   if(cmd==='cat'&&a[0]&&resolvePath(cwd,a[0])===s.repo.root+'/README.md')s.gameplay.exploration.readme=true;
  }
  if(edition==='full'){invalidateRelease(s);invalidateStudio(s);}
- if(JSON.stringify({...s,history:[]}).length>WORKSPACE_SAVE_BUDGET_CHARS){s=clone(state);s.notice='';openFile=undefined;fail('저장 용량이 부족해 명령을 적용하지 않았습니다. 사진 크기를 줄여 주세요. / Command was not applied: save capacity is full. Import smaller images. / 保存容量が不足しているためコマンドを適用しませんでした。小さい画像を読み込んでください。');}
- output=terminalOutput(output);recordTerminal(s,input,output,error,origin,cwd);return {state:s,output,error,...(openFile?{openFile}:{})};
+ let notice:TerminalNotice|undefined;
+ if(JSON.stringify({...s,history:[]}).length>WORKSPACE_SAVE_BUDGET_CHARS){
+  s=clone(state);s.notice='';openFile=undefined;
+  fail(TERMINAL_FULL);
+  notice='full';
+ }
+ const displayed=terminalOutput(output);
+ if(displayed!==output)notice='truncated';
+ recordTerminal(s,input,displayed,error,origin,cwd,notice);
+ return {state:s,output:displayed,error,...(openFile?{openFile}:{})};
 }
 
 export function apiRequest(state:GameState,method:string,address:string,body:string):{state:GameState;status:number;data:unknown}{

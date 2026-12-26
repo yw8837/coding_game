@@ -590,6 +590,15 @@ def check_terminal_setup(p, lang):
     advice = side.get_by_test_id('setup-example')
     expect(field).to_be_visible()
     start = state(p)
+    field.fill('cat welcome.txt')
+    field.press('Enter')
+    text = p.locator('.pc-window[data-active=true] .terminal-entry pre').last
+    welcome = {'ko': '첫 의뢰', 'en': 'first request', 'ja': '最初の依頼', 'zh': '第一份委托'}[lang]
+    expect(text).to_contain_text(welcome)
+    expect(text).to_contain_text('Localhost Hero')
+    if lang != 'ko':
+        assert not re.search('[가-힣]', text.inner_text())
+    assert state(p)['machines']['local']['files']['/home/dev/welcome.txt'].strip() == text.inner_text().strip()
     commands = ['git clone https://cathub.dev/mono/menu-site.git', 'cd menu-site', 'sudo apt update',
                 'sudo apt install nodejs npm', 'npm install', 'npm run dev']
     goals = []
