@@ -20,7 +20,7 @@ function deliver(s:GameState,id:string,choice='care'){
 }
 test('the map varies the work, leaves choices open and resumes the active file',()=>{
  let s=opened();
- const route=[];
+ const route:string[]=[];
  for(let i=0;i<12;i++){
   const c=s.gameplay.career,before=structuredClone(c);
   assert.equal(freePlayGoal(c),null);
