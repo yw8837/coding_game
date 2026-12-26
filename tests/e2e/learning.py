@@ -625,6 +625,27 @@ def publish(p,w,lang):
     p.screenshot(path=str(out/f'{lang}-learned-release-ending.png'),animations='disabled')
     p.keyboard.press('Escape')
     p.get_by_test_id('credits-desktop').click()
+    # With all 18 clients helped, the next invitation should be a playable shift.
+    # Opening it must not grant a stamp, replay the ending or edit the release.
+    before=state(p)
+    p.locator('.pc-shortcuts').get_by_role('button',name=locales[lang][1],exact=True).click()
+    last=get('career-job-festival-report')
+    if not last.is_visible():
+        w.locator('.career-list-toggle').click()
+    last.click()
+    follow=get('career-free-play')
+    expect(follow).to_have_attribute('data-destination','rush')
+    if lang!='ko':
+        assert not re.search('[가-힣]',follow.inner_text())
+    follow.click()
+    expect(get('cafe-rush')).to_be_visible()
+    expect(get('rush-shift-bus')).to_have_attribute('aria-pressed','true')
+    expect(p.get_by_test_id('ending-story')).to_have_count(0)
+    after=state(p)
+    assert after['credits']==before['credits'] and after['xp']==before['xp']
+    assert after['gameplay']['career']==before['gameplay']['career']
+    get('rush-back').click()
+    expect(get('neighborhood-map')).to_be_visible()
 
 
 with sync_playwright() as pw:
@@ -684,10 +705,20 @@ with sync_playwright() as pw:
                     expect(stamps.locator('[data-filled=true]')).to_have_count(earned if earned<4 else 0)
                 if index in (0,2,3,5,15):
                     p.screenshot(path=str(out/f'{lang}-district-after-{index+1}.png'),animations='disabled')
+                # The map offers new kinds of problems, even on a linear test route.
+                lead={3:'museum-layout', 5:'museum-layout', 9:'transit-logs'}.get(index)
+                if lead:
+                    saved=state(p)['gameplay']['career']
+                    action.click()
+                    expect(w.get_by_test_id('map-pin-'+lead)).to_have_attribute('aria-pressed','true')
+                    expect(w.get_by_test_id('map-open-request')).to_be_enabled()
+                    assert state(p)['gameplay']['career']==saved
                 if name in ('bakery-price','florist-stock'):
                     try_follow_up(p,w,lang,name)
                 if name in ('bakery-price','library-loans'):
                     visit_repair(p,w,lang,name)
+                if index in (0,1):
+                    expect(w.get_by_test_id('map-pin-florist-stock')).to_have_attribute('aria-pressed','true')
             before_release=state(p)
             (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
             publish(p,w,lang)
@@ -698,7 +729,7 @@ with sync_playwright() as pw:
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
-                districtGoalSeparatesOptionalWork=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
+                districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

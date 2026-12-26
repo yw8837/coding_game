@@ -189,7 +189,11 @@ async function author(kind,language){
  // A narrow native QA window uses a lowered minimum only in this isolated profile.
  await app.evaluate(({BrowserWindow})=>{const window=BrowserWindow.getAllWindows()[0];window.setMinimumSize(320,300);window.setContentSize(390,720);});
  await page.getByTestId('ending-story-next').scrollIntoViewIfNeeded();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);await page.screenshot({path:path.join(current.dir,'ending-story-390.png')});
- await page.getByTestId('ending-story-skip').click();await page.getByTestId('ending-credits').waitFor();await page.getByTestId('credits-continue').click();await page.getByTestId('neighborhood-map').waitFor();current.remainingJobsReturn=true;current.reducedMotionAndSkip=true;await close();
+ await page.getByTestId('ending-story-skip').click();await page.getByTestId('ending-credits').waitFor();await page.getByTestId('credits-continue').click();await page.getByTestId('neighborhood-map').waitFor();
+ const clinic=page.getByTestId('map-pin-clinic-form');
+ assert.equal(await clinic.getAttribute('aria-pressed'),'true');
+ assert.deepEqual((await state()).gameplay.career.accepted,saved.gameplay.career.accepted);
+ current.untouchedOptionalBrief=true;current.remainingJobsReturn=true;current.reducedMotionAndSkip=true;await close();
 }
 async function legacyUpgrade(){
  const id='en-legacy-upgrade',dir=path.join(out,id);await fs.mkdir(dir,{recursive:true});current={id,language:'en',kind:'legacy-upgrade',dir,profile:path.join(dir,'profile-'+Date.now()),externalProbeRequests:0};current.save=path.join(current.profile,'saves/game.json');report.legacyUpgrade=current;await seed(true);await launch();

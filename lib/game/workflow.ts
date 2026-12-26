@@ -9,6 +9,7 @@ import {careerCurrent,careerFresh,careerNext,careerFiles} from './career.ts';
 import {careerCodeModeSafe,careerCodeSpec,CAREER_CODE_FILE} from './career-code.ts';
 import {careerRouteReady,careerActCount,CAREER_ACT_TARGET} from './career-progress.ts';
 import {releaseReadiness} from './release.ts';
+import {freePlayGoal} from './free-play.ts';
 import {projectGoal,projectBuildGoal} from './release-guidance.ts';
 import type {Localized} from './career-content.ts';
 import {DEMO_SAMPLE_JOB,isDemoCafeComplete,isDemoComplete} from './edition.ts';
@@ -85,7 +86,11 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
     if(!status.built)return career('release-build',3,l('첫 1.0.0 버전 기록하기','Build your first version 1.0.0','最初の1.0.0を記録する','构建首个 1.0.0 版本'),projectBuildGoal(status));
     return career('release-publish',4,l('내 첫 버전 배포하기','Release your first version','最初の版を公開する','发布首个版本'),l('검사한 버전을 동네에 배포하고 마지막 편지를 받아 보세요.','Release your checked version to the neighborhood to receive the final letter.','検査した版をまちに公開し、最後の手紙を受け取ろう。','将已检查的版本发布到街区，收取最后一封信。'));
    }
-   if(c.ending)return career('career-finished',5,l('첫 정식 배포 · 이야기 완료','First release · story complete','初の正式公開 · 物語クリア'),l('내 프로젝트 1.0과 마지막 편지가 남았어요. 배포한 프로그램을 써 보거나 동네의 작업 기록을 돌아보세요.','Your project 1.0 and final letter are saved. Try your released app or revisit the neighborhood records.','自分の作品1.0と最後の手紙が残りました。公開したアプリを試したり、まちの記録を振り返れます。'));
+   const goal=freePlayGoal(c);
+   if(goal){
+    const title=l('이야기 완료 · 자유 플레이','Story complete · Free play','物語クリア · 自由に遊ぶ','故事已通关 · 自由游玩');
+    return {...career('career-finished',5,title,goal.detail),localized:{title,detail:goal.detail,objective:goal.objective}};
+   }
    return career('career-ending',5,l('마지막 편지 읽기','Read the final letter','最後の手紙を読む'),l('내 첫 프로젝트를 배포했어요. 지우와 민서가 보낸 편지로 이야기를 마무리하세요.','Your first project is released. Finish the story with the letter from Jiwoo and Minseo.','初めての作品を公開しました。ジウとミンソの手紙で物語を締めくくりましょう。'));
   }
   if(!job||c.completed.includes(job.id))return chooseClient(c.completed,next?.act??1);

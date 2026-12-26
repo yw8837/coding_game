@@ -4,6 +4,9 @@ import {CAREER_JOBS} from './career-content.ts';
 import {careerActCount,careerRouteCount,careerRouteReady,careerPriorActsReady,careerEndingFor,districtProgress,nextDistrict} from './career-progress.ts';
 import {act,createGame,type GameState} from './engine.ts';
 import {careerNext} from './career.ts';
+import {mapLead,freePlayGoal} from './free-play.ts';
+import {DAY_RUSH_IDS,NIGHT_RUSH_IDS} from './cafe-rush.ts';
+import {careerTags} from './career-tags.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {RELEASE_EXAMPLE,releaseUnlocked} from './release.ts';
 import {readSave} from './save.ts';
@@ -15,6 +18,30 @@ function deliver(s:GameState,id:string,choice='care'){
  for(const [file,content] of Object.entries(exampleSolution(id)))s=act(s,{type:'career-edit',id,file,content});
  return act(act(s,{type:'career-test',id}),{type:'career-deliver',id,choice});
 }
+test('the map varies the work, leaves choices open and resumes the active file',()=>{
+ let s=opened();
+ const route=[];
+ for(let i=0;i<12;i++){
+  const c=s.gameplay.career,before=structuredClone(c);
+  assert.equal(freePlayGoal(c),null);
+  const next=mapLead(c)!;
+  assert.ok(next);
+  assert.equal(next.act,Math.floor(i/4)+1);
+  assert.deepEqual(c,before);
+  route.push(next.id);
+  s=deliver(s,next.id);
+ }
+ assert.equal(new Set(route).size,12);
+ for(const id of ['bakery-price','clinic-form','museum-layout','transit-logs','festival-report'])assert.ok(route.includes(id),id);
+ assert.equal(new Set(CAREER_JOBS.filter(job=>route.includes(job.id)).map(job=>careerTags(job).track)).size,4);
+ assert.equal(releaseUnlocked(s),true);
+ const active=act(opened(),{type:'career-accept',id:'bike-hours'});
+ assert.equal(mapLead(active.gameplay.career)?.id,'bike-hours');
+ assert.equal(mapLead(active.gameplay.career,3)?.act,3); // A named district can be previewed.
+ assert.equal(mapLead(active.gameplay.career)?.id,'bike-hours');
+ assert.deepEqual(active.gameplay.career.accepted,['bike-hours']);
+});
+
 test('any four distinct contracts per district advance; extra early contracts cannot skip another district',()=>{
  const selected=CAREER_JOBS.filter((_,index)=>index%6>=2).map(job=>job.id);
  assert.equal(careerRouteReady(selected),true);assert.equal(careerRouteCount(selected),12);
@@ -87,6 +114,16 @@ test('a chosen 12-contract route publishes, saves, and keeps its ending when opt
  assert.equal(s.gameplay.career.ending,'community');assert.equal(s.gameplay.career.endingJobs.length,12);
  const premature=structuredClone(s);premature.gameplay.career.release={formatRevision:2,started:false,proof:null,build:null,published:null};assert.throws(()=>readSave(JSON.stringify(premature)));
  const frozen=[...s.gameplay.career.endingJobs];
+ const firstExtra=mapLead(s.gameplay.career)!;
+ assert.equal(firstExtra.id,'clinic-form');
+ assert.equal(freePlayGoal(s.gameplay.career)?.view,'map');
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const task=currentTask(s);
+  assert.equal(task.id,'career-finished');
+  assert.ok(task.localized?.objective?.[lang].includes(firstExtra.client[lang]));
+  assert.ok(task.localized?.objective?.[lang].includes('6'));
+  if(lang!=='ko')assert.doesNotMatch(task.localized!.detail[lang],/[가-힣]/);
+ }
  for(const job of CAREER_JOBS.filter(job=>!selected.includes(job))){
   s=act(s,{type:'career-accept',id:job.id});assert.equal(currentTask(s).id,'career-inspect');
   s=readSave(JSON.stringify(deliver(s,job.id,'craft')));
@@ -94,6 +131,21 @@ test('a chosen 12-contract route publishes, saves, and keeps its ending when opt
  assert.equal(careerEndingFor(s.gameplay.career.completed,s.gameplay.career.choices),'balanced');
  assert.equal(s.gameplay.career.ending,'community');assert.deepEqual(s.gameplay.career.endingJobs,frozen);
  assert.equal(s.gameplay.career.completed.length,18);
+ const {xp,credits}=s;
+ assert.equal(mapLead(s.gameplay.career),null);
+ assert.equal(freePlayGoal(s.gameplay.career)?.view,'rush');
+ assert.ok(currentTask(s).localized?.objective?.en.includes('First bus'));
+ for(const id of DAY_RUSH_IDS)s=act(s,{type:'career-rush',id,source:'due - walk'});
+ assert.ok(currentTask(s).localized?.objective?.en.includes('Last bus'));
+ for(const id of NIGHT_RUSH_IDS)s=act(s,{type:'career-rush',id,source:'due + cups + 2 * walk'});
+ assert.ok(currentTask(s).localized?.objective?.en.includes('Weekend gigs'));
+ s=act(s,{type:'career-rush',id:'weekend',source:'walk'});
+ assert.equal(freePlayGoal(s.gameplay.career)?.view,'rush');
+ s=readSave(JSON.stringify(act(s,{type:'career-rush',id:'weekend',source:'solo ? walk : cups'})));
+ assert.equal(freePlayGoal(s.gameplay.career)?.view,'release');
+ assert.equal(s.gameplay.career.ending,'community');
+ assert.deepEqual(s.gameplay.career.endingJobs,frozen);
+ assert.deepEqual([s.xp,s.credits],[xp,credits]);
 });
 test('next suggestion advances to the next unlocked district without hiding earlier optional jobs',()=>{
  let s=opened();for(const job of CAREER_JOBS.slice(0,4))s=deliver(s,job.id);

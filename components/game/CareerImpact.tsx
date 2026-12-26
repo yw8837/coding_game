@@ -6,9 +6,10 @@ import type {Language} from '@/lib/game/i18n';
 import {CAREER_ROUTE_TARGET} from '@/lib/game/career-progress';
 import {receiptValue} from '@/lib/game/career-display';
 import type {CareerImpactModel} from '@/lib/game/career-impact';
+import type {FreePlayGoal} from '@/lib/game/free-play';
 
 export type CareerImpactEvent={jobId:string;sequence:number;kind:'test'|'deliver';hash:string;recheck:boolean};
-type HandoffProps={model:CareerImpactModel;language:Language;onNext:()=>void};
+type HandoffProps={model:CareerImpactModel;language:Language;onNext:()=>void;freePlay:FreePlayGoal|null};
 type Props=Omit<HandoffProps,'model'>&{
  model:CareerImpactModel|null;
  event:CareerImpactEvent|null;
@@ -16,7 +17,7 @@ type Props=Omit<HandoffProps,'model'>&{
  onReply:()=>void;
 };
 
-function DeliveryGoal({model,language,onNext}:HandoffProps){
+function DeliveryGoal({model,language,onNext,freePlay}:HandoffProps){
  const text=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[language];
  const {district,earned,extra,districtTarget,nextDistrict,routeCompleted,releaseReady,published}=model;
  const left=districtTarget-earned;
@@ -42,17 +43,17 @@ function DeliveryGoal({model,language,onNext}:HandoffProps){
     <strong>{label} <b data-testid="career-earned">{earned} / {districtTarget}</b></strong>
     {extra>0&&<span data-testid="career-extra">{text(`추가 ${extra}건`,`+${extra} optional`,`追加 ${extra}件`,`额外 ${extra} 单`)}</span>}
     <progress value={earned} max={districtTarget} aria-label={label}/>
-    <p>{detail}</p>
-    <small>{text('배포 준비','Release progress','公開準備','发布准备')} {routeCompleted} / {CAREER_ROUTE_TARGET}</small>
+    <p>{freePlay?freePlay.objective[language]:detail}</p>
+    {!freePlay&&<small>{text('배포 준비','Release progress','公開準備','发布准备')} {routeCompleted} / {CAREER_ROUTE_TARGET}</small>}
    </div>
-   <button type="button" className="primary-button" data-testid={releaseReady?'career-final-project':'career-delivery-map'} onClick={onNext}>
-    {action}
+   <button type="button" className="primary-button" data-testid={freePlay?'career-free-play':releaseReady?'career-final-project':'career-delivery-map'} data-destination={freePlay?.view} onClick={onNext}>
+    {freePlay?freePlay.action[language]:action}
    </button>
   </div>
  </div>;
 }
 
-export function CareerImpact({model,event,main,language,onNext,onReply}:Props){
+export function CareerImpact({model,event,main,language,onNext,onReply,freePlay}:Props){
  const card=useRef<HTMLElement>(null),stamp=useRef<HTMLSpanElement>(null),seen=useRef<string|null>(null);
  const text=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[language];
  const eventKey=event?`${event.jobId}:${event.kind}:${event.sequence}`:null;
@@ -74,7 +75,7 @@ export function CareerImpact({model,event,main,language,onNext,onReply}:Props){
  const delivered=model.phase==='delivered',recheck=!delivered&&matches&&event?.recheck;
  return <section ref={card} tabIndex={-1} className={'career-impact '+(delivered?'career-payoff':'')} data-testid={delivered?'career-payoff':'career-impact'} aria-label={delivered?text('전달한 의뢰의 기록','Delivered job record','提出した依頼の記録'):text('수정한 결과','Your fixed output','修正した結果')}>
   <header><span ref={stamp} className="career-impact-stamp" aria-hidden="true">✓</span><div><strong>{delivered?text('의뢰 전달 완료','Job delivered','依頼を提出しました'):recheck?text('현재 결과를 다시 확인했어요','Current result confirmed','現在の結果を再確認しました'):text('수정한 결과가 모두 통과했어요','Your fixed output passes every check','修正した結果はすべて通過しました')}</strong><p>{delivered?text('이 의뢰로 받은 보상 · 전달 기록에 저장됨','Reward earned for this job · saved in your delivery record','この依頼で得た報酬 · 提出記録に保存済み'):text('처음 받은 파일과 지금의 실제 실행 결과를 비교해 보세요.','Compare the original files with your actual output now.','最初のファイルと現在の実際の結果を比べてみましょう。')}</p>{model.ownSolution&&<span className="career-impact-own" data-testid="career-impact-own-solution" data-solution={model.ownSolution}><span aria-hidden="true">★</span>{text('나만의 풀이로 완수','Cleared with custom approach','独自のアプローチで完了')}</span>}</div>{delivered&&<b className="career-impact-reward">+{model.credits} cr <span>+{model.xp} XP</span></b>}</header>
-  {delivered?<DeliveryGoal model={model} language={language} onNext={onNext}/>
+  {delivered?<DeliveryGoal model={model} language={language} freePlay={freePlay} onNext={onNext}/>
    :<button type="button" className="primary-button impact-reply" data-testid="career-impact-reply" onClick={onReply}>
     {text('고객에게 보낼 답장 고르기','Choose a reply','お客さんへの返事を選ぶ','选择给客户的回复')}
    </button>}

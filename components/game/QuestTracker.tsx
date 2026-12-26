@@ -165,15 +165,11 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
   ?tr('전달을 마쳤어요. 지우의 새 메시지를 열어 다음 문제를 확인하세요.','Delivered. Read Jiwoo’s new message for your next job.','提出できました。ジウの新着メッセージで次の依頼を確認しましょう。','已交付。打开智友的新消息，查看下一个委托。')
   :tr('성취 창에서 가게 문에 걸린 OPEN 간판을 켜세요. 첫 주문이 주방에 도착해요.','In Achievements, light the OPEN sign on the café door to take your first order.','実績の画面でカフェの入口にある OPEN の看板を点けて、最初の注文を受けましょう。','在成就窗口点亮店门上的 OPEN 招牌，接收第一笔订单。')
  ):undefined;
- const goal=handoff??task.cue??task.localized?.objective?.[lang]??(task.id==='career-finished'?tr(
-  '첫 배포본은 안전하게 보관했어요. 작업실에서 이웃의 부탁을 골라 새 버전을 기록하거나 남은 의뢰를 돌아보세요.',
-  'Your first release is safe. Try a neighbor’s request in the studio, save a new snapshot or revisit the remaining jobs.',
-  '最初の公開版は保存済みです。工房でお願いを選び、版を記録するか、残りの依頼に挑戦しましょう。',
-  '首发版已保存。可以在工作室接下邻里的请求、记录新版本，或回到街区完成剩余委托。'
- ):task.id==='career-ending'?detail:task.id==='demo-complete'?tr('고친 파일과 진행은 저장되어 있어요.','Your edited files and progress are saved.','修正したファイルと進行状況は保存されています。'):task.localized?(progress.kind==='release'?tr('내 프로젝트 1.0을 배포하고 마지막 편지를 받아요.','Release your project 1.0 and receive the final letter.','自分の作品1.0を公開し、最後の手紙を受け取ります。'):(job?.brief[lang]??detail)):CHAPTERS[state.mission].goal);
+ const goal=handoff??task.cue??task.localized?.objective?.[lang]??(task.id==='career-ending'?detail:task.id==='demo-complete'?tr('고친 파일과 진행은 저장되어 있어요.','Your edited files and progress are saved.','修正したファイルと進行状況は保存されています。'):task.localized?(progress.kind==='release'?tr('내 프로젝트 1.0을 배포하고 마지막 편지를 받아요.','Release your project 1.0 and receive the final letter.','自分の作品1.0を公開し、最後の手紙を受け取ります。'):(job?.brief[lang]??detail)):CHAPTERS[state.mission].goal);
  const reward=task.localized&&progress.kind==='career'&&job&&!state.gameplay.career.completed.includes(job.id)?job:null;
  const chapterCount=props.edition==='demo'&&task.localized
   ?state.gameplay.career.completed.includes(DEMO_SAMPLE_JOB)?'1 / 1':'0 / 1'
+  :task.localized&&state.gameplay.career.ending&&state.gameplay.career.release.published?state.gameplay.career.completed.length+' / '+CAREER_JOBS.length
   :task.localized?careerRouteCount(state.gameplay.career.completed)+' / 12':state.mission+1+' / 3';
  return localizeUI(<aside id="mission-sidebar" className="mission-sidebar quest-tracker quest-compact" aria-label={tr('현재 퀘스트','Current quest','現在のクエスト')}>
   <div className="mission-sidebar-heading">

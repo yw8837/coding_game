@@ -50,11 +50,22 @@ export function careerExperience(completed:readonly string[]):{tracks:Set<Career
 }
 /**
  * A browsing suggestion only; `careerNext` stays the quest/workflow pointer.
- * Order: districts still short of four, an untried field, an untried file format, then authored order.
+ * Prefer required districts, a new field or format, then a change from the last delivery.
+ * Ties keep authored order. The player can always pick another pin.
  */
 export function careerRecommend(completed:readonly string[],available:readonly CareerJob[]):CareerJob|null {
  const seen=careerExperience(completed),candidates=available.filter(job=>!completed.includes(job.id));
- const score=(job:CareerJob)=>{const tags=careerTags(job);return [careerActReady(completed,job.act)?0:1,seen.tracks.has(tags.track)?0:1,tags.formats.some(format=>!seen.formats.has(format))?1:0];};
+ const last=CAREER_JOBS.find(job=>job.id===completed.at(-1));
+ const lastTrack=last&&careerTags(last).track;
+ const score=(job:CareerJob)=>{
+  const tags=careerTags(job);
+  return [
+   Number(!careerActReady(completed,job.act)),
+   Number(!seen.tracks.has(tags.track)),
+   Number(tags.formats.some(format=>!seen.formats.has(format))),
+   Number(tags.track!==lastTrack),
+  ];
+ };
  const better=(a:number[],b:number[])=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]>b[i];return false;};
  let best:CareerJob|null=null,bestScore:number[]=[];
  for(const job of candidates){const value=score(job);if(!best||better(value,bestScore)){best=job;bestScore=value;}}

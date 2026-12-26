@@ -7,7 +7,8 @@ import {useLanguage,type Language} from '@/lib/game/i18n';
 import {CAREER_JOBS,type CareerJob} from '@/lib/game/career-content';
 import {districtProgress,careerRouteReady} from '@/lib/game/career-progress';
 import {districtGoal,DISTRICT_NAMES} from '@/lib/game/district-copy';
-import {careerFiles,careerNext,careerUnlocked} from '@/lib/game/career';
+import {careerFiles,careerUnlocked} from '@/lib/game/career';
+import {mapLead} from '@/lib/game/free-play';
 import {CAREER_TRACK_LABELS,careerExperience,careerSolvedWithCode,careerTags} from '@/lib/game/career-tags';
 import type {GameState} from '@/lib/game/engine';
 
@@ -54,7 +55,7 @@ import './neighborhood-followthrough.css';
 
 export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{state:GameState;onLab?:(id:LabId)=>void;onSelect:(id:string)=>void;onRelease:()=>void;onCafe?:()=>void;onRush?:()=>void}){
  const lang:Language=useLanguage(),tr:Text=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
- const suggested=careerNext(state)??CAREER_JOBS[0];
+ const [suggested]=useState(()=>mapLead(state.gameplay.career)??CAREER_JOBS[0]);
  const [act,setAct]=useState(suggested.act),[selected,setSelected]=useState(suggested.id);
  const {active,frame}=useVisiblePin(selected);
  const request=useRef<HTMLDivElement>(null);
@@ -91,7 +92,7 @@ export function NeighborhoodMap({state,onSelect,onRelease,onCafe,onRush,onLab}:{
  const chooseDistrict=(value:CareerJob['act'])=>{
   setAct(value);
   const clients=CAREER_JOBS.filter(item=>item.act===value);
-  setSelected((clients.find(item=>!career.completed.includes(item.id))??clients[0]).id);
+  setSelected((mapLead(career,value)??clients[0]).id);
  };
  const {blockedBy}=districtProgress(career.completed,act);
  const note=districtGoal(career.completed,act)[lang];

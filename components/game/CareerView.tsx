@@ -5,7 +5,8 @@ import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {useLanguage,type Language} from '@/lib/game/i18n';
 import {CAREER_JOBS,type CareerJob,type Localized} from '@/lib/game/career-content';
 import {evaluateCareer,exampleSolution,type CareerEvaluation} from '@/lib/game/career-evaluation';
-import {CAREER_UPGRADES,careerCurrent,careerFiles,careerFresh,careerHash,careerNext,careerUnlocked} from '@/lib/game/career';
+import {CAREER_UPGRADES,careerCurrent,careerFiles,careerFresh,careerHash,careerUnlocked} from '@/lib/game/career';
+import {freePlayGoal,mapLead} from '@/lib/game/free-play';
 import {careerRouteReady,careerRouteCount} from '@/lib/game/career-progress';
 import {DEMO_SAMPLE_JOB,isDemoCafeComplete} from '@/lib/game/edition';
 import {NeighborhoodMap} from './NeighborhoodMap';
@@ -85,8 +86,9 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
  const localize:Localize=value=>value[language];
  const demo=props.edition==='demo',jobs=demo?DEMO_JOBS:CAREER_JOBS;
  const career=state.gameplay.career,current=demo?(career.accepted.includes(DEMO_SAMPLE_JOB)?jobs[0]:null):careerCurrent(state);
- const [selectedId,setSelectedId]=useState(()=>demo?DEMO_SAMPLE_JOB:current?.id??careerNext(state)?.id??CAREER_JOBS[0]?.id??'');
- const [view,setView]=useState<'map'|'job'|'tools'|'ending'|'release'|'portfolio'|'cafe'|'rush'>(demo?'job':careerRouteReady(career.completed)&&(!current||career.completed.includes(current.id))?(career.release.published&&career.ending?'ending':'release'):'map');
+ const freePlay=demo?null:freePlayGoal(career);
+ const [selectedId,setSelectedId]=useState(()=>demo?DEMO_SAMPLE_JOB:current?.id??mapLead(career)?.id??CAREER_JOBS[0]?.id??'');
+ const [view,setView]=useState<'map'|'job'|'tools'|'ending'|'release'|'portfolio'|'cafe'|'rush'>(demo?'job':careerRouteReady(career.completed)&&(!current||career.completed.includes(current.id))?(freePlay?'map':career.release.published?'ending':'release'):'map');
  const main=useRef<HTMLElement>(null);
  const [studioRequest,setStudioRequest]=useState(0);
  const [focusTarget,setFocusTarget]=useState<(CareerSourceTarget&{request:number;jobId:string})|null>(null);
@@ -145,7 +147,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
    }else if(current&&!career.completed.includes(current.id)){
     setSelectedId(current.id);setView('job');
    }else if(careerRouteReady(career.completed)){
-    setView(career.release.published?'ending':'release');
+    setView(freePlay?.view??(career.release.published?'ending':'release'));
    }else{
     setView('map');
    }
@@ -170,7 +172,11 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
  const canSimplify=!demo&&props.guided!==false&&career.completed.length===0&&!codeMode&&!javascript&&tab==='files'&&!passed;
  const simple=canSimplify&&!showTools;
  const secondScreen=!demo&&career.upgrades.includes('second-screen'),recovery=!demo&&career.upgrades.includes('recovery-kit');
- const next=demo?null:careerNext(state),allDone=demo?career.completed.includes(DEMO_SAMPLE_JOB):careerRouteReady(career.completed);
+ const allDone=demo?career.completed.includes(DEMO_SAMPLE_JOB):careerRouteReady(career.completed);
+ const next=completed&&!demo&&!allDone?mapLead(career):null;
+ const afterDelivery=freePlay?.view??(allDone?(career.release.published?'ending':'release'):'map');
+ const count=demo?(allDone?'1 / 1':'0 / 1'):freePlay?career.completed.length+' / '+CAREER_JOBS.length:careerRouteCount(career.completed)+' / 12';
+ const countLabel=demo?text('첫 고객 의뢰','first client case','最初の顧客の依頼'):freePlay?text('동네 의뢰','local jobs','まちの依頼','街区委托'):text('배포 준비','release progress','公開準備');
  const lockReason=()=>!state.gameplay.openingCelebrated
   ?text('모노 카페의 OPEN 간판을 켜면 열려요.','Open Mono Cafe by turning on its OPEN sign first.','モノカフェのOPEN看板をつけると開きます。','点亮莫诺咖啡馆的 OPEN 招牌后解锁。')
   :districtGoal(career.completed,job.act)[language];
@@ -222,7 +228,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
  const helper=(label:string,children:ReactNode)=><div className="career-help-section"><h3>{label}</h3>{children}</div>;
 
  return <div className={'career-app '+(listOpen?'list-open':'')} data-no-translate>
-  <header className="career-app-header"><button type="button" className="career-list-toggle" aria-expanded={listOpen} aria-controls="career-job-list" onClick={()=>setListOpen(open=>!open)}>{text('의뢰 목록','Job list','依頼一覧')}</button><h1>{text('의뢰 관리','Job desk','依頼管理')}</h1>{!demo&&<button type="button" className="career-release-link" data-testid="career-release-button" onClick={()=>{setView('release');setListOpen(false);}}>{career.release.published?text('내 앱','My app','自分のアプリ'):text('최종 목표 · 내 첫 배포','Final goal · first release','最終目標 · 初公開')}</button>}<span>{demo?(career.completed.includes(DEMO_SAMPLE_JOB)?'1 / 1':'0 / 1'):careerRouteCount(career.completed)+' / 12'} {demo?text('첫 고객 의뢰','first client case','最初の顧客の依頼'):text('배포 준비','release progress','公開準備')}</span></header>
+  <header className="career-app-header"><button type="button" className="career-list-toggle" aria-expanded={listOpen} aria-controls="career-job-list" onClick={()=>setListOpen(open=>!open)}>{text('의뢰 목록','Job list','依頼一覧')}</button><h1>{text('의뢰 관리','Job desk','依頼管理')}</h1>{!demo&&<button type="button" className="career-release-link" data-testid="career-release-button" onClick={()=>{setView('release');setListOpen(false);}}>{career.release.published?text('내 앱','My app','自分のアプリ'):text('최종 목표 · 내 첫 배포','Final goal · first release','最終目標 · 初公開')}</button>}<span>{count} {countLabel}</span></header>
   <div className="career-app-layout">
    <CareerNavigation state={state} jobs={jobs} demo={demo} view={view} selected={job.id} listOpen={listOpen}
     onPage={page=>{setView(page);setListOpen(false);}} onSelect={selectJob}/>
@@ -252,7 +258,7 @@ export function CareerView(props:GameProps&{onRushFocus?:(active:boolean)=>void;
        {!simple&&<div className="career-work-toolbar"><WorkTabs tab={tab} onChange={setTab} text={text}/>{demo&&!completed&&<button type="button" className="outline-button" data-testid="demo-sample-locate" onClick={()=>{setTab('files');requestAnimationFrame(()=>{const input=main.current?.querySelector<HTMLTextAreaElement>(javascript?'[data-testid="career-js-editor"] textarea':'.career-editor textarea');if(!input)return;input.scrollIntoView({block:'center'});input.focus();const match=(javascript?/return\s+([^;\n}]+)/:/"packSize"\s*:\s*(\d+)/).exec(input.value);if(match){const start=match.index+match[0].lastIndexOf(match[1]);input.setSelectionRange(start,start+match[1].length);}});}}>{text('고칠 코드 위치로','Locate the code to edit','直すコードの場所へ')}</button>}{!completed&&<button type="button" className="primary-button" data-testid="career-test" disabled={unsaved} onClick={test}>{passed?text('다시 검사','Run again','再検査','重新检查'):text('현재 파일 검사','Check current files','現在のファイルを検査')}</button>}</div>}
        {completed?<div className="career-proof-status" role="status">{text('전달 완료 · 파일과 고객 답장을 다시 읽을 수 있습니다.','Delivered · you can revisit the files and client reply.','提出済み · ファイルとお客さんの返事を読み返せます。')}</div>:(!simple||hasProof)&&<CareerDiagnostic model={careerFeedback(job.id,files,evaluation,proof,unsaved)} language={language} onOpen={target=>openFile(job.id,target)} onChecks={()=>setTab('checks')}/>}
        {!demo&&<CareerImpact onReply={chooseReply} model={careerImpact(state,job.id,unsaved)} event={impactEvent} main={main} language={language}
-        onNext={()=>setView(allDone?(career.release.published?'ending':'release'):'map')}/>}
+        freePlay={freePlay} onNext={()=>setView(afterDelivery)}/>}
        {completed&&!demo&&<ClientRequest state={state} delivery={job.id} client={localize(job.client)} edition={props.edition}
         onWorkContext={props.onWorkContext} onOpen={props.onOpen}/>}
        {completed?<section className="career-client-reply delivery-receipt">
