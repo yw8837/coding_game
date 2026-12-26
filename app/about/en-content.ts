@@ -20,7 +20,7 @@ export const englishDemoCopy: AboutCopy = {
     { title: 'The morning rush at Dawn Bakery', problem: 'Six rolls fit in a box. What should Hana charge for eight?', action: 'Edit the pricing rules or write JavaScript. Test a few orders and reply to Hana.', code: 'pricing.json · JavaScript' },
   ],
   howTitle: 'Read, repair, check, and deliver',
-  how: 'Read the request in Messages and look at the customer’s screen. Click the shop sign to find it in the editor. Save your change, then try another screen size or a different order. Finish the demo by fixing the price of a box of rolls and replying to Hana.',
+  how: 'Read the request in Messages and look at the customer’s screen. Click the shop sign to find it in the editor. Save your change, then try another screen size or a different order. Fix the price of a box of rolls and reply to Hana. Then head back to the workspace to take orders from the bakery’s regulars.',
   helpTitle: 'Your next action stays on screen',
   help: 'Stuck? Open a hint or an example and keep the full reward. Both play styles let you edit the same café files. If you change your mind, undo the edit or try the original file again.',
   controlsTitle: 'Main controls', controls: [
