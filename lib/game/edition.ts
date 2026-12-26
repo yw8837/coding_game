@@ -1,4 +1,5 @@
 import type {Action,GameState} from './engine.ts';
+import type {CoachStage} from './coach.ts';
 import type {TerminalInput} from './terminal-shell.ts';
 
 /** Edition is chosen by the entry point, never by a save or platform bridge. */
@@ -29,6 +30,18 @@ export function editionAllowsApp(edition:GameEdition='full',app:string):boolean{
 export function isDemoComplete(s:GameState):boolean{return isDemoCafeComplete(s)&&s.gameplay.career.completed.includes(DEMO_SAMPLE_JOB);}
 
 export function isDemoCafeComplete(s:GameState):boolean{return [0,1,2].every(i=>s.completed.includes(i))&&s.gameplay.openingCelebrated;}
+/** A fixed label only. Never include user files, filenames or commands in a pulse. */
+export function demoProgressStage(s:GameState,titleOpen:boolean,step:CoachStage):string{
+ if(titleOpen)return 'title';
+ if(isDemoComplete(s))return 'complete';
+ if(isDemoCafeComplete(s)){
+  const {accepted,inspected}=s.gameplay.career;
+  if(!accepted.includes(DEMO_SAMPLE_JOB))return 'bakery-inbox';
+  return inspected.includes(DEMO_SAMPLE_JOB)?'bakery-repair':'bakery-inspect';
+ }
+ if([0,1,2].every(i=>s.completed.includes(i)))return 'opening';
+ return s.accepted?`cafe-${s.mission}-${step}`:'desktop';
+}
 export function editionAllowsAction(s:GameState,action:Action,edition:GameEdition='full'):boolean{
  if(edition!=='demo')return true;
  if(action.type.startsWith('career-'))return isDemoCafeComplete(s)&&'id'in action&&action.id===DEMO_SAMPLE_JOB&&['career-accept','career-inspect','career-code-mode','career-edit','career-test','career-deliver'].includes(action.type);

@@ -86,8 +86,24 @@ def visit_repair(p,w,lang,name):
         if i<2:
             get('cafe-return-next').click()
     expect(get('cafe-return-done')).to_be_visible()
+    expect(get('cafe-return-score')).to_contain_text('0 / 3')
+    expect(get('cafe-return-amount')).to_be_disabled()
     get('cafe-return-next').click()
-    expect(get('cafe-return-run')).to_be_disabled()
+    expect(get('cafe-return-visit')).to_have_attribute('data-shift','1')
+    for i,answer in enumerate([8,5,4] if name=='bakery-price' else [2,1,3]):
+        expect(get('cafe-return-run')).to_be_disabled()
+        expect(get('cafe-return-amount')).to_be_focused()
+        expect(get('cafe-return-amount')).to_have_value('0')
+        get('cafe-return-amount').select_option(str(answer))
+        get('cafe-return-run').click()
+        expect(get('cafe-return-result')).to_have_attribute('data-decision','served')
+        expect(get('cafe-return-score')).to_contain_text(f'{i+1} / 3')
+        if i<2:
+            get('cafe-return-next').click()
+    expect(get('cafe-return-done')).to_be_visible()
+    if lang!='ko':
+        assert not re.search('[가-힣]',view.inner_text())
+    p.screenshot(path=str(out/f'{lang}-visit-{name}-perfect.png'),animations='disabled')
     get('cafe-return-skip').click()
     after=state(p)
     assert after['credits']==previous['credits'] and after['gameplay']['career']==previous['gameplay']['career']

@@ -5,7 +5,7 @@ import {CAREER_JOBS} from './career-content.ts';
 import {careerRoot} from './career.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {cafeReturns,deliveredWork,runCafeReturn,deliveredStartFiles} from './neighborhood-followthrough.ts';
-import {CAFE_GUESTS,guestRequest,serveGuest} from './cafe-guests.ts';
+import {CAFE_GUESTS,CAFE_SHIFTS,guestRequest,serveGuest,startGuestShift,chooseGuestAmount,checkGuestOrder,nextGuest} from './cafe-guests.ts';
 import {authoredStartFiles,validateAuthoredRelease,buildAuthoredHtml} from './release-authored.ts';
 import {releaseFiles,releaseFresh,releasePublishedFresh} from './release.ts';
 import {readSave} from './save.ts';
@@ -147,4 +147,72 @@ test('damaged deliveries, impossible tables and non-clients cannot earn a guest 
  assert.equal(runCafeReturn(work,4,4),null);
  assert.equal(serveGuest({...work,files:{}},0,6).decision,'unavailable');
  assert.equal(serveGuest(work,Infinity,4).decision,'unavailable');
+});
+
+
+test('return shifts rotate budgets and table limits, including exact change, on both kinds of delivery',()=>{
+ const sale=[[6,7,5],[8,5,4],[4,6,7],[5,8,6],[7,4,5],[5,6,8]];
+ const seats=[[1,3,2],[2,1,3],[3,2,1],[1,2,3],[2,3,1],[3,1,2]];
+ assert.equal(CAFE_SHIFTS,sale.length);
+ for(const js of [false,true]){
+  let state=delivered(opened(),'bakery-price',js?'function solve(input) { const q=input.quantity; return Math.floor(q/6)*10000+(q%6)*1800; }':undefined);
+  state=delivered(state,'library-loans',js?'function solve(input) { return input.borrowed+input.requested<=3 && input.overdueDays===0; }':undefined);
+  const saved=JSON.stringify(state);
+  for(const [index,work] of cafeReturns(state).entries()){
+   const goals=index===0?sale:seats;
+   let turn=startGuestShift();
+   for(const [shift,group] of goals.entries()){
+    assert.notDeepEqual(group,goals[(shift+1)%goals.length]);
+    for(const [round,goal] of group.entries()){
+     const request=guestRequest(work.job.id,round,shift)!;
+     assert.equal(turn.shift,shift);
+     assert.equal(turn.round,round);
+     assert.equal(turn.amount,0);
+     assert.equal(turn.firstTries,round);
+     assert.equal(turn.result,null);
+     assert.equal(checkGuestOrder(work,turn),turn);
+     assert.equal(nextGuest(turn),turn);
+     for(let count=1;count<=request.max;count++){
+      const target=serveGuest(work,round,count,shift);
+      assert.equal(target.decision,count===goal?'served':count>goal?'over':'room');
+     }
+     const preview=chooseGuestAmount(turn,1);
+     turn=checkGuestOrder(work,chooseGuestAmount(preview,goal));
+     assert.equal(turn.result?.decision,'served');
+     assert.equal(turn.firstTries,round+1);
+     assert.equal(checkGuestOrder(work,turn),turn);
+     assert.equal(chooseGuestAmount(turn,goal+1),turn);
+     turn=nextGuest(turn);
+    }
+   }
+   assert.deepEqual(turn,startGuestShift());
+   for(const bad of [NaN,Infinity,-1,0.5,Number.MAX_SAFE_INTEGER+1]){
+    assert.equal(guestRequest(work.job.id,0,bad),null);
+    assert.equal(serveGuest(work,0,1,bad).decision,'unavailable');
+   }
+  }
+  assert.equal(JSON.stringify(state),saved);
+ }
+});
+
+test('repeated checks do not add points or skip a guest, and a corrected order still advances',()=>{
+ const state=delivered(opened(),'bakery-price');
+ const before=JSON.stringify(state);
+ const [work]=deliveredWork(state,['bakery-price']);
+ let turn=startGuestShift();
+ for(const count of [4,5,7,8,6]){
+  const selected=chooseGuestAmount(turn,count);
+  assert.equal(selected.result,null);
+  turn=checkGuestOrder(work,selected);
+  assert.equal(turn.firstTries,0);
+  assert.equal(checkGuestOrder(work,turn),turn);
+  if(count!==6)assert.equal(nextGuest(turn),turn);
+ }
+ assert.equal(turn.result?.decision,'served');
+ turn=checkGuestOrder(work,chooseGuestAmount(nextGuest(turn),7));
+ assert.equal(turn.firstTries,1);
+ turn=checkGuestOrder(work,chooseGuestAmount(nextGuest(turn),5));
+ assert.equal(turn.firstTries,2);
+ assert.deepEqual(nextGuest(turn),startGuestShift(1));
+ assert.equal(JSON.stringify(state),before);
 });

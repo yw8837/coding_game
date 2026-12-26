@@ -318,6 +318,55 @@ def check_demo_links(root, lang):
     expect(about).to_have_attribute('target', '_blank')
 
 
+def check_demo_bakery(p, lang):
+    """Play two shifts with real files. There is no library, paid progression or default order."""
+    previous = state(p)
+    trigger = p.get_by_test_id('demo-bakery-visit')
+    trigger.click()
+    view = p.get_by_test_id('demo-bakery-counter')
+    expect(view).to_be_visible()
+    get = view.get_by_test_id
+    expect(get('cafe-return-library-loans')).to_have_count(0)
+    expect(view.get_by_role('combobox')).to_have_count(1)
+    expect(get('cafe-return-amount')).to_be_focused()
+    for shift, answers in enumerate([[6, 7, 5], [8, 5, 4]]):
+        expect(get('cafe-return-visit')).to_have_attribute('data-shift', str(shift))
+        expect(get('cafe-return-score')).to_contain_text('0 / 3')
+        for guest, amount in enumerate(answers):
+            choice = get('cafe-return-amount')
+            run = get('cafe-return-run')
+            expect(choice).to_have_value('0')
+            expect(choice).to_be_focused()
+            expect(run).to_be_disabled()
+            expect(get('cafe-return-next')).to_have_count(0)
+            if guest == 0 and shift == 0:
+                choice.select_option('7')
+                run.click()
+                expect(get('cafe-return-result')).to_have_attribute('data-decision', 'over')
+                expect(run).to_be_disabled()
+                expect(choice).to_be_focused()
+                expect(get('cafe-return-next')).to_have_count(0)
+            choice.select_option(str(amount))
+            run.focus()
+            p.keyboard.press('Enter')
+            expect(get('cafe-return-result')).to_have_attribute('data-decision', 'served')
+            expect(choice).to_be_disabled()
+            expect(get('cafe-return-score')).to_contain_text(f'{guest + shift} / 3')
+            if guest == 2:
+                expect(get('cafe-return-done')).to_be_visible()
+                p.screenshot(path=str(out / f'{lang}-bakery-visit-{shift}.png'), animations='disabled')
+            if lang != 'ko':
+                assert not re.search('[가-힣]', view.inner_text())
+            if guest < 2 or shift == 0:
+                get('cafe-return-next').click()
+    p.keyboard.press('Escape')
+    expect(view).to_have_count(0)
+    expect(trigger).to_be_focused()
+    current = state(p)
+    for field in ('xp', 'credits', 'completed', 'gameplay', 'machines'):
+        assert current[field] == previous[field], field
+
+
 def check_rush(p, lang):
     """Play real shifts from café OPEN. No new client or story XP is earned."""
     get = p.get_by_test_id
@@ -1414,6 +1463,7 @@ with sync_playwright() as pw:
                 p.get_by_test_id('demo-complete').locator('.primary-button').click()
                 expect(p.get_by_test_id('demo-revisit-sample')).to_be_visible()
                 check_demo_links(p.get_by_test_id('demo-summary'), lang)
+                check_demo_bakery(p, lang)
                 saved_credits = state(p)['credits']
                 p.reload(wait_until='networkidle')
                 p.locator('.pc-play').click()
@@ -1471,7 +1521,7 @@ with sync_playwright() as pw:
             assert not errors, (lang, 'guided', errors)
             reports.append({'language': lang, 'cafeChapters': 3, 'customersServed': 3,
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
-                'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
+                'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo, 'demoBakeryReplay': demo,
                 'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'manualTerminalSetup': True, 'directMenuMeasurementsAndRecovery': True, 'alternateCssMeasured': True,
                 'directCafeChapters': 3, 'unpushedCheckoutRejected': True, 'reviewAndApiAt960': True,
                 'apiErrorRecovery': [0, 400, 404, 405, 422], 'customDrinkAndCommitPreserved': True,

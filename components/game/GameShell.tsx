@@ -7,7 +7,7 @@ import {DemoFeedbackSettings,useDemoTelemetry} from './DemoTelemetry';
 import {coachStage} from '@/lib/game/coach';
 import {lessonFacts} from '@/lib/game/lesson';
 import {DemoBoundary,DemoComplete} from './DemoBoundary';
-import {editionAllowsApp,editionAllowsPath,editionAllowsProject,isDemoComplete,isDemoCafeComplete,DEMO_SAMPLE_JOB,DEMO_LOCKED_MESSAGE,demoLockedMessage,type GameEdition} from '@/lib/game/edition';
+import {demoProgressStage,editionAllowsApp,editionAllowsPath,editionAllowsProject,isDemoComplete,isDemoCafeComplete,DEMO_SAMPLE_JOB,DEMO_LOCKED_MESSAGE,demoLockedMessage,type GameEdition} from '@/lib/game/edition';
 import {DesktopOS,Notepad,useDesktopManager} from './DesktopOS';
 import {ComputerView} from './Computer';
 import {ChallengesHub} from './ChallengesHub';
@@ -111,7 +111,7 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  useEffect(()=>{const media=window.matchMedia('(prefers-reduced-motion: reduce)');const apply=()=>{document.documentElement.dataset.gameReducedMotion=String(feedbackPreferences.reducedMotion||media.matches);};apply();media.addEventListener('change',apply);return()=>{media.removeEventListener('change',apply);delete document.documentElement.dataset.gameReducedMotion;};},[feedbackPreferences.reducedMotion]);
  const changeFeedbackPreferences=(next:FeedbackPreferences)=>{setFeedbackPreferences(next);try{localStorage.setItem(FEEDBACK_PREFERENCES_KEY,JSON.stringify(next));}catch{}};
  const [url,setUrl]=useState(START_URL),[terminalOpen,setTerminalOpen]=useState(false),[queued,setQueued]=useState(''),[testing,setTesting]=useState(false),[settings,setSettings]=useState(false),[reset,setReset]=useState(false),[saveStatus,setSaveStatus]=useState<'saved'|'saving'|'failed'>('saved'),[reward,setReward]=useState<Reward|null>(null);
- const demoStage=titleOpen?'title':isDemoComplete(state)?'complete':state.completed.length===3?'opening':!state.accepted?'desktop':`cafe-${state.mission}-${coachStage(state)}`;
+ const demoStage=edition==='demo'?demoProgressStage(state,titleOpen,coachDisplayStage):'title';
  const demoMetrics=useDemoTelemetry({available:edition==='demo'&&!loading&&!platform,language,stage:demoStage,mode:entryMode});
  const current=useRef(state),ready=useRef(false),checking=useRef(false);
  const {sidebarOpen,sidebarButton,toggleSidebar,closeSidebar,hideCompactSidebar,resetSidebar}=useQuestPanel();

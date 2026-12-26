@@ -1,9 +1,9 @@
 'use client';
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ArrowRight,Check,Coffee,Users,Wallet} from 'lucide-react';
 import {localizedCopy,useLanguage} from '@/lib/game/i18n';
 import {cafeReturns,type DeliveredWork} from '@/lib/game/neighborhood-followthrough';
-import {CAFE_GUESTS,guestRequest,serveGuest,type GuestRequest,type GuestResult} from '@/lib/game/cafe-guests';
+import {CAFE_GUESTS,guestRequest,checkGuestOrder,chooseGuestAmount,nextGuest,startGuestShift,type GuestRequest,type GuestResult} from '@/lib/game/cafe-guests';
 import {sourceHash,type GameState} from '@/lib/game/engine';
 import {playGameFeedback} from './useGameFeedback';
 import '@/app/bakery-packing.css';
@@ -18,14 +18,14 @@ function guestLine(request:GuestRequest,round:number,tr:Tr){
   return [
    tr('아침 연습 끝난 친구들에게 나눠 주려고요. 이 돈으로 최대한 많이 주세요!','Practice just ended. How many rolls can I take back for the team?','朝練が終わった仲間に配りたいんです。予算内でできるだけたくさんください！','晨练结束了，想给队友们分面包。预算内能买多少就买多少！'),
    tr('막차 기사님들 간식이에요. 상자에 낱개를 더해도 돼요. 최대한 많이 부탁해요.','Snacks for the night drivers. Mix boxes and singles to get as many as you can.','終バスの運転手さんたちに差し入れです。箱と単品を組み合わせて、買えるだけください。','给末班车司机们的夜宵。可以整盒加散装，尽量多买一些。'),
-   tr('독서 모임 간식비가 조금 모자라요. 예산 안에서 최대 몇 개까지 될까요?','The book club has a smaller budget. How many rolls can we still get?','読書会のおやつ代が少なくて。この予算でいくつ買えますか？','读书会的点心钱不太够。最多能买几个？'),
+   tr('독서 모임 간식비를 모아 왔어요. 예산 안에서 최대 몇 개까지 될까요?','The book club pooled its snack money. How many rolls will it buy?','読書会のおやつ代を集めました。この予算でいくつ買えますか？','这是读书会凑的点心钱。最多能买几个？'),
   ][round];
  }
  return [
-  tr('낭독회가 곧 시작해요. 창가 테이블의 빈자리를 모두 채워 주세요.','The reading starts soon. Fill every open seat at the window table.','朗読会が始まります。窓際のテーブルの空席を全部埋めてください。','朗读会就要开始了。请把窗边的空位都安排好。'),
   tr('앞 팀이 떠났어요. 다음 독서 모임으로 테이블을 꽉 채워 주세요.','The first group just left. Seat a full book club at this table.','前のグループが帰りました。次の読書会で満席にしてください。','上一组离开了。请安排下一组读者坐满这桌。'),
   tr('작가님이 먼저 도착했어요. 남은 자리에 독자를 최대한 많이 안내해 주세요.','The author got here early. Seat as many readers as will fit.','作家さんが先に来ました。残りの席に入れるだけ読者を案内してください。','作者先到了。剩下的位置能坐几位读者就安排几位。'),
- ][round];
+  tr('낭독회가 곧 시작해요. 창가 테이블의 빈자리를 모두 채워 주세요.','The reading starts soon. Fill every open seat at the window table.','朗読会が始まります。窓際のテーブルの空席を全部埋めてください。','朗读会就要开始了。请把窗边的空位都安排好。'),
+ ][request.occupied];
 }
 
 function receipt(request:GuestRequest,result:GuestResult,amount:number,tr:Tr){
@@ -65,30 +65,39 @@ function VisitCounter({request,amount,result}:{request:GuestRequest;amount:numbe
  </div>;
 }
 
-function Visit({work,tr}:{work:DeliveredWork;tr:Tr}){
+export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
  const lang=useLanguage();
- const [round,setRound]=useState(0);
- const [amount,setAmount]=useState(0);
- const [result,setResult]=useState<GuestResult|null>(null);
+ const [turn,setTurn]=useState(()=>startGuestShift());
+ const {round,shift,amount,result,firstTries}=turn;
  const select=useRef<HTMLSelectElement>(null);
- const request=guestRequest(work.job.id,round);
+ const refocus=useRef(false);
+ useLayoutEffect(()=>{
+  if(!refocus.current)return;
+  refocus.current=false;
+  select.current?.focus();
+ },[round,shift]);
+ const request=guestRequest(work.job.id,round,shift);
  if(!request)return null;
  const bakery=request.kind==='rolls',served=result?.decision==='served';
  const done=served&&round===CAFE_GUESTS-1;
  const serve=()=>{
-  const next=serveGuest(work,round,amount);
-  setResult(next);
-  playGameFeedback(next.decision==='served'?'success':'eval-pulse');
+  const checked=checkGuestOrder(work,turn);
+  if(checked===turn)return;
+  setTurn(checked);
+  const success=checked.result?.decision==='served';
+  if(!success)select.current?.focus();
+  playGameFeedback(success?'success':'eval-pulse');
  };
  const move=()=>{
-  setRound(done?0:round+1);
-  setAmount(0);
-  setResult(null);
-  select.current?.focus();
+  refocus.current=true;
+  setTurn(nextGuest);
  };
- return <article className={styles.visit}>
+ return <article className={styles.visit} data-shift={shift} data-testid="cafe-return-visit">
   <header>
    <span>{tr('오늘의 손님','Today’s guests','今日のお客さん','今日顾客')} <b>{round+1} / {CAFE_GUESTS}</b></span>
+   <span className={styles.record} data-testid="cafe-return-score" data-perfect={firstTries===CAFE_GUESTS}>
+    {tr('첫 시도 성공','First try','一発成功','一次成功')} <b>{firstTries} / {CAFE_GUESTS}</b>
+   </span>
    <strong>{request.kind==='rolls'?<><Wallet size={17}/>{won(request.budget)}</>:<><Users size={17}/>{request.occupied} / 3 {tr('착석','seated','着席','已入座')}</>}</strong>
   </header>
   <p className={styles.line}>{guestLine(request,round,tr)}</p>
@@ -99,14 +108,14 @@ function Visit({work,tr}:{work:DeliveredWork;tr:Tr}){
      :tr('3인용 테이블 · 연체일 0일','Three seats · No overdue books','3人用テーブル · 延滞なし','三人桌 · 无逾期')}</small>
     <div>
      <label>{bakery?tr('빵 개수','Rolls','パンの個数','面包数量'):tr('추가 인원','New guests','追加人数','新增人数')}
-      <select ref={select} data-testid="cafe-return-amount" value={amount} onChange={event=>{setAmount(Number(event.target.value));setResult(null);}}>
+      <select ref={select} data-testid="cafe-return-amount" value={amount} disabled={served} onChange={event=>setTurn(chooseGuestAmount(turn,Number(event.target.value)))}>
        <option disabled value={0}>—</option>
        {Array.from({length:request.max},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
       </select>
      </label>
      {served?<button type="button" className="primary-button" data-testid="cafe-return-next" onClick={move}>
-      {done?tr('다시 해보기','Play again','もう一度','再玩一次'):tr('다음 손님','Next guest','次のお客さん','下一位顾客')} <ArrowRight size={16} aria-hidden="true"/>
-     </button>:<button type="button" className="primary-button" data-testid="cafe-return-run" disabled={amount===0} onClick={serve}>
+      {done?tr('새 주문 받기','New orders','新しい注文へ','接新订单'):tr('다음 손님','Next guest','次のお客さん','下一位顾客')} <ArrowRight size={16} aria-hidden="true"/>
+     </button>:<button type="button" className="primary-button" data-testid="cafe-return-run" disabled={amount===0||!!result} onClick={serve}>
       {bakery?tr('계산하기','Check total','会計する','结算'):tr('예약하기','Book seats','予約する','预订')}
      </button>}
     </div>
@@ -117,7 +126,14 @@ function Visit({work,tr}:{work:DeliveredWork;tr:Tr}){
    <span>{result?receipt(request,result,amount,tr):bakery?
     tr('수량을 고르면 내 코드로 계산할 수 있어요.','Choose a quantity to run your pricing rule.','個数を選んで自分のコードで計算しよう。','选择数量，用你写的规则结算。')
     :tr('인원을 고르면 도서관에서 고친 한도 규칙을 써요.','Choose a group to try the limit you fixed at the library.','人数を選んで図書館で直した上限ルールを使おう。','选择人数，试用你在图书馆修好的上限规则。')}
-    {done&&<b data-testid="cafe-return-done">{tr('세 팀 모두 출발했어요. 지우가 뒷정리를 마쳤습니다.','All three groups are on their way. Jiwoo closes up.','3組とも出発。ジウも片付けを終えました。','三组客人都已出发，智友收拾好店面了。')}</b>}
+    {done&&<b data-testid="cafe-return-done">
+     {firstTries===CAFE_GUESTS
+      ?tr('세 팀 모두 한 번에 성공!','Three perfect orders!','3組とも一発成功！','三组都一次成功！')
+      :tr('세 팀 모두 완료!','All three groups served!','3組とも完了！','三组都完成了！')}
+     {' '}{tr('첫 시도 성공','First try','一発成功','一次成功')} {firstTries} / {CAFE_GUESTS} · {bakery
+      ?tr('다음엔 예산이 달라져요.','New budgets next round.','次は予算が変わります。','下一轮的预算会变。')
+      :tr('다음엔 빈자리가 달라져요.','Next round, the seats change.','次は空席が変わります。','下一轮的空座会变。')}
+    </b>}
    </span>
   </div>
   <footer><span>{work.job.client[lang]}</span>
@@ -143,7 +159,7 @@ export function CafeReturn({state,onBack,initialJob}:{state:GameState;onBack:()=
     {job.id==='bakery-price'?tr('빵 포장','Bread orders','パンの持ち帰り','面包打包'):tr('독서 모임','Book club','読書会','读书会')}
    </button>)}
   </div>
-  {work?<Visit key={work.job.id+sourceHash(work.files)} work={work} tr={tr}/>:<p>
+  {work?<CafeGuestVisit key={work.job.id+sourceHash(work.files)} work={work} tr={tr}/>:<p>
    {tr('먼저 빵집이나 도서관에 수정한 파일을 전달하세요.','Deliver a repair to the bakery or library first.','まずパン屋か図書館に修正を提出してください。','请先向面包店或图书馆交付修好的文件。')}
   </p>}
   <small>{tr('내가 전달한 코드로 진행하는 선택 방문입니다. 진행도와 보상은 바뀌지 않아요.','A side trip powered by your delivered code. Progress and rewards stay the same.','自分が提出したコードで遊ぶ寄り道です。進行と報酬は変わりません。','用你交付的代码体验支线，不影响进度和奖励。')}</small>
