@@ -1,5 +1,5 @@
-import {act,runCommand,projectFiles,sourceHash,dirtyFiles,isProjectServerRunning,type GameState} from './engine.ts';
-import {REPO_URL,PROJECT,MISSIONS} from './content.ts';
+import {act,runCommand,projectFiles,cafeChecksPassed,dirtyFiles,isProjectServerRunning,type GameState} from './engine.ts';
+import {REPO_URL,PROJECT} from './content.ts';
 import type {GameEdition} from './edition.ts';
 
 export type AssistAction = 'prepare'|'title-cafe'|'title-bakery'|'width-fit'|'width-wide'|'width-small'|'multiply'|'add'|'subtract'|'route-menu'|'route-home'|'keep-orders'|'discard-orders'|'trial'|'publish';
@@ -54,8 +54,7 @@ export function assist(state:GameState,action:AssistAction,edition:GameEdition='
  if(action==='trial')return prepareTrial(state,edition,language);
  if(!state.repo)return {...state,notice:'먼저 의뢰를 시작해 주세요.'};
  if(action==='publish'){
-  const hash=sourceHash(projectFiles(state)),checks=state.tests;
-  if(!checks||checks.mission!==state.mission||checks.hash!==hash||checks.checks.length!==MISSIONS[state.mission].checkNames.length||checks.checks.some(c=>!c.passed))return {...state,notice:'손님 테스트를 모두 통과하면 전달할 수 있어요.'};
+  if(!cafeChecksPassed(state))return {...state,notice:'손님 테스트를 모두 통과하면 전달할 수 있어요.'};
   let s=sendWork(state,edition);
   for(const type of ['open-pr','merge-pr','deploy'] as const)s=act(s,{type},edition);
   return s;

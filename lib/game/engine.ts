@@ -1,4 +1,6 @@
+import {MAX_SAVE_CHARS,WORKSPACE_SAVE_BUDGET_CHARS} from './save-limits.ts';
 import {CAFE_CALCULATION_CASES,checkoutDetail} from './cafe-calculation.ts';
+import {apiEndpoint} from './api-address.ts';
 import {PRACTICE_CUSTOMERS} from './customers.ts';
 import {HOME, PROJECT, REPO_URL, INITIAL_FILES, MISSIONS} from './content.ts';
 import {createGameplay,COSMETICS,DESIGN_CHOICES,gameMessages,canClaimColor,type Gameplay,type DesignId} from './gameplay.ts';
@@ -53,7 +55,13 @@ export function filesAt(m:Machine,root:string):Files{const r:Files={};for(const 
 export function projectFiles(state:GameState):Files{return state.repo?filesAt(state.machines.local,state.repo.root):{};}
 function localPathReadOnly(s:GameState,path:string):boolean{return opsPathReadOnly(path)||!s.gameplay.career.studio&&(path===STUDIO_ROOT||path.startsWith(STUDIO_ROOT+'/'))||s.gameplay.career.completed.some(id=>path==='/home/dev/jobs/'+id||path.startsWith('/home/dev/jobs/'+id+'/'))||!!s.gameplay.career.release.published&&(path===RELEASE_ROOT||path.startsWith(RELEASE_ROOT+'/'));}
 export function isProjectServerRunning(state:GameState):boolean{return !!state.repo&&state.machines.local.processes.frontend&&state.machines.local.frontendRoot===state.repo.root;}
-export function dirtyFiles(s:GameState):string[]{if(!s.repo)return [];const f=projectFiles(s),base=s.repo.commits.at(-1)!.files;return [...new Set([...Object.keys(f),...Object.keys(base)])].filter(k=>f[k]!==base[k]);}
+export function changedFiles(current:Files,base:Files):string[]{
+ const names=new Set([...Object.keys(current),...Object.keys(base)]);
+ return [...names].filter(k=>current[k]!==base[k]);
+}
+export function dirtyFiles(s:GameState):string[]{
+ return s.repo?changedFiles(projectFiles(s),s.repo.commits.at(-1)!.files):[];
+}
 function putFiles(m:Machine,root:string,files:Files){validateFiles(root,files);m.dirs.push(...[root,...Object.keys(files).filter(f=>f.includes('/')).map(f=>root+'/'+f.slice(0,f.lastIndexOf('/')))].filter(x=>!m.dirs.includes(x)));for(const [p,c] of Object.entries(files))m.files[root+'/'+p]=c;}
 function log(s:GameState,line:string){s.logs.push(line);s.logs=s.logs.slice(-60);}
 function snapshot(files:Files,message:string,id:string,mission:number):Snapshot{return {id,message,files:clone(files),mission,hash:sourceHash(files)};}
@@ -62,6 +70,40 @@ export function tokenize(input:string):string[]{const parts:string[]=[];let part
 /** The first report previews the same regression that starts chapter two. */
 export function checkoutStartSource(repo:NonNullable<GameState['repo']>){
  return (repo.commits[0]?.files['app.js']??INITIAL_FILES['app.js']).replace('price * quantity','price + quantity');
+}
+
+function nextCommitId(repo:NonNullable<GameState['repo']>){
+ return 'c'+String(repo.commits.length).padStart(4,'0');
+}
+
+/** A client update is a new baseline, not a silent local edit. The live site
+ * stays on the reviewed release while the player fixes the new checkout.
+ * Do not fast-forward over local commits or include private drafts in CatHub. */
+function receiveCheckout(state:GameState){
+ const repo=state.repo;
+ if(!repo)return;
+ const head=repo.commits.at(-1)!;
+ if(head.id!==repo.remote.id||head.id!==repo.deployed.id)return;
+ const path=repo.root+'/app.js',working=state.machines.local.files;
+ const original=repo.deployed.files['app.js'];
+ const source=checkoutStartSource(repo);
+ const incoming=snapshot({...repo.remote.files,'app.js':source},'Mono Cafe: update checkout for the first orders',nextCommitId(repo),1);
+ repo.commits.push(incoming);
+ repo.remote=clone(incoming);
+ if(working[path]===original&&!Object.hasOwn(repo.staged,'app.js'))working[path]=source;
+}
+
+/** Check the requested snapshot only. A local pass is not a review of a different commit. */
+export function cafeChecksPassed(s:GameState,hash=sourceHash(projectFiles(s))):boolean{
+ const tests=s.tests;
+ return !!tests&&tests.mission===s.mission&&tests.hash===hash
+  &&tests.checks.length===MISSIONS[s.mission].checkNames.length&&tests.checks.every(c=>c.passed);
+}
+
+export function remoteChecksPassed(s:GameState):boolean{
+ const remote=s.repo?.remote;
+ if(!remote||remote.id==='c0000'||!cafeChecksPassed(s,remote.hash))return false;
+ return s.mission!==1||checkoutWorks(remote.files['app.js']??'');
 }
 
 /** Reset goes back to the file the client sent for this chapter, in its original
@@ -162,16 +204,33 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
  if(action.type==='request-tests'){s.testRequest++;return s;}
  if(action.type==='test-result'){if(action.hash!==sourceHash(projectFiles(s)))return s;s.tests={hash:action.hash,mission:s.mission,checks:action.checks};if(action.designChoice&&action.designChoice===s.gameplay.designChoice)s.gameplay.designEvidence={hash:action.hash,choice:action.designChoice,passed:action.designPassed===true};s.notice=action.checks.every(c=>c.passed)?(action.designChoice===s.gameplay.designChoice&&action.designChoice?(action.designPassed?'화면과 색상 모두 통과! 보너스 창에서 보상을 받아 보세요.':'의뢰 검사는 통과했어요. 선택한 버튼 색은 아직 달라요.'):'손님 확인을 마쳤어요. 지우에게 알려 주세요.'):'아직 해결할 항목이 있어요. 검사 결과를 확인해 보세요.';return s;}
  if(action.type==='install-server'){if(s.mission<2){s.notice='세 번째 의뢰에서 서버가 지급됩니다.';return s;}s.serverReady=true;log(s,'[mono-server] Ubuntu 24.04 설치 완료 · 가상 서버');return s;}
- if(action.type==='next-mission'){if(!s.completed.includes(s.mission)||s.mission>=MISSIONS.length-1)return s;s.mission++;s.accepted=true;if(s.mission===1&&s.repo)s.machines.local.files[s.repo.root+'/app.js']=checkoutStartSource(s.repo);s.tests=null;s.apiEvidence={menu:false,order:false};if(s.repo)s.repo.pr=null;return s;}
+ if(action.type==='next-mission'){
+  if(!s.completed.includes(s.mission)||s.mission>=MISSIONS.length-1)return s;
+  s.mission++;
+  s.accepted=true;
+  s.tests=null;
+  s.apiEvidence={menu:false,order:false};
+  if(s.repo)s.repo.pr=null;
+  if(s.mission===1){
+   receiveCheckout(s);
+   if(JSON.stringify(s).length>WORKSPACE_SAVE_BUDGET_CHARS){
+    const previous=clone(state);
+    previous.notice='다음 의뢰를 저장할 공간이 부족해요. 작업실 파일을 정리한 뒤 다시 시도하세요.';
+    return JSON.stringify(previous).length<=MAX_SAVE_CHARS?previous:clone(state);
+   }
+  }
+  return s;
+ }
  const r=s.repo;if(!r)return s;
  if(action.type==='open-pr'){
   if(r.remote.id==='c0000'){s.notice='새 커밋을 먼저 CatHub에 push해 주세요.';return s;}
-  const evidence=s.tests&&s.tests.mission===s.mission&&s.tests.hash===r.remote.hash&&s.tests.checks.length===MISSIONS[s.mission].checkNames.length&&s.tests.checks.every(c=>c.passed);
+  const evidence=remoteChecksPassed(s);
   r.pr={commit:clone(r.remote),status:evidence?'approved':'changes-requested',feedback:evidence?'민서: 요청한 조건을 모두 확인했어요. 이 커밋은 병합할 수 있습니다.':'민서: 이 원격 커밋에 대한 통과 기록이 없어요. 최신 파일로 검사를 통과하고, 그 파일을 커밋·push한 뒤 다시 검토해 주세요.'};return s;
  }
  if(action.type==='merge-pr'){if(r.pr?.status!=='approved'){s.notice='먼저 최신 변경의 PR 검토를 통과하세요.';return s;}if(r.pr.commit.id!==r.remote.id){s.notice='PR 뒤에 새 push가 있어요. 다시 검토해 주세요.';return s;}r.merged=clone(r.pr.commit);r.pr.status='merged';return s;}
  if(action.type==='deploy'){
   if(s.completed.includes(s.mission)){s.notice='이미 완료한 의뢰예요. 보너스 과제도 도전해 보세요.';return s;}
+  if(r.pr&&r.remote.id!==r.pr.commit.id){s.notice='PR 뒤에 새 push가 있어요. 다시 검토해 주세요.';return s;}
   if(r.pr?.status!=='merged'||r.merged.id!==r.pr.commit.id){s.notice='검토를 통과한 PR을 먼저 병합해 주세요.';return s;}
   if(s.mission===2){const m=s.machines.server;if(!m.processes.backend||m.backendSource!==r.merged.files['server.py']||!s.apiEvidence.menu||!s.apiEvidence.order){s.notice='검토한 버전의 서버를 실행하고 API의 메뉴 조회·주문 요청을 확인하세요.';return s;}}
   r.deployed=clone(r.merged);s.completed.push(s.mission);s.credits+=MISSIONS[s.mission].reward;s.xp+=MISSIONS[s.mission].xp;s.badges.push(MISSIONS[s.mission].badge);s.notice='의뢰 완료! 보상과 배지가 지급되었습니다.';log(s,`[release] v1.${s.mission}.0 · ${r.deployed.id} 배포 완료`);return s;
@@ -182,7 +241,6 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
 export const MAX_TERMINAL_OUTPUT_CHARS=12000;
 export const MAX_TERMINAL_OUTPUT_BYTES=24000;
 export const MAX_TERMINAL_HISTORY_JSON_CHARS=128000;
-const TERMINAL_SAVE_BUDGET_CHARS=4_090_000;
 const TERMINAL_TRUNCATED='\n[출력 일부 생략 · 원본 파일은 그대로입니다. / Output truncated; the original file is unchanged. / 出力の一部を省略しました。元のファイルはそのままです。]';
 /** Bound presentation only. Redirects have already consumed the original complete output. */
 function terminalOutput(output:string):string{
@@ -194,7 +252,7 @@ function terminalOutput(output:string):string{
 function recordTerminal(s:GameState,input:string,output:string,error:boolean,machine:MachineId,cwd:string):void{
  if(input.trim())s.history.push({command:input,output,error,machine,cwd});s.history=s.history.slice(-100);
  const withoutHistory=JSON.stringify({...s,history:[]}).length-2;
- const budget=Math.max(2,Math.min(MAX_TERMINAL_HISTORY_JSON_CHARS,TERMINAL_SAVE_BUDGET_CHARS-withoutHistory));
+ const budget=Math.max(2,Math.min(MAX_TERMINAL_HISTORY_JSON_CHARS,WORKSPACE_SAVE_BUDGET_CHARS-withoutHistory));
  while(s.history.length&&JSON.stringify(s.history).length>budget)s.history.shift();
 }
 
@@ -272,7 +330,7 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
   else if(s.repo){const r=s.repo,working=projectFiles(s),head=r.commits.at(-1)!;
    if(a[0]==='status'){const staged=Object.keys(r.staged),dirty=dirtyFiles(s);output='On branch main\n'+(staged.length?'Changes to be committed:\n'+staged.map(k=>'  modified: '+k).join('\n')+'\n':'')+(dirty.filter(k=>working[k]!==r.staged[k]).length?'Changes not staged for commit:\n'+dirty.filter(k=>working[k]!==r.staged[k]).map(k=>'  modified: '+k).join('\n'):'')+(!dirty.length&&!staged.length?'nothing to commit, working tree clean':'');if(head.id!==r.remote.id)output+='\nYour branch is ahead of origin/main.';}
    else if(a[0]==='add'){if(!a[1])fail('Nothing specified, nothing added.');else{const paths=a.slice(1);const scope=m.cwd===r.root?'':m.cwd.slice(r.root.length+1)+'/';const selected=paths.includes('.')?[...new Set([...Object.keys(working),...Object.keys(head.files),...Object.keys(r.staged)])].filter(k=>k.startsWith(scope)):paths.map(p=>resolvePath(m.cwd,p).slice(r.root.length+1));if(selected.some(p=>working[p]===undefined&&head.files[p]===undefined&&!Object.hasOwn(r.staged,p)))fail('fatal: pathspec did not match any existing file');else{selected.forEach(k=>{if(working[k]!==head.files[k])r.staged[k]=working[k]??null;else delete r.staged[k];});output=`${Object.keys(r.staged).length} file(s) staged.`;}}}
-   else if(a[0]==='commit'){const i=a.indexOf('-m');if(i<0||!a[i+1])fail('사용법: git commit -m "변경 설명"');else if(!Object.keys(r.staged).length)fail('no changes added to commit (use "git add")');else{const fs={...head.files};for(const [key,value] of Object.entries(r.staged)){if(value===null)delete fs[key];else fs[key]=value;}const commit=snapshot(fs,a[i+1],'c'+String(r.commits.length).padStart(4,'0'),s.mission);r.commits.push(commit);r.staged={};output=`[main ${commit.id}] ${commit.message}\n변경이 로컬 기록에 저장되었습니다. CatHub에는 push 후 반영됩니다.`;}}
+   else if(a[0]==='commit'){const i=a.indexOf('-m');if(i<0||!a[i+1])fail('사용법: git commit -m "변경 설명"');else if(!Object.keys(r.staged).length)fail('no changes added to commit (use "git add")');else{const fs={...head.files};for(const [key,value] of Object.entries(r.staged)){if(value===null)delete fs[key];else fs[key]=value;}const commit=snapshot(fs,a[i+1],nextCommitId(r),s.mission);r.commits.push(commit);r.staged={};output=`[main ${commit.id}] ${commit.message}\n변경이 로컬 기록에 저장되었습니다. CatHub에는 push 후 반영됩니다.`;}}
    else if(a[0]==='push'){if(a[1]&&a[1]!=='origin')fail(`fatal: '${a[1]}' does not appear to be a git repository`);else if(a[2]&&a[2]!=='main')fail(`error: src refspec ${a[2]} does not match any`);else if(head.id===r.remote.id)output='Everything up-to-date';else{r.remote=clone(head);if(r.pr?.status==='approved')r.pr.status='changes-requested';output=`To ${REPO_URL}\n  ${head.id} main -> main\nCatHub의 원격 저장소가 갱신되었습니다.`;}}
    else if(a[0]==='pull')output='Already up to date.';
    else if(a[0]==='log')output=[...r.commits].reverse().map(c=>`commit ${c.id}\n    ${c.message}`).join('\n\n');
@@ -307,26 +365,59 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
   if(cmd==='cat'&&a[0]&&resolvePath(cwd,a[0])===s.repo.root+'/README.md')s.gameplay.exploration.readme=true;
  }
  if(edition==='full'){invalidateRelease(s);invalidateStudio(s);}
- if(JSON.stringify({...s,history:[]}).length>TERMINAL_SAVE_BUDGET_CHARS){s=clone(state);s.notice='';openFile=undefined;fail('저장 용량이 부족해 명령을 적용하지 않았습니다. 사진 크기를 줄여 주세요. / Command was not applied: save capacity is full. Import smaller images. / 保存容量が不足しているためコマンドを適用しませんでした。小さい画像を読み込んでください。');}
+ if(JSON.stringify({...s,history:[]}).length>WORKSPACE_SAVE_BUDGET_CHARS){s=clone(state);s.notice='';openFile=undefined;fail('저장 용량이 부족해 명령을 적용하지 않았습니다. 사진 크기를 줄여 주세요. / Command was not applied: save capacity is full. Import smaller images. / 保存容量が不足しているためコマンドを適用しませんでした。小さい画像を読み込んでください。');}
  output=terminalOutput(output);recordTerminal(s,input,output,error,origin,cwd);return {state:s,output,error,...(openFile?{openFile}:{})};
 }
 
-export function apiRequest(state:GameState,method:string,path:string,body:string):{state:GameState;status:number;data:unknown}{
- const s=clone(state);s.notice='';let url:URL;try{url=new URL(path.startsWith('/')?'http://mono-server:8000'+path:path);}catch{return {state:s,status:0,data:{error:'INVALID_URL'}};}
- const id:MachineId=url.hostname==='mono-server'?'server':'local';const m=s.machines[id];
- if(!['mono-server','localhost','127.0.0.1'].includes(url.hostname)||url.port!=='8000'||!m.processes.backend||!m.backendSource)return {state:s,status:0,data:{error:'ERR_CONNECTION_REFUSED',hint:'해당 가상 컴퓨터의 8000번 포트에 API 서버가 실행 중인지 확인하세요.'}};
- let config;try{config=cafeService(m.backendSource);}catch{return {state:s,status:500,data:{error:'INVALID_BACKEND_SOURCE'}};}
- let status=404,data:unknown={error:'Not Found',path:url.pathname};
- if(url.pathname===config.route&&method==='GET'){status=200;data=[{id:1,name:config.drink,price:4500}];if(id==='server'&&url.pathname==='/api/menu')s.apiEvidence.menu=true;}
- else if(url.pathname==='/api/orders'&&method==='POST'){let order;try{order=JSON.parse(body);}catch{return {state:s,status:400,data:{error:'Invalid JSON'}};}
-  if(!order||typeof order.item!=='string'||!order.item.trim()||!Number.isInteger(order.quantity)||order.quantity<1||order.quantity>99)return {state:s,status:422,data:{error:'item 문자열과 1~99 정수 quantity가 필요합니다.'}};
-  status=201;const store=id==='server'?s.orders:s.localOrders;const record={id:store.length+1,item:order.item,quantity:order.quantity};data={...record,stored:config.save};if(config.save){store.push(record);if(id==='server')s.apiEvidence.order=true;}
- }else if(url.pathname===config.route||url.pathname==='/api/orders'){status=405;data={error:'Method Not Allowed'};}
- log(s,`[${id}:8000] ${method} ${url.pathname} ${status}`);return {state:s,status,data};
+export function apiRequest(state:GameState,method:string,address:string,body:string):{state:GameState;status:number;data:unknown}{
+ const s=clone(state);
+ s.notice='';
+ const endpoint=apiEndpoint(address);
+ if('error' in endpoint)return {state:s,status:0,data:endpoint};
+ const {machine:id,path}=endpoint;
+ const m=s.machines[id];
+ if(!m.processes.backend||!m.backendSource)return {state:s,status:0,data:{error:'ERR_CONNECTION_REFUSED'}};
+
+ // Validate the whole candidate, including the order and the log, before handing
+ // out a receipt. A rejected write cannot become proof for the customer's job.
+ function reply(status:number,data:unknown){
+  log(s,`[${id}:8000] ${method} ${path} ${status}`);
+  if(JSON.stringify(s).length>WORKSPACE_SAVE_BUDGET_CHARS){
+   return {state,status:507,data:{error:'INSUFFICIENT_STORAGE'}};
+  }
+  return {state:s,status,data};
+ }
+ let config;
+ try{config=cafeService(m.backendSource);}
+ catch{return reply(500,{error:'INVALID_BACKEND_SOURCE'});}
+ if(method==='GET'&&path===config.route){
+  if(id==='server'&&path==='/api/menu')s.apiEvidence.menu=true;
+  return reply(200,[{id:1,name:config.drink,price:4500}]);
+ }
+ if(method==='POST'&&path==='/api/orders'){
+  let order;
+  try{order=JSON.parse(body);}
+  catch{return reply(400,{error:'INVALID_JSON'});}
+  if(!order||typeof order.item!=='string'||!order.item.trim()){
+   return reply(422,{error:'INVALID_ITEM',field:'item'});
+  }
+  if(!Number.isInteger(order.quantity)||order.quantity<1||order.quantity>99){
+   return reply(422,{error:'INVALID_QUANTITY',field:'quantity'});
+  }
+  const store=id==='server'?s.orders:s.localOrders;
+  const record={id:store.length+1,item:order.item,quantity:order.quantity};
+  if(config.save){
+   store.push(record);
+   if(id==='server')s.apiEvidence.order=true;
+  }
+  return reply(201,{...record,stored:config.save});
+ }
+ if(path===config.route||path==='/api/orders')return reply(405,{error:'Method Not Allowed'});
+ return reply(404,{error:'Not Found',path});
 }
 
 export function missionSteps(s:GameState):{label:string;done:boolean;app:string;hint:string}[]{
- const r=s.repo,files=projectFiles(s);const tested=!!s.tests&&s.tests.hash===sourceHash(files)&&s.tests.mission===s.mission&&s.tests.checks.every(c=>c.passed)&&s.tests.checks.length===MISSIONS[s.mission].checkNames.length;
+ const r=s.repo,files=projectFiles(s);const tested=cafeChecksPassed(s,sourceHash(files));
  if(s.mission===0)return [
   {label:'의뢰 수락',done:s.accepted,app:'missions',hint:'지우의 의뢰를 읽고 수락해 주세요.'},
   {label:'COOCLE에서 저장소 찾기',done:s.discovered.repo,app:'browser',hint:'Ghrom에서 mono cafe를 검색하고 CatHub 저장소를 열어 보세요.'},

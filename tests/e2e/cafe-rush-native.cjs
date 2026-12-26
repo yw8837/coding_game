@@ -80,6 +80,49 @@ async function nightRoute({page,by,shift,read,until,run,out}){
  return {shifts:4,onTime:12,totalWait:106,improvement:18,reward:'afterhours'};
 }
 
+async function weekendRoute({page,w,by,shift,read,until,run,out}){
+ const board=name=>w.getByTestId('weekend-'+name);
+ await by('weekend').click();
+ assert.equal(await shift.getAttribute('data-shift'),'weekend');
+ assert.equal(await board('board').getByRole('navigation').getByRole('button').count(),4);
+ // Identical customer deadlines, different number of couriers.
+ await run('cups',false);
+ assert.match(await by('result').innerText(),/10\s*\/\s*14/);
+ assert.equal(await by('late').isVisible(),true);
+ await run('walk',false);
+ await until(async()=>await board('over').getAttribute('data-extra'),'5');
+ assert.match(await by('result').innerText(),/14\s*\/\s*14/);
+ assert.equal(await by('done').count(),0);
+ await board('sat-day').click();
+ await by('ticket-flowers').click();
+ await board('compare').click();
+ assert.equal(await by('trace').getAttribute('data-stop'),'flowers');
+ assert.equal(await by('route-time').getAttribute('data-wait'),'5');
+ assert.equal(await by('rule').inputValue(),'walk');
+ await until(async()=>(await read()).gameplay.career.rush.weekend?.last,'walk');
+ assert.ok(!(await read()).gameplay.career.rush.weekend.best);
+ await page.screenshot({path:path.join(out,'rush-weekend-over-budget.png'),animations:'disabled'});
+ await run('solo ? due : cups',true);
+ assert.equal(await by('result').getAttribute('data-perfect'),'false');
+ const strategy='solo ? walk : cups';
+ await run(strategy,true);
+ await until(async()=>(await read()).gameplay.career.rush.weekend?.best,strategy);
+ assert.equal(await by('record').getAttribute('data-gain'),'3');
+ assert.equal(await by('result').getAttribute('data-perfect'),'true');
+ assert.match(await by('result').innerText(),/121\s*\/\s*124/);
+ assert.equal(await shift.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+ await page.screenshot({path:path.join(out,'rush-weekend-best.png'),animations:'disabled'});
+ await run('0',false);
+ await by('recall').click();
+ assert.equal(await by('rule').inputValue(),strategy);
+ await run(null,true);
+ assert.equal(await by('record').count(),0);
+ await by('switch').click();
+ assert.equal(await shift.getAttribute('data-shift'),'night');
+ assert.match(await by('best').innerText(),/106/);
+ return {shows:4,onTime:14,totalWait:121,overBudget:5,recovered:true};
+}
+
 // Enter from an earned cafe opening on the real native save. No injected game actions.
 module.exports=async function cafeRush({page,w,read,until,out}){
  const by=name=>w.getByTestId('rush-'+name);
@@ -229,11 +272,12 @@ module.exports=async function cafeRush({page,w,read,until,out}){
  await page.evaluate(()=>window.endRecordTest());
  await page.screenshot({path:path.join(out,'rush-perfect-day.png'),animations:'disabled'});
  const night=await nightRoute({page,by,shift,read,until,run,out});
+ const weekend=await weekendRoute({page,w,by,shift,read,until,run,out});
  await by('done').click();
  await until(async()=>await by('count').innerText(),'4 / 4');
  const state=await read();
  assert.equal(state.credits,unchanged.credits);
  assert.equal(state.xp,unchanged.xp);
  assert.deepEqual(state.gameplay.career.completed,unchanged.gameplay.career.completed);
- return {shifts:4,onTime:13,totalWait:95,noClickThrough:true,retryPreserved:true,geometry,records,night};
+ return {shifts:4,onTime:13,totalWait:95,noClickThrough:true,retryPreserved:true,geometry,records,night,weekend};
 };

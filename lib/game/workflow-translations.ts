@@ -1,5 +1,10 @@
 ﻿export const workflowRows=String.raw`
 손님이 우리 가게를 알아볼 수 있도록 간판을 고쳐 주세요. 지우의 메시지와 index.html의 큰 제목을 비교해 보세요.¦Repair the sign so customers can recognize the shop. Compare Jiwoo’s message with the main heading in index.html.¦お客さんがお店を見分けられる看板に直しましょう。ジウのメッセージとindex.htmlの大見出しを比べてください。
+PR 뒤에 새 push가 있어요. 다시 검토해 주세요.¦A newer commit was pushed. Request a new review.¦新しいコミットが届きました。もう一度レビューを依頼しましょう。
+먼저 최신 변경의 PR 검토를 통과하세요.¦Get approval for the latest commit first.¦最新のコミットでレビューを受けましょう。
+검토를 통과한 PR을 먼저 병합해 주세요.¦Merge the approved PR first.¦先に承認されたPRをマージしましょう。
+새 커밋을 먼저 CatHub에 push해 주세요.¦Push a new commit to CatHub first.¦先に新しいコミットをCatHubへプッシュしましょう。
+다음 의뢰를 저장할 공간이 부족해요. 작업실 파일을 정리한 뒤 다시 시도하세요.¦Not enough space for the next job. Clear unused files in the workspace and try again.¦次の依頼を保存する空き容量が足りません。作業用の不要なファイルを整理してから、もう一度お試しください。
 휴대폰에서도 음료 세 개를 모두 볼 수 있어야 해요. style.css의 .menu-grid 너비를 살펴보고 작은 화면과 큰 화면에서 확인해 보세요.¦Customers must see all three drinks on a phone. Review the .menu-grid width in style.css and check both small and large screens.¦スマホでもドリンク3つがすべて見える必要があります。style.cssの.menu-gridの幅を調べ、小さい画面と大きい画面で確かめましょう。
 가격이나 잔 수가 달라져도 영수증 합계가 맞아야 해요. 컴퓨터 앱의 파일 설명으로 계산 담당 파일을 찾고 price와 quantity가 결과에 어떻게 쓰이는지 살펴보세요.¦The receipt total must stay correct when the price or cup count changes. Use the file descriptions in Computer to find the calculation file and inspect how price and quantity affect the result.¦値段や杯数が変わってもレシートの合計は正しくなる必要があります。コンピューターのファイル説明から計算の担当ファイルを探し、priceとquantityが結果にどう使われるか調べましょう。
 손님이 요청한 주소에서 메뉴를 받을 수 있어야 해요. 메뉴와 주문을 맡은 서버 파일을 찾아 손님의 요청 주소와 MENU_PATH를 비교해 보세요.¦Customers must receive the menu at the address they request. Find the server file handling menus and orders, then compare the requested address with MENU_PATH.¦お客さんが頼んだアドレスでメニューを受け取れる必要があります。メニューと注文を担当するサーバーファイルを探し、リクエスト先とMENU_PATHを比べましょう。

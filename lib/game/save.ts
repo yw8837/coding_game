@@ -1,3 +1,4 @@
+import {MAX_SAVE_CHARS} from './save-limits.ts';
 import {z} from 'zod/v3';
 import type {GameState} from './engine.ts';
 import {MISSIONS} from './content.ts';
@@ -32,7 +33,6 @@ const schema=z.object({gameplay,version:z.literal(1),mission:z.number().int().mi
 export const SAVE_KEY='codeshift-intro-demo-v1';
 // Preserve the former legacy input ceiling, reserving bounded headroom for defaults and migration.
 const MAX_LEGACY_SAVE_CHARS=4_000_000;
-const MAX_SAVE_CHARS=4_100_000;
 function validateCareer(state:GameState){validateStudioSave(state);const c=state.gameplay.career;if((c.accepted.length||c.rush)&&(!state.gameplay.openingCelebrated||![0,1,2].every(m=>state.completed.includes(m))))throw Error('Career requires the cafe opening');for(const id of c.completed){const job=CAREER_JOBS.find(j=>j.id===id)!;const files=careerFiles(state,id);if(Object.keys(job.files).some(p=>typeof files[p]!=='string'||files[p].length>20000)||!deliveredCareerValid(id,files,c.rulesRevision))throw Error('Delivered job files are missing or invalid');}
  const release=c.release;if(!release)return;if(release.started&&!releaseUnlocked(state))throw Error('Release requires cafe OPEN and four deliveries per district');
  const files=releaseFiles(state),hash=releaseHash(files),evaluation=evaluateRelease(files,release.formatRevision===2,release.authoredFormat);

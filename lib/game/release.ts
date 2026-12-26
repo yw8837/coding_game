@@ -1,3 +1,4 @@
+import {WORKSPACE_SAVE_BUDGET_CHARS} from './save-limits.ts';
 import {authoredProjectFormat,authoredStartFiles,validateAuthoredRelease,MAX_ASSETS_SOURCE,type AuthoredFormat,type AuthoredLanguage,type AuthoredEvaluation} from './release-authored.ts';
 import {localizedCopy} from './zh.ts';
 import {deliveredStartFiles} from './neighborhood-followthrough.ts';
@@ -118,7 +119,7 @@ export function applyRelease(s:Host,action:ReleaseAction):void{
  if(action.type==='career-release-edit'){
   if(!isReleaseFile(action.file)||typeof action.content!=='string'||action.content.length>(action.file==='assets.json'?MAX_ASSETS_SOURCE:MAX_SOURCE)||action.file==='assets.json'&&!progress.authoredFormat&&!authoredProjectFormat(releaseFiles(s)))return;
   const projected={...s,machines:{...s.machines,local:{...s.machines.local,files:{...s.machines.local.files,[RELEASE_ROOT+'/'+action.file]:action.content}}}};
-  if(JSON.stringify(projected).length>4_090_000){s.notice='사진과 파일이 저장 용량에 가까워요. 사진 크기를 줄여 주세요. / Photos and files are close to the save limit. Import smaller images. / 写真とファイルが保存容量に近づいています。小さい画像を読み込んでください。';return;}
+  if(JSON.stringify(projected).length>WORKSPACE_SAVE_BUDGET_CHARS){s.notice='사진과 파일이 저장 용량에 가까워요. 사진 크기를 줄여 주세요. / Photos and files are close to the save limit. Import smaller images. / 写真とファイルが保存容量に近づいています。小さい画像を読み込んでください。';return;}
   s.machines.local.files[RELEASE_ROOT+'/'+action.file]=action.content;progress.proof=null;progress.build=null;return;
  }
  const files=releaseFiles(s);invalidateRelease(s);

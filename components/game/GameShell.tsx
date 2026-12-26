@@ -204,8 +204,9 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
    const before=current.current,next=act(before,{type:'test-result',hash,checks:s.mission===0?result.slice(0,3):result,designChoice:design?.id,designPassed:!!design&&!!layout?.every(c=>c.passed)},edition);
    const progress=showProgress(before,next),passed=result.every(c=>c.passed);
    feedback(passed?(progress?'success':'click'):'retry');
-   // The coach already shows the delivery prompt. Keep failures and optional design feedback.
-   update(next,source==='coach'&&!design&&next.tests?.hash===hash?'inline':'toast');
+   // Both workspaces show the passing result. A second toast can cover the delivery receipt.
+   const inline=!design&&next.tests?.hash===hash&&(source==='coach'||passed);
+   update(next,inline?'inline':'toast');
    celebrate(before,next);
   }finally{checking.current=false;setTesting(false);}
  },[update,feedback,showProgress,edition,celebrate,language]);

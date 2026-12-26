@@ -76,7 +76,36 @@ async function until(fn,value){const end=Date.now()+12000;while(Date.now()<end){
   else if(title.includes('계산대에서')){for(let i=0;i<3;i++)await w.getByRole('button',{name:'수량 늘리기'}).click();await w.getByRole('button',{name:'문제 확인 · 파일 고치기',exact:true}).click();}
   else if(['rule','route','keep'].includes(task.id)){await w.locator('.file-explorer button').filter({has:page.getByText(task.file,{exact:true})}).click();await w.getByRole('button',{name:'고칠 글자 찾기',exact:true}).click();await page.keyboard.insertText(task.id==='rule'?'*':task.id==='route'?'/api/menu':'True');}
   else if(title.includes('서버 앱에서'))await w.getByRole('button',{name:'Ubuntu 설치',exact:true}).click();
-  else if(title.includes('API 앱에서')){if(title.includes('주문'))await w.getByRole('button',{name:'POST 주문 보내기'}).click();await w.getByRole('button',{name:'전송',exact:true}).click();}
+  else if(title.includes('API 앱에서')){
+   const response=w.getByTestId('api-response'),result=w.getByTestId('api-outcome');
+   const send=w.getByRole('button',{name:'전송',exact:true});
+   if(title.includes('주문')){
+    await w.getByRole('button',{name:'POST 주문 보내기'}).click();
+    assert.equal(await response.getAttribute('data-previous'),'true');
+    const body=w.getByTestId('api-body');
+    const order=JSON.parse(await body.inputValue());
+    assert.equal(order.item,'아메리카노');
+    await body.fill(JSON.stringify({...order,quantity:'2'}));
+    await send.click();
+    assert.equal(await response.getAttribute('data-status'),'422');
+    assert.match(await result.innerText(),/quantity/);
+    assert.equal((await read()).orders.length,0);
+    await w.getByTestId('api-orders-tab').click();
+    await body.fill(JSON.stringify(order,null,2));
+    await send.click();
+    await until(async()=>(await read()).orders.length,1);
+    assert.equal(await response.getAttribute('data-status'),'201');
+    assert.equal(await result.getAttribute('data-kind'),'stored');
+    assert.equal(await w.getByTestId('api-ticket').locator('bdi').innerText(),order.item);
+    await w.getByTestId('api-orders-tab').click();
+    assert.equal(await w.getByTestId('api-orders').locator('tbody tr').count(),1);
+    report.nativeOrderProof={invalidQuantity:422,saved:201,orders:1};
+   }else{
+    await send.click();
+    assert.equal(await response.getAttribute('data-status'),'200');
+    assert.equal(await result.getAttribute('data-kind'),'menu');
+   }
+  }
   else if(title.includes('검사하기')){await w.getByRole('button',{name:'검사 실행',exact:true}).click();await until(async()=>!!(await read()).tests?.checks.every(c=>c.passed),true);}
   else if(title.includes('검토 요청'))await w.getByRole('button',{name:/PR 만들기/}).click();
   else if(title.includes('수정본 확정'))await w.getByRole('button',{name:'PR 병합',exact:true}).click();

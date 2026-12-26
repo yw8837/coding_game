@@ -739,6 +739,8 @@ def check_direct_menu(p, lang):
 
 
 with sync_playwright() as pw:
+    from direct_cafe import DirectCafe
+
     b = pw.chromium.launch(channel='chrome', headless=True)
     reports = []
     try:
@@ -746,6 +748,7 @@ with sync_playwright() as pw:
             c, p, errors = fresh_game(b, locale)
             check_terminal_setup(p, lang)
             check_direct_menu(p, lang)
+            DirectCafe(p, lang, out, state, acknowledge_reward).finish()
             assert not errors, (lang, 'terminal', errors)
             c.close()
             c, p, errors = fresh_game(b, locale)
@@ -1461,6 +1464,9 @@ with sync_playwright() as pw:
                 'actualApiEvidence': True, 'actualMenuResponse': True, 'fixedOrderTarget': True,
                 'firstClientHandoff': True, 'demoBakeryCaseDelivered': demo, 'demoCompletionAndReload': demo,
                 'authoredFullSource': True, 'clickOnlyRepairBlocked': True, 'manualTerminalSetup': True, 'directMenuMeasurementsAndRecovery': True, 'alternateCssMeasured': True,
+                'directCafeChapters': 3, 'unpushedCheckoutRejected': True, 'reviewAndApiAt960': True,
+                'apiErrorRecovery': [0, 400, 404, 405, 422], 'customDrinkAndCommitPreserved': True,
+                'directCafeResume': True,
                 'alternateProgramPassed': True, 'semicolonFreeProgramPassed': True,
                 'starterRetainsFault': True, 'counterOneVariableComparison': True,
                 'kitchenTraceHasNoSideEffects': True, 'kitchenSingleLiveTicket': True,

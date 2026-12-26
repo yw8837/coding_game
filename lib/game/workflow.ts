@@ -1,7 +1,7 @@
 import {localizedCopy} from './zh.ts';
 import {menuSelection} from './menu-selection.ts';
 import {inlineBackendTarget} from './cafe-backend.ts';
-import {dirtyFiles,projectFiles,sourceHash,type GameState} from './engine.ts';
+import {cafeChecksPassed,dirtyFiles,projectFiles,sourceHash,type GameState} from './engine.ts';
 import {lessonFacts} from './lesson.ts';
 import {PROJECT,REPO_URL,MISSIONS} from './content.ts';
 import {setupReadiness} from './setup.ts';
@@ -137,7 +137,7 @@ export function currentTask(s:GameState,edition:import('./edition.ts').GameEditi
   }
   if(!s.apiEvidence.menu||!s.apiEvidence.order||!s.orders.length)return step('api',3,!s.apiEvidence.menu?'API 앱에서 메뉴 요청 보내기':'API 앱에서 주문 한 건 보내기',!s.apiEvidence.menu?'메뉴 가져오기를 선택하고 전송을 누르세요. 200 OK는 메뉴를 받았다는 뜻이에요.':'주문 보내기를 선택하고 전송을 누르세요. 201 Created와 서버 주문 기록을 확인해 보세요.','api');
  }
- const tested=s.tests?.mission===m&&s.tests.hash===sourceHash(fs)&&s.tests.checks.length===MISSIONS[m].checkNames.length&&s.tests.checks.every(c=>c.passed);
+ const tested=cafeChecksPassed(s,sourceHash(fs));
  if(!tested)return testFiles(MISSIONS[m].file);
  const transfer=upload(s,4);if(transfer)return transfer;
  const pr=r.pr;

@@ -1,3 +1,4 @@
+import {WORKSPACE_SAVE_BUDGET_CHARS} from './save-limits.ts';
 import {authoredProjectFormat,authoredStartFiles,MAX_ASSETS_SOURCE,type AuthoredFormat,type AuthoredLanguage} from './release-authored.ts';
 import {evaluateRelease,releaseFiles,releaseHash,releasePublishedFresh,type ReleaseProgress} from './release.ts';
 
@@ -38,11 +39,10 @@ function replaceStudio(s:Host,files:StudioSourceMap):void{
  for(const [file,source] of Object.entries(files))s.machines.local.files[STUDIO_ROOT+'/'+file]=source;
  for(const dir of ['/home/dev/studio',STUDIO_ROOT])if(!s.machines.local.dirs.includes(dir))s.machines.local.dirs.push(dir);
 }
-const STUDIO_SAVE_LIMIT_CHARS=4_090_000;
 function studioFitsSave(s:Host,files:StudioSourceMap,studio:StudioProgress):boolean{
  const localFiles={...s.machines.local.files};for(const path of Object.keys(localFiles))if(path.startsWith(STUDIO_ROOT+'/'))delete localFiles[path];for(const [file,content] of Object.entries(files))localFiles[STUDIO_ROOT+'/'+file]=content;
  const projected={...s,machines:{...s.machines,local:{...s.machines.local,files:localFiles}},gameplay:{...s.gameplay,career:{...s.gameplay.career,studio}}};
- if(JSON.stringify(projected).length<=STUDIO_SAVE_LIMIT_CHARS)return true;
+ if(JSON.stringify(projected).length<=WORKSPACE_SAVE_BUDGET_CHARS)return true;
  s.notice='사진과 버전 기록이 저장 용량에 가까워요. 사진 크기를 줄인 뒤 다시 시도하세요. / Photos and version history are close to the save limit. Import smaller images and try again. / 写真とバージョン履歴が保存容量に近づいています。小さい画像でもう一度お試しください。';return false;
 }
 function upgradeStudioFiles(files:StudioSourceMap,format:AuthoredFormat,language:AuthoredLanguage):StudioSourceMap{
@@ -66,7 +66,7 @@ export function canSnapshotStudio(s:Host):boolean{
 export function sourceEditFitsSave(s:Host,root:string,file:string,content:string):boolean{
  if(!['/home/dev/studio/launch',STUDIO_ROOT].includes(root)||!studioSourceMapValid({[file]:content}))return false;
  const projected={...s,machines:{...s.machines,local:{...s.machines.local,files:{...s.machines.local.files,[root+'/'+file]:content}}}};
- return JSON.stringify(projected).length<=STUDIO_SAVE_LIMIT_CHARS;
+ return JSON.stringify(projected).length<=WORKSPACE_SAVE_BUDGET_CHARS;
 }
 
 export function applyStudio(s:Host,a:StudioAction):void{

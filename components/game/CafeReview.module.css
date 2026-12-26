@@ -1,0 +1,56 @@
+.review:global(.pr-content) {
+ container: review / inline-size;
+ padding: clamp(12px, 3%, 22px);
+ overflow-wrap: anywhere;
+}
+.local { display: flex; align-items: baseline; gap: 10px; margin-top: 9px; color: #ffd698; font-size: 13px; }
+.local b { flex-shrink: 0; }
+.local code { overflow-wrap: anywhere; }
+.review :global(.pr-heading) { margin-bottom: 14px; gap: 12px; }
+.review :global(.pr-heading) h2 { font-size: 19px; margin-bottom: 4px; }
+.review :global(.pr-heading) p { color: #bed3e3; }
+.review :global(.pr-heading) > button { flex-shrink: 0; }
+.review :global(.pr-empty) { padding: 16px; gap: 9px; color: #95afc5; }
+.review :global(.pr-empty) code { max-width: 100%; margin-top: 0; padding: 10px 16px; white-space: normal; }
+.review :global(.pr-status) { padding: 14px; gap: 11px; }
+.review :global(.pr-status) h3 { font-size: 16px; margin-bottom: 4px; }
+.review :global(.pr-status) p { font-size: 14px; line-height: 1.55; }
+.review :global(.pr-status.ready) { background: #192d42; border-color: #456789; }
+.review :global(.pr-status.ready) span, .review :global(.pr-status.ready) p { color: #c2e2ff; }
+.review :global(.pr-commit) { margin: 12px 0; padding: 11px; flex-wrap: wrap; }
+.review :global(.pr-commit) strong { min-width: 0; }
+.review :global(.pr-actions) { flex-wrap: wrap; gap: 8px; }
+.review :global(.pr-actions) button { white-space: normal; }
+@container review (max-width: 520px) {
+ .review :global(.pr-heading) { flex-direction: column; align-items: stretch; }
+ .review :global(.pr-heading) > button { width: 100%; }
+ .review :global(.pr-actions) > button { flex: 1 1 132px; }
+ .review :global(.pr-status) { padding: 11px; gap: 8px; }
+ .review :global(.pr-commit) { gap: 8px; }
+}
+
+/* Reclaim the repository masthead when the active game window is short.
+   Keep the tabs and the next review action above the fold. */
+.host { container: repository / size; }
+.host :is(:global(.latest-commit),:global(.commit-history)) strong {
+ min-width: 0;
+ overflow-wrap: anywhere;
+}
+@container repository (max-height: 540px) {
+ .host:has(.review) :global(.cat-header) { display: none; }
+ .host:has(.review) :global(.repo-header) { padding: 10px 18px; }
+ .review:global(.pr-content) { padding: 14px 18px; }
+ .review :global(.pr-status) { padding: 11px; }
+}
+@container repository (max-height: 385px) {
+ .host:has(.review) :global(.repo-header) { display: none; }
+ .review:global(.pr-content) { padding: 9px 12px; }
+ .review :global(.pr-heading) { margin-bottom: 6px; gap: 6px; }
+ .review :global(.pr-heading) h2 { font-size: 16px; margin: 0; }
+ .review :global(.pr-status) { padding: 8px; }
+ .review :global(.pr-status) h3 { font-size: 14px; margin-bottom: 2px; }
+ .review :global(.pr-status) p { font-size: 13px; }
+ .review :global(.pr-commit) { margin: 7px 0; padding: 7px; }
+ .review :global(.pr-actions) { justify-content: stretch; }
+ .review :global(.pr-actions) button { flex: 1 1 132px; padding: 8px 10px; }
+}
