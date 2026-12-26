@@ -2,8 +2,11 @@ import {MISSIONS} from './content.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import {createGame,act,sourceHash,projectFiles} from './engine.ts';
-import {lessonFacts,resumeLesson,LESSONS} from './lesson.ts';
+import {lessonFacts,resumeLesson} from './lesson.ts';
+import {COACH_COPY,coachRepair,type CoachStage} from './coach.ts';
+import {localizedCopy} from './zh.ts';
 import {PRACTICE_CUSTOMERS} from './customers.ts';
 import {readSave} from './save.ts';
 import {translate} from './translations.ts';
@@ -13,20 +16,20 @@ test('guided repair resumes the first unfinished step and rejects stale or incom
  let s=assist(createGame(),'prepare');
  assert.equal(resumeLesson(s),'sign');
  assert.deepEqual(gameMessages(s).map(m=>m.id),['welcome']);
- s=assist(s,'title-cafe');assert.equal(resumeLesson(readSave(JSON.stringify(s))),'size');
- s=assist(s,'width-fit');assert.equal(resumeLesson(s),'trial');
+ s=editCafeFixture(s,'title-cafe');assert.equal(resumeLesson(readSave(JSON.stringify(s))),'size');
+ s=editCafeFixture(s,'width-fit');assert.equal(resumeLesson(s),'trial');
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[{name:'incomplete',passed:true}]});
  assert.equal(lessonFacts(s).trial,false);
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[0,1,2].map(i=>({name:String(i),passed:true}))});
  assert.equal(resumeLesson(s),'deliver');
- s=assist(s,'width-wide');assert.equal(resumeLesson(s),'size');assert.equal(lessonFacts(s).trial,false);
+ s=editCafeFixture(s,'width-wide');assert.equal(resumeLesson(s),'size');assert.equal(lessonFacts(s).trial,false);
 });
 test('serving is persistent, checks the real rule and amount, and ignores repeated guest IDs',()=>{
  let s=assist(createGame(),'prepare');s.mission=1;s.completed=[0];
- s=assist(s,'add');const credits=s.credits;
+ s=editCafeFixture(s,'add');const credits=s.credits;
  assert.equal(resumeLesson(s),'rule');
  s=act(s,{type:'serve-customer',customer:0,quantity:2});assert.equal(s.gameplay.servedCustomers,0);
- s=assist(s,'multiply');assert.equal(resumeLesson(s),'serve');
+ s=editCafeFixture(s,'multiply');assert.equal(resumeLesson(s),'serve');
  s=act(s,{type:'serve-customer',customer:0,quantity:1});assert.equal(s.gameplay.servedCustomers,0);assert.equal(s.credits,credits);
  for(const [i,customer] of PRACTICE_CUSTOMERS.entries()){
   s=act(s,{type:'serve-customer',customer:i,quantity:customer.quantity});assert.equal(s.gameplay.servedCustomers,i+1);
@@ -37,10 +40,28 @@ test('serving is persistent, checks the real rule and amount, and ignores repeat
  const old=JSON.parse(JSON.stringify(s));delete old.gameplay.servedCustomers;assert.equal(readSave(JSON.stringify(old)).gameplay.servedCustomers,0);
  const fresh=createGame();assert.equal(act(fresh,{type:'serve-customer',customer:0,quantity:2}).gameplay.servedCustomers,0);
 });
-test('all guided lesson instructions and guest requests have English and Japanese versions',()=>{
- const strings=Object.values(LESSONS).flatMap(l=>[l.label,l.title,l.request,l.hint,l.success,l.retry,...l.choices.flatMap(c=>[c.label,c.note])]).filter(s=>s&&/[가-힣]/.test(s));
- strings.push(...PRACTICE_CUSTOMERS.map(c=>c.request));
- for(const language of ['en','ja'] as const)for(const value of strings)assert.notEqual(translate(value,language),value,language+': '+value);
+test('the actual repair titles, goals, hints and customer requests have all four languages',()=>{
+ for(const stage of Object.keys(COACH_COPY) as CoachStage[]){
+  const repair=coachRepair(stage);
+  const copy=[localizedCopy(...COACH_COPY[stage])];
+  if(repair)copy.push(localizedCopy(...repair.goal),localizedCopy(...repair.hints[0]),localizedCopy(...repair.hints[1]));
+  for(const line of copy){
+   assert.ok(line.ko.trim());
+   for(const lang of ['en','ja','zh'] as const){
+    assert.ok(line[lang].trim(),stage+' '+lang);
+    assert.doesNotMatch(line[lang],/[가-힣]/,stage+' '+lang);
+   }
+   assert.match(line.zh,/\p{Script=Han}/u,stage+' '+line.zh);
+  }
+ }
+ for(const {request} of PRACTICE_CUSTOMERS){
+  for(const lang of ['en','ja','zh'] as const){
+   const label=translate(request,lang);
+   assert.notEqual(label,request,lang+': '+request);
+   assert.doesNotMatch(label,/[가-힣]/);
+   if(lang==='zh')assert.match(label,/\p{Script=Han}/u);
+  }
+ }
 });
 
 test('the coach only infers a plain menu width from an active, unambiguous declaration',()=>{

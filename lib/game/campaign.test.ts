@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import {createGame,act,projectFiles,sourceHash,runCodeChecks,apiRequest,runCommand} from './engine.ts';
 import {questProgress} from './quest.ts';
 import {commandCompletions,codeCompletions,indentSelection} from './input-tools.ts';
@@ -9,7 +10,7 @@ import {readSave,writeSave} from './save.ts';
 test('three chapters finish through assisted actions, with real arithmetic and API checks',()=>{
  let s=assist(createGame(),'prepare');
  assert.equal(questProgress(s).current?.label,'모노 카페 간판 달기');
- s=assist(assist(s,'title-cafe'),'width-fit');
+ s=editCafeFixture(editCafeFixture(s,'title-cafe'),'width-fit');
  assert.equal(questProgress(s).current?.kind,'trial');
  // Layout needs a browser; the actual iframe checks are exercised in the UI playthrough.
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[0,1,2].map(i=>({name:'browser fixture '+i,passed:true}))});
@@ -17,10 +18,10 @@ test('three chapters finish through assisted actions, with real arithmetic and A
  const oldCredits=s.credits;s=assist(s,'publish');assert.equal(s.credits,oldCredits);
  s=act(s,{type:'next-mission'});assert.equal(runCodeChecks(s).every(c=>c.passed),false);
  const oldRelease=s.repo!.deployed.files['app.js'];assert.match(oldRelease,/price \* quantity/);
- s=assist(s,'multiply');s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)});
+ s=editCafeFixture(s,'multiply');s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)});
  s=assist(s,'publish');assert.deepEqual(s.completed,[0,1]);
  s=readSave(JSON.stringify(s));s=act(s,{type:'next-mission'});
- s=assist(assist(s,'route-menu'),'keep-orders');s=assist(s,'trial');
+ s=editCafeFixture(editCafeFixture(s,'route-menu'),'keep-orders');s=assist(s,'trial');
  let response=apiRequest(s,'GET','http://mono-server:8000/api/menu','');assert.equal(response.status,200);s=response.state;
  response=apiRequest(s,'POST','http://mono-server:8000/api/orders','{"item":"아메리카노","quantity":2}');assert.equal(response.status,201);s=response.state;
  const checks=runCodeChecks(s);assert.ok(checks.every(c=>c.passed));assert.equal(s.orders.length,1);
@@ -43,7 +44,7 @@ test('opening needs every chapter and old saves gain an unplayed ending',()=>{
 test('wrong choices, missing tests, and stale results cannot pay a reward',()=>{
  let s=assist(createGame(),'prepare');s=assist(s,'publish');assert.equal(s.completed.length,0);
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[0,1,2].map(i=>({name:String(i),passed:true}))});
- s=assist(s,'title-bakery');s=assist(s,'publish');assert.equal(s.completed.length,0);
+ s=editCafeFixture(s,'title-bakery');s=assist(s,'publish');assert.equal(s.completed.length,0);
  s=act(s,{type:'next-mission'});assert.equal(s.mission,0);
 });
 test('a wrong server route and discarded orders fail the third chapter checks',()=>{

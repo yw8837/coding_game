@@ -1,9 +1,10 @@
-import {act,runCommand,projectFiles,cafeChecksPassed,dirtyFiles,isProjectServerRunning,type GameState} from './engine.ts';
+import {act,runCommand,cafeChecksPassed,dirtyFiles,isProjectServerRunning,type GameState} from './engine.ts';
 import {REPO_URL,PROJECT} from './content.ts';
 import type {GameEdition} from './edition.ts';
-
-export type AssistAction = 'prepare'|'title-cafe'|'title-bakery'|'width-fit'|'width-wide'|'width-small'|'multiply'|'add'|'subtract'|'route-menu'|'route-home'|'keep-orders'|'discard-orders'|'trial'|'publish';
 import type {Language} from './translations.ts';
+
+// The coach can set up tools, run the server and send checked work. Only edits change source.
+export type AssistAction = 'prepare'|'trial'|'publish';
 
 function command(s:GameState,line:string,edition:GameEdition,language:Language='ko'):GameState {
  const result=runCommand(s,line,edition,language);
@@ -59,21 +60,6 @@ export function assist(state:GameState,action:AssistAction,edition:GameEdition='
   for(const type of ['open-pr','merge-pr','deploy'] as const)s=act(s,{type},edition);
   return s;
  }
- if(state.completed.includes(state.mission))return state;
- const fs=projectFiles(state);
- const edit=(path:string,content:string)=>act(state,{type:'edit',path,content},edition);
- if(state.mission===0){
-  if(action==='title-cafe'||action==='title-bakery')return edit('index.html',fs['index.html'].replace(/(<h1\b[^>]*>)[\s\S]*?(<\/h1>)/i,'$1'+(action==='title-cafe'?'모노 카페':'달빛 빵집')+'$2'));
-  const widths:Record<string,string>={'width-fit':'100%','width-wide':'960px','width-small':'180px'};const width=widths[action];
-  if(width)return edit('style.css',fs['style.css'].replace(/(\.menu-grid\s*\{[^}]*?\bwidth\s*:)\s*[^;]+;/,`$1 ${width};`));
- }
- if(state.mission===1&&['multiply','add','subtract'].includes(action)){
-  const op=action==='multiply'?'*':action==='add'?'+':'-';
-  return edit('app.js',fs['app.js'].replace(/(return\s+price\s*)[+*\/-](\s*quantity)/,'$1'+op+'$2'));
- }
- if(state.mission===2){
-  if(action==='route-menu'||action==='route-home')return edit('server.py',fs['server.py'].replace(/^MENU_PATH\s*=.*$/m,'MENU_PATH = "'+(action==='route-menu'?'/api/menu':'/menu')+'"'));
-  if(action==='keep-orders'||action==='discard-orders')return edit('server.py',fs['server.py'].replace(/^SAVE_ORDERS\s*=.*$/m,'SAVE_ORDERS = '+(action==='keep-orders'?'True':'False')));
- }
+ // Ignore retired button actions, including any dispatched by an older UI.
  return state;
 }

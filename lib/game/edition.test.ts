@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,act,runCommand,projectFiles,sourceHash,runCodeChecks,apiRequest,type GameState,type Action} from './engine.ts';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import {editionAllowsApp,editionAllowsPath,editionAllowsProject,isDemoComplete,isDemoCafeComplete,DEMO_SAMPLE_JOB,DEMO_LOCKED_MESSAGE} from './edition.ts';
 import {careerFiles} from './career.ts';
 import {CAREER_JOBS} from './career-content.ts';
@@ -124,13 +125,13 @@ test('resolved copy destinations and imported ancestor repositories cannot expos
 
 test('all three café chapters and OPEN retain real commands, checks and rewards in demo',()=>{
  let s=assist(createGame(),'prepare','demo');
- s=assist(assist(s,'title-cafe','demo'),'width-fit','demo');
+ s=editCafeFixture(editCafeFixture(s,'title-cafe','demo'),'width-fit','demo');
  // Layout is checked by the iframe in the UI; this unit route supplies only that browser evidence.
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[0,1,2].map(i=>({name:'browser fixture '+i,passed:true}))},'demo');
  s=assist(s,'publish','demo');s=act(s,{type:'next-mission'},'demo');
- s=assist(s,'multiply','demo');s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)},'demo');
+ s=editCafeFixture(s,'multiply','demo');s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)},'demo');
  s=assist(s,'publish','demo');s=act(readSave(JSON.stringify(s)),{type:'next-mission'},'demo');
- s=assist(assist(s,'route-menu','demo'),'keep-orders','demo');s=assist(s,'trial','demo');
+ s=editCafeFixture(editCafeFixture(s,'route-menu','demo'),'keep-orders','demo');s=assist(s,'trial','demo');
  let request=apiRequest(s,'GET','http://mono-server:8000/api/menu','');assert.equal(request.status,200);s=request.state;
  request=apiRequest(s,'POST','http://mono-server:8000/api/orders','{"item":"coffee","quantity":2}');assert.equal(request.status,201);s=request.state;
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)},'demo');s=assist(s,'publish','demo');

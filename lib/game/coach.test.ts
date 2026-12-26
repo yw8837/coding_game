@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,act,projectFiles,apiRequest,runCodeChecks,sourceHash} from './engine.ts';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import {coachStage,coachRepair,COACH_COPY,type CoachStage} from './coach.ts';
 import {coachCue} from './coach-cue.ts';
 import {coachDraftEdit} from './coach-edit.ts';
@@ -42,13 +43,13 @@ test('each café task suggests an action in the chosen language without filling 
 test('the beginner route is derived from real files and preserves edits outside a selected token',()=>{
  let s=assist(createGame(),'prepare');assert.equal(coachStage(s),'inspect');
  s=act(s,{type:'inspect-preview',mobile:true,quantity:0});assert.equal(coachStage(s),'sign');
- s=assist(s,'title-bakery');assert.equal(coachStage(s),'sign');
- s=assist(s,'title-cafe');assert.equal(coachStage(s),'size');
- s=assist(s,'width-fit');assert.equal(coachStage(s),'trial');
+ s=editCafeFixture(s,'title-bakery');assert.equal(coachStage(s),'sign');
+ s=editCafeFixture(s,'title-cafe');assert.equal(coachStage(s),'size');
+ s=editCafeFixture(s,'width-fit');assert.equal(coachStage(s),'trial');
  s=assist(s,'publish');assert.deepEqual(s.completed,[]);
  s.mission=1;s.gameplay.inspected.push(1);
  s=act(s,{type:'edit',path:'app.js',content:'// my note stays\nfunction calculateTotal(price, quantity) {\n return price + quantity;\n}\n'});
- assert.equal(coachStage(s),'rule');s=assist(s,'multiply');
+ assert.equal(coachStage(s),'rule');s=editCafeFixture(s,'multiply');
  assert.match(projectFiles(s)['app.js'],/^\/\/ my note stays/);assert.equal(coachStage(s),'serve');
  s=act(s,{type:'serve-customer',customer:0,quantity:9});assert.equal(s.gameplay.servedCustomers,0);
  for(const [customer,quantity] of [[0,2],[1,3],[2,1]])s=act(s,{type:'serve-customer',customer,quantity});
@@ -57,13 +58,32 @@ test('the beginner route is derived from real files and preserves edits outside 
 
 test('the server chapter requires real menu and order requests before checks and delivery',()=>{
  let s=assist(createGame(),'prepare');s.mission=2;s.completed=[0,1];
- s=assist(s,'route-menu');s=assist(s,'keep-orders');assert.equal(coachStage(s),'connect');
+ s=editCafeFixture(s,'route-menu');s=editCafeFixture(s,'keep-orders');assert.equal(coachStage(s),'connect');
  s=assist(s,'trial');assert.equal(coachStage(s),'menu');assert.equal(s.apiEvidence.menu,false);
  s=apiRequest(s,'GET','http://mono-server:8000/api/menu','').state;assert.equal(coachStage(s),'order');
  s=apiRequest(s,'POST','http://mono-server:8000/api/orders','{"item":"아메리카노","quantity":2}').state;
  assert.equal(coachStage(s),'trial');assert.equal(s.orders.length,1);
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)});assert.equal(coachStage(s),'deliver');
- s=assist(s,'discard-orders');assert.equal(coachStage(s),'keep');assert.deepEqual(assist(s,'publish').completed,[0,1]);
+ s=editCafeFixture(s,'discard-orders');assert.equal(coachStage(s),'keep');assert.deepEqual(assist(s,'publish').completed,[0,1]);
+});
+
+test('retired click actions cannot write source, progress, evidence or rewards in either edition',()=>{
+ for(const edition of ['demo','full'] as const){
+  for(const [chapter,actions] of [
+   [0,['title-cafe','title-bakery','width-fit','width-wide','width-small']],
+   [1,['multiply','add','subtract']],
+   [2,['route-menu','route-home','keep-orders','discard-orders']],
+  ] as const){
+   const s=assist(createGame(),'prepare',edition);
+   s.mission=chapter;s.completed=[0,1].slice(0,chapter);
+   const before=structuredClone(s);
+   for(const action of actions){
+    // Also exercise an untyped caller that still posts the old identifier.
+    assert.deepEqual(assist(s,action as unknown as Parameters<typeof assist>[1],edition),before,action);
+    assert.deepEqual(s,before);
+   }
+  }
+ }
 });
 
 test('click-only checks and delivery cannot solve the checkout; a real alternate program can earn its reward once',()=>{

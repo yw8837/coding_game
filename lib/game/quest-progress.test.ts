@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {questProgress} from './quest-progress.ts';
 import {act,createGame,projectFiles,sourceHash,type GameState} from './engine.ts';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import {careerNext} from './career.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {RELEASE_EXAMPLE} from './release.ts';
@@ -42,8 +43,8 @@ test('quest presentation is read-only and navigation cannot earn or duplicate pr
 });
 test('cafe steps use individual semantic repairs and only complete fresh stored checks',()=>{
  let s=assist(createGame(),'prepare');assert.equal(done(s,'sign'),false);assert.equal(done(s,'size'),false);
- s=assist(s,'title-cafe');assert.equal(done(s,'sign'),true);assert.equal(done(s,'size'),false);
- s=assist(s,'width-fit');const names=MISSIONS[0].checkNames;
+ s=editCafeFixture(s,'title-cafe');assert.equal(done(s,'sign'),true);assert.equal(done(s,'size'),false);
+ s=editCafeFixture(s,'width-fit');const names=MISSIONS[0].checkNames;
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:names.map((name,i)=>({name,passed:i<2}))});
  assert.deepEqual(questProgress(s).checks,{passed:2,total:names.length});assert.equal(done(s,'check'),false);
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:names.map(name=>({name,passed:true}))});assert.equal(done(s,'check'),true);
@@ -76,9 +77,9 @@ test('release milestones require real fresh checks, build, publication and endin
  s=act(s,{type:'career-release-publish'});assert.equal(done(s,'publish'),true);assert.equal(done(s,'ending'),false);
  s=act(s,{type:'career-ending'});assert.equal(done(s,'ending'),true);assert.equal(questProgress(s).completed,questProgress(s).total);
 });
-test('all milestone and evidence labels support Korean, English and Japanese',()=>{
+test('all milestone and evidence labels support the four game languages',()=>{
  const states=[createGame(),solve(careerStart(),'bakery-price')];
  let release=careerStart();for(let i=0;i<12;i++){const id=careerNext(release)!.id;release=act(solve(release,id),{type:'career-deliver',id,choice:'care'});}states.push(release);
- for(const s of states)for(const x of questProgress(s).steps)for(const lang of ['ko','en','ja'] as const)assert.ok(x.label[lang].length>0);
- const changed=assist(createGame(),'prepare');const p=questProgress(assist(changed,'title-cafe'));for(const lang of ['ko','en','ja'] as const)assert.ok(p.evidence?.[lang]);
+ for(const s of states)for(const x of questProgress(s).steps)for(const lang of ['ko','en','ja','zh'] as const)assert.ok(x.label[lang].length>0);
+ const changed=assist(createGame(),'prepare');const p=questProgress(editCafeFixture(changed,'title-cafe'));for(const lang of ['ko','en','ja','zh'] as const)assert.ok(p.evidence?.[lang]);
 });

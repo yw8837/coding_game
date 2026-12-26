@@ -4,11 +4,12 @@ import {act,checkoutStartSource,createGame,dirtyFiles,projectFiles,runCodeChecks
 import {currentTask} from './workflow.ts';
 import {readSave,writeSave} from './save.ts';
 import {assist} from './assisted.ts';
+import {editCafeFixture} from '../../tests/fixtures/edit-cafe.ts';
 import type {Language} from './translations.ts';
 
 function delivered(language:Language='ko'){
  let s=assist(createGame(),'prepare','full',language);
- s=assist(assist(s,'title-cafe'),'width-fit');
+ s=editCafeFixture(editCafeFixture(s,'title-cafe'),'width-fit');
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:[0,1,2].map(i=>({name:'browser fixture '+i,passed:true}))});
  s=assist(s,'publish');
  assert.deepEqual(s.completed,[0]);
@@ -109,7 +110,7 @@ test('an older checkout save with no separate incoming revision can still finish
  first.tests=null;
  first.machines.local.files[first.repo!.root+'/app.js']=checkoutStartSource(first.repo!);
  const old=saved(first);
- const fixed=assist(old,'multiply');
+ const fixed=editCafeFixture(old,'multiply');
  assert.deepEqual(dirtyFiles(fixed),[]);
  const tested=act(fixed,{type:'test-result',hash:sourceHash(projectFiles(fixed)),checks:runCodeChecks(fixed)});
  assert.deepEqual(saved(assist(tested,'publish')).completed,[0,1]);
@@ -130,7 +131,7 @@ test('an incoming revision beyond the workspace budget cannot leave an oversized
 
 test('a new push cannot deploy an older merged checkout or use its proof for a different file',()=>{
  let s=act(delivered(),{type:'next-mission'});
- s=assist(s,'multiply');
+ s=editCafeFixture(s,'multiply');
  s=act(s,{type:'test-result',hash:sourceHash(projectFiles(s)),checks:runCodeChecks(s)});
  for(const cmd of ['git add .','git commit -m first','git push'])s=command(s,cmd);
  s=act(act(s,{type:'open-pr'}),{type:'merge-pr'});
