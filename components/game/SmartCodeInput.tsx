@@ -1,24 +1,109 @@
 'use client';
 import {TextContextMenu} from './TextContextMenu';
-import {localizeUI} from '@/lib/game/i18n';
-import {forwardRef,useEffect,useImperativeHandle,useRef,useState,type UIEvent} from 'react';
+import {localizeUI,useLanguage} from '@/lib/game/i18n';
+import {localizedCopy} from '@/lib/game/zh';
+import {useImperativeHandle,useLayoutEffect,useRef,useState,type ChangeEvent,type UIEvent} from 'react';
 import {codeCompletions,indentSelection,type Completion} from '@/lib/game/input-tools';
+import {EditorHistory,previousSelection,type Edit,type EditStatus} from '@/lib/game/editor-history';
 import {isKeystrokeKey} from '@/lib/game/audio-feedback';
 import {playGameFeedback} from './useGameFeedback';
-export type SmartCodeHandle={undo:()=>void;redo:()=>void;complete:()=>void;select:(start:number,end:number,preventScroll?:boolean)=>void;replace:(text:string)=>void};
-type Edit={text:string;start:number;end:number};
-export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string;onChange:(value:string)=>void;onSave?:()=>void;onTest:()=>void;onScroll:(event:UIEvent<HTMLTextAreaElement>)=>void}>(function SmartCodeInput({file,value,onChange,onSave,onTest,onScroll},ref){
- const field=useRef<HTMLTextAreaElement>(null),histories=useRef<Record<string,{undo:Edit[];redo:Edit[]}>>({}),composing=useRef(false);
- const [options,setOptions]=useState<Completion[]>([]),[active,setActive]=useState(0);
- const stack=()=>histories.current[file]??(histories.current[file]={undo:[],redo:[]});
- const selection=()=>({text:value,start:field.current?.selectionStart??0,end:field.current?.selectionEnd??0});
- const restore=(e:Edit)=>{onChange(e.text);setOptions([]);requestAnimationFrame(()=>{field.current?.focus();field.current?.setSelectionRange(e.start,e.end);});};
- const edit=(e:Edit)=>{if(e.text.length>60000)return;const h=stack();h.undo.push(selection());h.undo=h.undo.slice(-80);h.redo=[];restore(e);};
- const undo=()=>{const h=stack(),previous=h.undo.pop();if(previous){h.redo.push(selection());restore(previous);}};
- const redo=()=>{const h=stack(),next=h.redo.pop();if(next){h.undo.push(selection());restore(next);}};
+
+type SmartCodeHandle={complete:()=>void;select:(start:number,end:number,preventScroll?:boolean)=>void;replace:(text:string)=>void;undo:()=>void;redo:()=>void};
+
+export function useCodeControls(){
+ const ref=useRef<SmartCodeHandle>(null);
+ const [status,update]=useState<EditStatus>({canUndo:false,canRedo:false});
+ return {ref,update,...status};
+}
+type Controls=ReturnType<typeof useCodeControls>;
+
+export function HistoryButtons({controls,className,disabled=false}:{controls:Controls;className?:string;disabled?:boolean}){
+ const lang=useLanguage();
+ return <>
+  <button type="button" className={className} data-testid="editor-undo" disabled={disabled||!controls.canUndo}
+   title="Ctrl / ⌘ + Z" aria-keyshortcuts="Control+z Meta+z" onClick={()=>controls.ref.current?.undo()}>
+   {localizedCopy('실행 취소','Undo','元に戻す','撤销')[lang]}
+  </button>
+  <button type="button" className={className} data-testid="editor-redo" disabled={disabled||!controls.canRedo}
+   title="Ctrl / ⌘ + Shift + Z" aria-keyshortcuts="Control+Shift+z Meta+Shift+z Control+y" onClick={()=>controls.ref.current?.redo()}>
+   {localizedCopy('다시 실행','Redo','やり直す','重做')[lang]}
+  </button>
+ </>;
+}
+
+type Props={
+ controls:Controls;file:string;value:string;onChange:(value:string)=>void;
+ onSave?:()=>void;onTest:()=>void;onScroll:(event:UIEvent<HTMLTextAreaElement>)=>void;
+};
+function selectionOf(el:HTMLTextAreaElement):Edit{
+ return {text:el.value,start:el.selectionStart,end:el.selectionEnd};
+}
+
+export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScroll}:Props){
+ const field=useRef<HTMLTextAreaElement>(null),history=useRef(new EditorHistory());
+ const composing=useRef(false),compositionId=useRef(0);
+ const before=useRef<Edit|null>(null),caret=useRef<Edit|null>(null);
+ const [popup,setPopup]=useState<{file:string;source:string;items:Completion[]}|null>(null);
+ const [active,setActive]=useState(0);
+ const options=popup?.file===file&&popup.source===value?popup.items:[];
+ const setOptions=(items:Completion[],source=value)=>setPopup(items.length?{file,source,items}:null);
+ const selection=()=>field.current?selectionOf(field.current):{text:value,start:0,end:0};
+
+ useLayoutEffect(()=>{
+  const el=field.current;
+  if(!el)return;
+  const capture=()=>{before.current=selectionOf(el);};
+  el.addEventListener('beforeinput',capture);
+  return ()=>{el.removeEventListener('beforeinput',capture);before.current=null;composing.current=false;};
+ },[file]);
+
+ // Commit after the controlled textarea reflects the accepted file. A rejected
+ // paste or a tab change must never move the caret into a different draft.
+ useLayoutEffect(()=>{
+  const status=history.current.sync(file,value);
+  if(status.canUndo!==controls.canUndo||status.canRedo!==controls.canRedo)controls.update(status);
+  const pos=caret.current,el=field.current;
+  caret.current=null;
+  if(pos?.text===value&&el){
+   el.focus();
+   el.setSelectionRange(pos.start,pos.end);
+  }
+ });
+
+ const restore=(to:Edit)=>{
+  caret.current=to;
+  setOptions([]);
+  onChange(to.text);
+ };
+ const edit=(to:Edit)=>{
+  if(to.text.length>60000||to.text===value)return;
+  history.current.change(file,selection(),to);
+  restore(to);
+ };
+ const move=(direction:'undo'|'redo')=>{
+  const target=history.current.move(file,selection(),direction);
+  if(target)restore(target);
+ };
+ const undo=()=>move('undo'),redo=()=>move('redo');
+
+ const change=(event:ChangeEvent<HTMLTextAreaElement>)=>{
+  const to=selectionOf(event.currentTarget),captured=before.current;
+  before.current=null;
+  if(to.text.length>60000||to.text===value)return;
+  const from=captured?.text===value?captured:previousSelection(value,to.text);
+  const input=event.nativeEvent as InputEvent;
+  const group=composing.current||input.isComposing?'ime-'+compositionId.current:
+   input.inputType==='insertText'&&input.data?.length===1?'insertText':
+   ['deleteContentBackward','deleteContentForward'].includes(input.inputType)?input.inputType:null;
+  history.current.change(file,from,to,group?{group,at:event.timeStamp}:undefined);
+  onChange(to.text);
+  setActive(0);
+  const word=to.text.slice(0,to.start).match(/[\w.-]+$/)?.[0];
+  setOptions(!composing.current&&word&&word.length>=2?codeCompletions(file,to.text,to.start):[],to.text);
+ };
  const complete=()=>{setOptions(codeCompletions(file,value,field.current?.selectionStart??0));setActive(0);field.current?.focus();};
  const accept=(c:Completion)=>edit({text:value.slice(0,c.start)+c.text+value.slice(c.end),start:c.start+c.text.length,end:c.start+c.text.length});
- useImperativeHandle(ref,()=>({
+ useImperativeHandle(controls.ref,()=>({
   undo,redo,complete,replace:text=>edit({text,start:0,end:0}),
   select:(start,end,preventScroll=false)=>{
    setOptions([]);
@@ -36,8 +121,7 @@ export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string
    el.dispatchEvent(new Event("scroll",{bubbles:true}));
   },
  }));
- useEffect(()=>setOptions([]),[file]);
- return localizeUI(<><TextContextMenu key={file} field={field} undo={undo} redo={redo} replace={(text,start,end)=>edit({text,start,end})}><textarea ref={field} value={value} aria-label={`${file} 코드 편집`} spellCheck={false} autoCapitalize="off" autoComplete="off" onCompositionStart={()=>{composing.current=true;setOptions([]);}} onCompositionEnd={()=>{composing.current=false;}} onClick={()=>setOptions([])} onScroll={onScroll} onChange={e=>{const text=e.target.value;if(text.length>60000)return;const h=stack();h.undo.push({text:value,start:Math.max(0,e.target.selectionStart-1),end:Math.max(0,e.target.selectionStart-1)});h.undo=h.undo.slice(-80);h.redo=[];onChange(text);setActive(0);setOptions(!composing.current&&(text.slice(0,e.target.selectionStart).match(/[\w.-]+$/)?.[0].length??0)>=2?codeCompletions(file,text,e.target.selectionStart):[]);}} onKeyDown={e=>{
+ return localizeUI(<><TextContextMenu key={file} field={field} undo={undo} redo={redo} canUndo={controls.canUndo} canRedo={controls.canRedo} replace={(text,start,end)=>edit({text,start,end})}><textarea ref={field} value={value} aria-label={`${file} 코드 편집`} spellCheck={false} autoCapitalize="off" autoComplete="off" onCompositionStart={()=>{composing.current=true;compositionId.current++;setOptions([]);}} onCompositionEnd={()=>{composing.current=false;}} onClick={()=>setOptions([])} onBlur={()=>setOptions([])} onScroll={onScroll} onChange={change} onKeyDown={e=>{
   if(isKeystrokeKey(e))playGameFeedback('keystroke');
   if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;
   const el=e.currentTarget,start=el.selectionStart,end=el.selectionEnd,mod=e.ctrlKey||e.metaKey;
@@ -66,6 +150,6 @@ export const SmartCodeInput=forwardRef<SmartCodeHandle,{file:string;value:string
    e.preventDefault();const chosen=value.slice(start,end);edit({text:value.slice(0,start)+e.key+chosen+pairs[e.key]+value.slice(end),start:start+1,end:end+1});return;
   }
   if(!mod&&start===end&&[')',']','}'].includes(e.key)&&value[start]===e.key){e.preventDefault();el.setSelectionRange(start+1,start+1);return;}
-  if(e.key==='Backspace'&&start===end&&pairs[value[start-1]]===value[start]){e.preventDefault();edit({text:value.slice(0,start-1)+value.slice(start+1),start:start-1,end:start-1});}
+  if(e.key==='Backspace'&&!mod&&!e.altKey&&start>0&&start===end&&start<value.length&&pairs[value[start-1]]===value[start]){e.preventDefault();edit({text:value.slice(0,start-1)+value.slice(start+1),start:start-1,end:start-1});}
  }}/></TextContextMenu>{!!options.length&&<div className="editor-completions" aria-label="코드 자동완성 후보">{options.map((c,i)=><button key={c.label} className={active===i?'selected':''} onMouseDown={e=>e.preventDefault()} onClick={()=>accept(c)}>{c.label}</button>)}</div>}</>);
-});
+}

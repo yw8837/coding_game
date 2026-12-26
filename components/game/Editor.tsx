@@ -7,7 +7,7 @@ import {localizedCopy,localizeUI,useLanguage} from '@/lib/game/i18n';
 import {useEffect,useRef,useState} from 'react';
 import {Pencil,FolderOpen,FileCode2,FileText,Play,CheckCircle2,AlertCircle,Globe,GitBranch,Loader2,Braces} from 'lucide-react';
 import {projectFiles,dirtyFiles,sourceHash,missionStarter} from '@/lib/game/engine';
-import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
+import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import {displayMissionCheck} from '@/lib/game/check-feedback';
 import {currentTask,taskSelection} from '@/lib/game/workflow';
 import {MISSIONS,DEMO_FILE_NAMES} from '@/lib/game/content';
@@ -26,14 +26,14 @@ export function EditorView(props:GameProps){
 
 function ProjectEditorView(props:GameProps){
  const lang=useLanguage();
- const {state,onAction,onTest,testing,onNavigate}=props;const task=currentTask(state,props.edition);const [file,setFile]=useState(MISSIONS[state.mission].file);const smart=useRef<SmartCodeHandle>(null);const pre=useRef<HTMLPreElement>(null),numbers=useRef<HTMLDivElement>(null);const fs=projectFiles(state);const content=fs[file]??'';const dirty=dirtyFiles(state);const stale=state.tests?.hash!==sourceHash(fs)||state.tests?.mission!==state.mission;
+ const {state,onAction,onTest,testing,onNavigate}=props;const task=currentTask(state,props.edition);const [file,setFile]=useState(MISSIONS[state.mission].file);const smart=useCodeControls();const pre=useRef<HTMLPreElement>(null),numbers=useRef<HTMLDivElement>(null);const fs=projectFiles(state);const content=fs[file]??'';const dirty=dirtyFiles(state);const stale=state.tests?.hash!==sourceHash(fs)||state.tests?.mission!==state.mission;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external mission transition selects its authored file while keeping manual file selection within that mission.
  useEffect(()=>setFile(MISSIONS[state.mission].file),[state.mission]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external editor-open request selects its requested file; local explorer choices remain independent.
  useEffect(()=>{if(props.editorTarget&&props.editorTarget.focus!=='test')setFile(props.editorTarget.file);},[props.editorTarget]);
  const guide=state.mission===0&&state.accepted&&!state.completed.includes(0)&&(file==='style.css'||file==='index.html');
  const selection=guide?menuSelection(file==='style.css'?'width':'heading',content):task.file===file?taskSelection(task,content):null;
- const locate=()=>{if(selection)smart.current?.select(...selection);else smart.current?.select(0,0);};
+ const locate=()=>{if(selection)smart.ref.current?.select(...selection);else smart.ref.current?.select(0,0);};
  const testButton=useRef<HTMLButtonElement>(null);
  const lastRequest=useRef<GameProps['editorTarget']>(null);
  const request=props.editorTarget;
@@ -44,15 +44,15 @@ function ProjectEditorView(props:GameProps){
    if(!testButton.current)return;
    testButton.current.focus();
   }else{
-   if(file!==request.file||!smart.current)return;
-   smart.current.select(start??0,end??0);
+   if(file!==request.file||!smart.ref.current)return;
+   smart.ref.current.select(start??0,end??0);
   }
   // Recomputing the selection during typing must never grab the caret back.
   lastRequest.current=request;
- },[request,file,state.repo,start,end]);
+ },[request,file,state.repo,start,end,smart.ref]);
  const checkPanel=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(checkPanel.current)checkPanel.current.scrollTop=0;},[state.tests]);
- const restoreFile=()=>smart.current?.replace(missionStarter(state,file)??content);
+ const restoreFile=()=>smart.ref.current?.replace(missionStarter(state,file)??content);
  const hasProject=!!state.repo,selectedFileExists=Object.hasOwn(fs,file),firstFile=Object.keys(fs)[0]??'';
  const hintFile=!state.gameplay.fileHintSeen&&state.mission===0&&state.accepted&&!state.completed.includes(0)&&!dirty.includes('index.html')?'index.html':null;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- An external project-file-list change selects an existing fallback if the displayed file was removed.
@@ -94,9 +94,8 @@ function ProjectEditorView(props:GameProps){
      <span><CheckCircle2 size={13}/>자동 저장</span>
     </div>
     <div className="editor-utility">
-     <button onClick={()=>smart.current?.undo()} title="Ctrl+Z">실행 취소</button>
-     <button onClick={()=>smart.current?.redo()} title="Ctrl+Shift+Z">다시 실행</button>
-     <button onClick={()=>smart.current?.complete()} title="Ctrl+Space" data-no-translate>{localizedCopy('자동완성','Autocomplete','自動補完','自动补全')[lang]}</button>
+     <HistoryButtons controls={smart}/>
+     <button onClick={()=>smart.ref.current?.complete()} title="Ctrl+Space" data-no-translate>{localizedCopy('자동완성','Autocomplete','自動補完','自动补全')[lang]}</button>
      <span>Tab 들여쓰기 · Ctrl+Enter 검사</span>
     </div>
    </div>
@@ -113,7 +112,7 @@ function ProjectEditorView(props:GameProps){
     <div className="line-numbers" ref={numbers} aria-hidden="true">{lines.map((_,i)=><div key={i}>{i+1}</div>)}</div>
     <div className="code-input-wrap">
      <pre ref={pre} aria-hidden="true">{lines.map((l,i)=><span className="code-line" key={i}>{highlighted(l)}{'\n'}</span>)}</pre>
-     <SmartCodeInput ref={smart} file={file} value={content} onChange={value=>onAction({type:'edit',path:file,content:value})}
+     <SmartCodeInput controls={smart} file={file} value={content} onChange={value=>onAction({type:'edit',path:file,content:value})}
       onTest={onTest} onScroll={e=>{
        if(pre.current){pre.current.scrollTop=e.currentTarget.scrollTop;pre.current.scrollLeft=e.currentTarget.scrollLeft;}
        if(numbers.current)numbers.current.scrollTop=e.currentTarget.scrollTop;

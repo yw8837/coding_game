@@ -9,7 +9,7 @@ import {evaluateRelease,releaseFiles,releaseFresh,releaseBuildFresh,releaseHash,
 import {authoredProjectFormat,buildAuthoredHtml,type AuthoredFormat} from '@/lib/game/release-authored';
 import {studioFiles,studioFresh,studioHasUnsnapshottedChanges,canWriteStudio,canSnapshotStudio,sourceEditFitsSave} from '@/lib/game/studio';
 import {buildStudioExport} from '@/lib/game/studio-export';
-import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
+import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import {ProjectImageLibrary} from './ProjectImageLibrary';
 import {CampaignGoal} from './CampaignGoal';
 import {ProjectStarter} from './ProjectStarter';
@@ -69,7 +69,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const [width,setWidth]=useState<PreviewWidth>(360),[expanded,setExpanded]=useState(false);
  const editorPane=useRef<HTMLElement>(null);
  const [notice,setNotice]=useState(''),[exporting,setExporting]=useState(false),[restore,setRestore]=useState<number|null>(null);
- const smart=useRef<SmartCodeHandle>(null),busy=useRef(false);
+ const smart=useCodeControls(),busy=useRef(false);
  const preview=useMemo(()=>{
   if(!format)return '';
   try{
@@ -106,7 +106,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
   const position=source.search(pattern);
   const start=position<0?source.length:position;
   requestAnimationFrame(()=>{
-   smart.current?.select(start,start);
+   smart.ref.current?.select(start,start);
    editorPane.current?.querySelector('textarea')?.scrollIntoView({block:'center'});
   });
  };
@@ -140,7 +140,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
   const position=close<0?html.length:close;
   setExpanded(false);setComparing(false);setFile('index.html');setHint(false);setShowSlot(true);
   requestAnimationFrame(()=>{
-   smart.current?.select(position,position);
+   smart.ref.current?.select(position,position);
    editorPane.current?.querySelector('textarea')?.scrollIntoView({block:'nearest'});
   });
  };
@@ -161,7 +161,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     pane.querySelector('.project-images')?.scrollIntoView({block:'nearest'});
     return;
    }
-   smart.current?.select(target.start,target.end);
+   smart.ref.current?.select(target.start,target.end);
    pane.querySelector('textarea')?.scrollIntoView({block:'nearest'});
   });
  };
@@ -227,13 +227,13 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
      source={files['project.json']??''} completed={state.gameplay.career.completed} format={format}
      catalog={evaluation.preview.authored?.catalogHtml!==undefined} onPlace={findCatalogSpot}
      onApply={changed=>{
-      smart.current?.replace(changed);
+      smart.ref.current?.replace(changed);
       const key=changed.indexOf('"listRules"');
-      if(key>=0)requestAnimationFrame(()=>smart.current?.select(key,key+11));
+      if(key>=0)requestAnimationFrame(()=>smart.ref.current?.select(key,key+11));
      }}
     />}
-    {!published&&<div className="career-editor-tools"><button onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button><button onClick={()=>smart.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
-    {published?<pre className="authored-readonly">{files[file]}</pre>:<div className="career-code-input release-code" data-testid="project-editor"><SmartCodeInput ref={smart} file={file} value={files[file]??''} onChange={value=>edit(file,value)} onScroll={()=>{}} onTest={test}/></div>}
+    {!published&&<div className="career-editor-tools"><HistoryButtons controls={smart}/><button onClick={()=>smart.ref.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
+    {published?<pre className="authored-readonly">{files[file]}</pre>:<div className="career-code-input release-code" data-testid="project-editor"><SmartCodeInput controls={smart} file={file} value={files[file]??''} onChange={value=>edit(file,value)} onScroll={()=>{}} onTest={test}/></div>}
     {!published&&<><button className="career-text-button" data-testid="project-hint" aria-expanded={hint} onClick={()=>setHint(!hint)}>{tr('작성 힌트와 예시 보기','View writing hints and an example','書き方のヒントと例を見る')}</button>{hint&&<div className="authored-help" data-testid="project-help"><p>{currentHelp.text}</p><pre>{currentHelp.example}</pre><p>{tr('예시는 참고용입니다. 내용과 디자인은 원하는 대로 작성하세요. 태그·괄호·따옴표의 짝이 맞는지 확인해 보세요.','Use the example as a reference. Choose your own content and design. Check matching tags, brackets and quotes.','例は参考です。内容とデザインは自由に書いてください。タグ・括弧・引用符の対応を確認しましょう。')}</p></div>}</>}
     <button className="outline-button" data-testid="project-images-toggle" aria-expanded={images} onClick={()=>setImages(!images)}>{tr('내 이미지','My images','自分の画像')}</button>
     {images&&<ProjectImageLibrary source={files['assets.json']} disabled={published} onChange={value=>edit('assets.json',value)} onInsert={(id,alt)=>{const tag='\n    <img src="asset:'+id+'" alt="'+escapeAttribute(alt)+'">\n',html=files['index.html']??'';edit('index.html',html.includes('</main>')?html.replace('</main>',tag+'</main>'):html.includes('</body>')?html.replace('</body>',tag+'</body>'):html+tag);setFile('index.html');}}/>}

@@ -24,7 +24,7 @@ import {CafeOpening} from './CafeOpening';
 import {MenuFit} from './MenuFit';
 import {CharacterPortrait} from './StoryArt';
 import {TerminalView} from './Terminal';
-import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
+import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import type {GameProps} from './types';
 
 import {currentMissionChecks,failedMissionChecks} from '@/lib/game/check-feedback';
@@ -321,7 +321,7 @@ type CafeSourceHandle={locate:()=>void;viewLine:(line:number,code:string)=>void}
 function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;phoneWidth:CafePhoneWidth;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:CoachRepair['hints'];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
- const smart=useRef<SmartCodeHandle>(null),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
+ const smart=useCodeControls(),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
  const dirty=draft!==source,externalChange=source!==draftBase&&draft!==source,selection=coachRepairSelection(stage,draft);
  const [saveReminder,setSaveReminder]=useState(false);
  const save=()=>{if(dirty&&!testing){setSaveReminder(false);onSave(draft);}};
@@ -350,7 +350,7 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
   }
  },[testing,hintLevel]);
  const locate=()=>{
-  if(selection)smart.current?.select(...selection,true);
+  if(selection)smart.ref.current?.select(...selection,true);
   else surface.current?.querySelector('textarea')?.focus({preventScroll:true});
   // Reveal the chosen line, not the entire editor. The customer's message
   // should stay in view when the player follows a spot on a short display.
@@ -362,7 +362,7 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
   const rows=draft.split('\n'),row=rows[number-1];
   if(!row?.trimStart().startsWith(code))return;
   const start=rows.slice(0,number-1).reduce((sum,item)=>sum+item.length+1,0)+row.indexOf(code);
-  smart.current?.select(start,start+code.length);
+  smart.ref.current?.select(start,start+code.length);
   surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
  useImperativeHandle(repairRef,()=>({locate,viewLine}));
@@ -370,8 +370,8 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
   <header><Code2 size={16}/><strong>{file}</strong><span className="coach-file-state" data-dirty={dirty}>{dirty?tr('초안 · 파일 저장 전','Draft · file not saved','下書き・ファイル未保存','草稿 · 文件未保存'):tr('저장한 파일','Saved file','保存したファイル','已保存的文件')}</span></header>
-  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={locate}>{locateLabel}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><button className="coach-text-button" onClick={()=>smart.current?.undo()}>{tr('실행 취소','Undo','元に戻す')}</button><button className="coach-text-button" onClick={()=>smart.current?.redo()}>{tr('다시 실행','Redo','やり直す')}</button>
-   {starter!==undefined&&<button type="button" className="coach-text-button" data-testid="restore-starter" disabled={draft===starter} onClick={()=>smart.current?.replace(starter)}>{tr('원본을 초안에 불러오기','Load original into draft','下書きを元の内容に戻す','将原始内容载入草稿')}</button>}
+  <div className="coach-source-tools"><button className="coach-text-button" data-testid="coach-locate" disabled={!selection} onClick={locate}>{locateLabel}{line!==null?' · '+tr(`줄 ${line}`,`line ${line}`,`${line}行`,`第${line}行`):''}</button><HistoryButtons controls={smart} className="coach-text-button"/>
+   {starter!==undefined&&<button type="button" className="coach-text-button" data-testid="restore-starter" disabled={draft===starter} onClick={()=>smart.ref.current?.replace(starter)}>{tr('원본을 초안에 불러오기','Load original into draft','下書きを元の内容に戻す','将原始内容载入草稿')}</button>}
   </div>
   <div className="coach-source-actions">
    <button className="primary-button" data-testid="coach-apply" aria-keyshortcuts="Control+s Meta+s" disabled={!dirty||testing} onClick={save}>{tr('저장','Save','保存','保存')} <kbd>Ctrl S</kbd></button>
@@ -384,7 +384,7 @@ function CafeSourceEditor({repairRef,phoneWidth,starter,html,stage,file,source,h
    {stage==='keep'&&<p>{tr('조건을 없애고, 주문을 읽은 다음 줄에서 바로 보관해도 돼요. 들여쓰기를 맞춰 보세요.','You can also remove the condition and store every order immediately after reading it. Match the indentation.','条件を外して、注文を読み取った直後に保存する方法もあります。字下げをそろえてね。','也可以去掉条件，在读取订单后直接保存。注意缩进。')}</p>}
   </>}</div>}
   {stage==='size'&&<MenuFit html={html} css={draft} width={phoneWidth} draft={dirty}/>}
-  <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput ref={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
+  <div ref={surface} className="coach-code-surface" data-testid="coach-source-input"><div ref={lines} className="coach-code-lines" aria-hidden="true">{draft.split('\n').map((_,i)=><div key={i} data-target={line===i+1}>{i+1}</div>)}</div><div className="coach-code-field"><SmartCodeInput controls={smart} file={file} value={draft} onChange={value=>{setSaveReminder(false);setDraft(value);onPreview(value);}} onSave={save} onTest={check} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop;}}/></div></div>
   {externalChange&&<p role="status">{tr('다른 에디터에서 파일이 바뀌었어요. 내 초안을 저장하면 그 파일을 덮어씁니다.','Another editor changed this file. Saving your draft will replace that file.','別のエディターでファイルが変わりました。下書きを保存すると上書きします。')}</p>}
 
  </section>;

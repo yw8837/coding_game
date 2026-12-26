@@ -9,10 +9,10 @@ import {GameContextMenu} from './GameContextMenu';
 import {readGameClipboard, writeGameClipboard} from './game-clipboard';
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
-export function TextContextMenu({children, field, replace, undo, redo, clear, output = false}: {
+export function TextContextMenu({children, field, replace, undo, redo, canUndo = true, canRedo = true, clear, output = false}: {
   children: ReactElement; field: RefObject<Field | null>;
   replace: (text: string, start: number, end: number) => void;
-  undo?: () => void; redo?: () => void; clear?: () => void; output?: boolean;
+  undo?: () => void; redo?: () => void; canUndo?: boolean; canRedo?: boolean; clear?: () => void; output?: boolean;
 }) {
   const language = useLanguage(), tr = (ko:string,en:string,ja:string,zh?:string) =>localizedCopy(ko,en,ja,zh)[language];
   const snapshot = useRef({value: '', start: 0, end: 0, selected: '', element: null as Field | null});
@@ -45,8 +45,8 @@ export function TextContextMenu({children, field, replace, undo, redo, clear, ou
     } catch {failure();}
   };
   return <GameContextMenu onOpen={capture} onClose={() => field.current?.focus()} actions={[
-    ...(undo ? [{label:tr('실행 취소','Undo','元に戻す'),run:undo}] : []),
-    ...(redo ? [{label:tr('다시 실행','Redo','やり直す'),run:redo}] : []),
+    ...(undo ? [{label:tr('실행 취소','Undo','元に戻す','撤销'),run:undo,disabled:!canUndo}] : []),
+    ...(redo ? [{label:tr('다시 실행','Redo','やり直す','重做'),run:redo,disabled:!canRedo}] : []),
     {label:tr('복사','Copy','コピー'),run:() => {void copy();},disabled:!selected},
     ...(!output ? [{label:tr('잘라내기','Cut','切り取り'),run:() => {void copy(true);},disabled:!selected}] : []),
     {label:tr('붙여넣기','Paste','貼り付け'),run:() => {void paste();}},

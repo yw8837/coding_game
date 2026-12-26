@@ -2,10 +2,10 @@
 import {localizedCopy} from '@/lib/game/zh';
 import {useEffect,useRef,useState} from 'react';
 import Image from 'next/image';
-import {ArrowRight,Check,Lock,Send,Rocket,RotateCcw} from 'lucide-react';
+import {ArrowRight,Check,Lock,Send,Rocket} from 'lucide-react';
 import {useLanguage} from '@/lib/game/i18n';
 import {RELEASE_START_FILES,RELEASE_EXAMPLE,filterReleaseItems,evaluateRelease,releaseFiles,releaseHash,releaseUnlocked,releaseFresh,releaseBuildFresh,simulateReleaseRequest} from '@/lib/game/release';
-import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
+import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import {ReleaseAuthoring} from './ReleaseAuthoring';
 import {ReleaseLearning} from './ReleaseLearning';
 import {CampaignGoal} from './CampaignGoal';
@@ -31,7 +31,7 @@ function LegacyReleaseProject({props,onLetter,onMap}:ReleaseProjectProps) {
  const [message,setMessage]=useState(''),[sent,setSent]=useState<string[]>([]),[requestStatus,setRequestStatus]=useState<'stored'|'lost'|'offline'|null>(null);
  const [query,setQuery]=useState(''),[category,setCategory]=useState(''),[inquiryItem,setInquiryItem]=useState('');
  const [phone,setPhone]=useState(true),[loaded,setLoaded]=useState(false),[previewOpen,setPreviewOpen]=useState(true);
- const smart=useRef<SmartCodeHandle>(null),heading=useRef<HTMLHeadingElement>(null),publishedCard=useRef<HTMLDivElement>(null);
+ const smart=useCodeControls(),heading=useRef<HTMLHeadingElement>(null),publishedCard=useRef<HTMLDivElement>(null);
  const files=releaseFiles(state),evaluation=evaluateRelease(files,progress.formatRevision===2),preview=evaluation.preview;
  const productItems=preview.personalized?preview.product.items:[{name:tr('모노 카페','Mono Cafe','モノカフェ'),detail:tr('커피와 메뉴','Coffee and menus','コーヒーとメニュー'),category:tr('가게','Places','お店')},{name:tr('새벽빵집','Dawn Bakery','夜明けベーカリー'),detail:tr('여섯 개 한 상자','Six in a box','6個で1箱'),category:tr('가게','Places','お店')}];
  const visibleItems=filterReleaseItems(productItems,query,category),categories=Array.from(new Set(productItems.map(item=>item.category).filter(Boolean)));
@@ -70,8 +70,8 @@ function LegacyReleaseProject({props,onLetter,onMap}:ReleaseProjectProps) {
     {!published&&<><div className="release-mode"><button className="outline-button" data-testid="release-code-mode" aria-pressed={codeMode} onClick={()=>setCodeMode(!codeMode)}>{codeMode?tr('한 부분씩 쓰기','Write one part at a time','1つずつ書く'):tr('전체 코드 직접 편집','Edit full code','コード全体を編集')}</button><small>{tr('도움을 써도 같은 배포 기록이 남아요.','Both ways create the same release record.','どちらでも同じ公開記録になります。')}</small></div>{!codeMode&&<ReleaseLearning requireProject={progress.formatRevision===2} files={files} onEdit={(file,content)=>onAction({type:'career-release-edit',file,content})}/>}</>}
     <div className={'release-workspace '+(!codeMode&&!published?'guided-release':'')}><section className="release-files" hidden={!codeMode&&!published}><nav className="career-file-tabs" aria-label={tr('최종 프로젝트 파일','Final project files','最後の作品のファイル')}>{Object.keys(published?files:RELEASE_START_FILES).map(name=><button key={name} aria-pressed={file===name} onClick={()=>{setFile(name);setHint(false);setAnswer(false);setEditError('');}}>{name}</button>)}</nav>
      <p className="release-file-help">{purposes[file]}</p>
-     {!published&&<div className="career-editor-tools"><button onClick={()=>smart.current?.undo()}><RotateCcw size={13}/>{tr('실행 취소','Undo','元に戻す')}</button><button onClick={()=>smart.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
-     {published?<pre className="career-readonly">{files[file]}</pre>:<div className="career-code-input release-code"><SmartCodeInput ref={smart} file={file} value={files[file]??''} onScroll={()=>{}} onChange={content=>{if(content.length>20000){setEditError(tr('파일은 20,000자까지 저장할 수 있어요. 이전 파일은 그대로예요.','A file can contain at most 20,000 characters. Your previous file is unchanged.','ファイルは20,000文字までです。前のファイルはそのままです。'));return;}setEditError('');onAction({type:'career-release-edit',file,content});}} onTest={()=>onAction({type:'career-release-test'})}/></div>}
+     {!published&&<div className="career-editor-tools"><HistoryButtons controls={smart}/><button onClick={()=>smart.ref.current?.complete()}>{tr('자동완성','Complete','補完')}</button><span>Tab · Ctrl+Enter</span></div>}
+     {published?<pre className="career-readonly">{files[file]}</pre>:<div className="career-code-input release-code"><SmartCodeInput controls={smart} file={file} value={files[file]??''} onScroll={()=>{}} onChange={content=>{if(content.length>20000){setEditError(tr('파일은 20,000자까지 저장할 수 있어요. 이전 파일은 그대로예요.','A file can contain at most 20,000 characters. Your previous file is unchanged.','ファイルは20,000文字までです。前のファイルはそのままです。'));return;}setEditError('');onAction({type:'career-release-edit',file,content});}} onTest={()=>onAction({type:'career-release-test'})}/></div>}
      {editError&&<p className="release-error" role="status" data-testid="release-edit-error">{editError}</p>}
      {!published&&<div className="release-help"><button className="career-text-button" data-testid="release-hint-toggle" aria-expanded={hint} onClick={()=>setHint(!hint)}>{tr('파일 힌트 · 검사 방법','File hint · how to check','ファイルのヒント・確認方法')}</button>{hint&&<div data-testid="release-file-hint"><p>{hints[file]}</p><p>{tr('미리보기에서 휴대폰 폭으로 바꿔 보고, 장소를 불러온 뒤 문의를 보내 보세요. 수정 후에는 최종 검사를 다시 실행하세요.','Use the phone-width preview, load the places and send an inquiry. Run final checks again after editing.','プレビューをスマホ幅にし、場所を読み込んで問い合わせを送ってみましょう。編集後は再検査します。')}</p></div>}</div>}
      {published&&<div className="release-help"><button className="career-text-button" data-testid="release-example-toggle" aria-expanded={answer} onClick={()=>setAnswer(!answer)}>{tr('예시 파일 보기','View example files','ファイル例を見る')}</button>{answer&&<div className="release-examples">{Object.entries(RELEASE_EXAMPLE).map(([name,source])=><div key={name}><strong>{name}</strong><pre>{source}</pre></div>)}</div>}</div>}

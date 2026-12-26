@@ -31,7 +31,7 @@ import {careerImpact} from '@/lib/game/career-impact';
 import '@/app/career-impact.css';
 import {allowedCareerFile,careerCodeModeSafe} from '@/lib/game/career-code';
 import {StudioScene} from './StoryArt';
-import {SmartCodeInput,type SmartCodeHandle} from './SmartCodeInput';
+import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import type {GameProps} from './types';
 
 type Text=(ko:string,en:string,ja:string,zh?:string)=>string;
@@ -68,13 +68,13 @@ function WorkTabs({tab,onChange,text}:{tab:WorkTab;onChange:(tab:WorkTab)=>void;
 }
 
 function CareerEditor({job,files,file,onFile,onEdit,onTest,readOnly,text,localize,session}:{job:CareerJob;files:Record<string,string>;file:string;onFile:(file:string)=>void;onEdit:(content:string)=>void;onTest:()=>void;readOnly:boolean;text:Text;localize:Localize;session:number}){
- const smart=useRef<SmartCodeHandle>(null),numbers=useRef<HTMLDivElement>(null);
+ const smart=useCodeControls(),numbers=useRef<HTMLDivElement>(null);
  const source=files[file]??'';
  return <section className="career-editor" aria-label={text('의뢰 파일 편집','Edit job files','依頼ファイルの編集')}>
   <nav className="career-file-tabs" aria-label={text('프로젝트 파일','Project files','プロジェクトのファイル')}>{Object.keys(job.files).map(name=><button type="button" key={name} aria-pressed={file===name} onClick={()=>onFile(name)}><span>{name}</span>{files[name]!==job.files[name]&&<span className="career-file-mark" aria-label={text('수정됨','Edited','変更あり')}>M</span>}</button>)}</nav>
   <p className="career-file-description">{job.fileDescriptions[file]?localize(job.fileDescriptions[file]):file}</p>
-  {!readOnly&&<div className="career-editor-tools"><button type="button" onClick={()=>smart.current?.undo()}>{text('실행 취소','Undo','元に戻す')}</button><button type="button" onClick={()=>smart.current?.redo()}>{text('다시 실행','Redo','やり直す')}</button><button type="button" onClick={()=>smart.current?.complete()}>{text('자동완성','Complete','補完')}</button><span>{text('Tab 들여쓰기 · Ctrl+Enter 검사','Tab indent · Ctrl+Enter checks','Tabで字下げ · Ctrl+Enterで検査')}</span></div>}
-  {readOnly?<pre className="career-readonly">{source}</pre>:<div className="career-code-surface"><div className="career-lines" ref={numbers} aria-hidden="true">{source.split('\n').map((_,index)=><div key={index}>{index+1}</div>)}</div><div className="career-code-input"><SmartCodeInput key={job.id+':'+session} ref={smart} file={file} value={source} onChange={onEdit} onTest={onTest} onScroll={event=>{if(numbers.current)numbers.current.scrollTop=event.currentTarget.scrollTop;}}/></div></div>}
+  {!readOnly&&<div className="career-editor-tools"><HistoryButtons controls={smart}/><button type="button" onClick={()=>smart.ref.current?.complete()}>{text('자동완성','Complete','補完')}</button><span>{text('Tab 들여쓰기 · Ctrl+Enter 검사','Tab indent · Ctrl+Enter checks','Tabで字下げ · Ctrl+Enterで検査')}</span></div>}
+  {readOnly?<pre className="career-readonly">{source}</pre>:<div className="career-code-surface"><div className="career-lines" ref={numbers} aria-hidden="true">{source.split('\n').map((_,index)=><div key={index}>{index+1}</div>)}</div><div className="career-code-input"><SmartCodeInput key={job.id+':'+session} controls={smart} file={file} value={source} onChange={onEdit} onTest={onTest} onScroll={event=>{if(numbers.current)numbers.current.scrollTop=event.currentTarget.scrollTop;}}/></div></div>}
   <footer><span>{readOnly?text('전달한 파일 · 읽기 전용','Delivered files · read only','提出済みファイル · 読み取り専用'):text('내 PC에 자동 저장','Autosaved on your PC','PCに自動保存')}</span><span>{source.length.toLocaleString()} / 20,000</span></footer>
  </section>;
 }
