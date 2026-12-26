@@ -6,16 +6,16 @@ import json, os
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[2]
-out = root / 'output/release-ux-20261013/demo-boundary-locale'
+out = Path(os.environ.get('CODESHIFT_QA_DIR', root / 'output/release-ux-20261013/demo-boundary-locale'))
 out.mkdir(parents=True, exist_ok=True)
 base = os.environ.get('CODESHIFT_QA_URL', 'http://127.0.0.1:5191/')
-fixture = Path(os.environ.get('CODESHIFT_FULL_SAVE', 'C:/codex-workspaces/codeshift-release-20261012/output/curriculum-20261013/career/ending-save.json'))
+fixture = Path(os.environ.get('CODESHIFT_FULL_SAVE', root / 'output/curriculum-20261013/career/ending-save.json'))
 report = {'locales': [], 'importedFullSave': False}
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True)
     try:
-        for lang, locale, zone in [('ko', 'ko-KR', 'Asia/Seoul'), ('en', 'en-US', 'America/New_York'), ('ja', 'ja-JP', 'Asia/Tokyo')]:
+        for lang, locale, zone in [('ko', 'ko-KR', 'Asia/Seoul'), ('en', 'en-US', 'America/New_York'), ('ja', 'ja-JP', 'Asia/Tokyo'), ('zh', 'zh-CN', 'Asia/Shanghai')]:
             c = b.new_context(locale=locale, timezone_id=zone, viewport={'width':1366, 'height':768})
             # Model a region service with no answer; the built page still hydrates normally.
             c.route('**/api/locale', lambda r: r.fulfill(status=200, content_type='application/json', body='{"language":null}'))
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.goto(base,wait_until='networkidle'); p.get_by_test_id('title-continue').click()
         if p.get_by_test_id('demo-complete').is_visible():
-            p.get_by_test_id('demo-complete').locator('.primary-button').click()
+            p.get_by_test_id('demo-workspace').click()
         for app in ['Python Automation','SQL Database','Practice jobs']:
             assert p.locator('.pc-shortcuts').get_by_role('button',name=app,exact=True).count() == 0
         p.get_by_test_id('taskbar-start').click()

@@ -86,7 +86,8 @@ def visit_repair(p,w,lang,name):
         if i<2:
             get('cafe-return-next').click()
     expect(get('cafe-return-done')).to_be_visible()
-    expect(get('cafe-return-score')).to_contain_text('0 / 3')
+    expect(get('cafe-return-score').locator('b')).to_have_text('0 / 3')
+    expect(get('cafe-return-impact')).to_contain_text('₩1,600' if name=='bakery-price' else '6')
     expect(get('cafe-return-amount')).to_be_disabled()
     get('cafe-return-next').click()
     expect(get('cafe-return-visit')).to_have_attribute('data-shift','1')
@@ -97,10 +98,12 @@ def visit_repair(p,w,lang,name):
         get('cafe-return-amount').select_option(str(answer))
         get('cafe-return-run').click()
         expect(get('cafe-return-result')).to_have_attribute('data-decision','served')
-        expect(get('cafe-return-score')).to_contain_text(f'{i+1} / 3')
+        expect(get('cafe-return-score').locator('b')).to_have_text(f'{i+1} / 3')
+        expect(get('cafe-return-previous')).to_contain_text('0 / 3')
         if i<2:
             get('cafe-return-next').click()
     expect(get('cafe-return-done')).to_be_visible()
+    expect(get('cafe-return-impact')).to_contain_text('₩800' if name=='bakery-price' else '6')
     if lang!='ko':
         assert not re.search('[가-힣]',view.inner_text())
     p.screenshot(path=str(out/f'{lang}-visit-{name}-perfect.png'),animations='disabled')

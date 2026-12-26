@@ -6,14 +6,14 @@ import json, os
 from playwright.sync_api import sync_playwright, expect
 
 out=Path(os.environ.get('CODESHIFT_QA_DIR','output/demo-20261010'));out.mkdir(parents=True,exist_ok=True)
-base='http://127.0.0.1:5173'
+base=os.environ.get('CODESHIFT_QA_BASE','http://127.0.0.1:5173').rstrip('/')
 key='codeshift-intro-demo-v1'
-seed=Path('output/0.13.1-qa/ko-chosen-route-save.json')
+seed=Path(os.environ.get('CODESHIFT_FULL_SAVE','output/0.13.1-qa/ko-chosen-route-save.json'))
 reports=[]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  try:
-  for region, edge_country, browser_locale, expected in [('ko',None,'en-US','ko'),('ja',None,'en-US','ja'),('en',None,'ko-KR','en'),(None,None,'ja-JP','ja'),(None,'KR','en-US','ko'),(None,'JP','en-US','ja')]:
+  for region, edge_country, browser_locale, expected in [('ko',None,'en-US','ko'),('ja',None,'en-US','ja'),('en',None,'ko-KR','en'),('zh',None,'ja-JP','zh'),(None,None,'zh-CN','zh'),(None,None,'ja-JP','ja'),(None,'KR','en-US','ko'),(None,'JP','en-US','ja')]:
    context=browser.new_context(locale=browser_locale,viewport={'width':1280,'height':720})
    page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.route('**/api/locale',lambda route:route.fulfill(json={'language':region}))
@@ -37,18 +37,26 @@ with sync_playwright() as pw:
   page.locator('.pc-play').click();expect(page.get_by_test_id('demo-complete')).to_be_visible()
   before=page.evaluate('(k)=>JSON.parse(localStorage.getItem(k))',key)
   expected_seed=json.loads(seed.read_text(encoding='utf-8'))
-  # This pre-studio fixture predates the optional post-release workspace.
-  # Assert exact preservation of every old field, plus its documented null default.
+  # Older saves predate the optional post-release studio. Check every field,
+  # including a populated studio on a current save or its null legacy default.
   expected_career={**expected_seed['gameplay']['career']}
   expected_career.setdefault('studio',None)
   assert before['gameplay']['career']==expected_career
-  page.get_by_test_id('demo-complete').locator('.primary-button').click()
+  page.get_by_test_id('demo-workspace').click()
   expect(page.locator('.pc-window[data-window=career]')).to_have_count(0)
   expect(page.get_by_test_id('opening-first-client')).to_have_count(0)
   page.screenshot(path=str(out/'demo-imported-full-save.png'),animations='disabled')
   page.get_by_test_id('taskbar-start').click()
-  expect(page.locator('.pc-start-apps').get_by_role('button',name='Contracts',exact=True)).to_have_count(0)
-  page.keyboard.press('Escape')
+  # The sample contract is available after OPEN. Importing a complete campaign
+  # must never add other clients, the release workspace or any paid apps.
+  apps=page.locator('.pc-start-apps')
+  for title in ['Python Automation','SQL Database','Practice jobs']:
+   expect(apps.get_by_role('button',name=title,exact=True)).to_have_count(0)
+  apps.get_by_role('button',name='Contracts',exact=True).click()
+  expect(page.get_by_test_id('career-job-bakery-price')).to_be_visible()
+  expect(page.locator('[data-testid^="career-job-"]')).to_have_count(1)
+  for name in ['career-job-library-loans','career-map-button','career-release-button','career-tools-button','studio-start','studio-editor']:
+   expect(page.get_by_test_id(name)).to_have_count(0)
   # Full data must still be exportable; no save truncation on load/reload/export.
   page.get_by_test_id('taskbar-start').click()
   page.get_by_role('button',name='Settings',exact=True).click()
@@ -59,7 +67,7 @@ with sync_playwright() as pw:
   for field in ['career','lab','practice']:
    assert exported['gameplay'][field]==before['gameplay'][field],field
   assert not errors,errors
-  reports.append({'fullSaveImportedThroughUI':True,'careerBlocked':True,'fullSaveBackupPreserved':True,'pageErrors':errors})
+  reports.append({'fullSaveImportedThroughUI':True,'onlyBakeryContract':True,'fullSaveBackupPreserved':True,'pageErrors':errors})
   context.close()
   for path,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja'),('/about/zh','zh')]:
    page=browser.new_page(viewport={'width':1280,'height':720})

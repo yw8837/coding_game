@@ -7,7 +7,7 @@ export const koreanDemoCopy: AboutCopy = {
   languageLabel: '소개 페이지 언어', skip: '소개 내용으로 건너뛰기',
   workingTitle: 'Localhost Hero · 웹 데모',
   hero: '이 카페, 당신의 코드가 필요해요.',
-  lead: '지우의 카페가 문을 열 수 있게 메뉴판, 계산대, 주방 주문을 고쳐 보세요. 첫 손님을 맞고 나면 새벽빵집에서 다음 의뢰가 옵니다.',
+  lead: '커피 세 잔에 4,503원? 계산대를 고치고 빵집 의뢰에 도전하세요. Steam의 Windows 정식판에선 내 사이트를 만들어 HTML로 내보낼 수 있어요.',
   play: '무료 데모 플레이',
   facts: [{ label: '공개 범위', value: '카페 3장 + OPEN + 새벽빵집 의뢰' }, { label: '플레이 환경', value: 'PC 브라우저 · 무료 · 가입 없이' }, { label: '언어', value: '한국어 / English / 日本語 / 简体中文' }],
   overviewTitle: '컴퓨터를 조작하는 코딩 퍼즐',

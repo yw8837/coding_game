@@ -6,7 +6,7 @@ export const chineseDemoCopy: AboutCopy = {
   nav: ['游戏内容', '游玩方式', '常见问题'], navLabel: '游戏介绍导航',
   languageLabel: '介绍页面语言', skip: '跳转到游戏介绍', workingTitle: 'Localhost Hero · 浏览器试玩版',
   hero: '这家咖啡馆，需要你的代码。',
-  lead: '智友的咖啡馆还没开张。修好手机菜单、收银台和厨房接单系统，迎接第一位顾客。接下来，黎明面包店也会来找你帮忙。',
+  lead: '三杯咖啡只要 4,503 韩元？修好收银台，再去帮面包店。Steam 上的 Windows 正式版还可以制作自己的网站，导出为 HTML。',
   play: '免费试玩',
   facts: [{ label: '试玩内容', value: '咖啡馆三章 + 开业活动 + 面包店委托' }, { label: '运行环境', value: '电脑浏览器 · 免费 · 无需注册' }, { label: '界面语言', value: '한국어 / English / 日本語 / 简体中文' }],
   overviewTitle: '在虚拟桌面上解决真实的问题',

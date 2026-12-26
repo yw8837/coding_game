@@ -53,7 +53,7 @@ export function serveGuest(work:DeliveredWork,round:number,amount:number,shift=0
 // Session-only. Misses cost no credits. Changing a selection before checking
 // is free, but changing it afterwards cannot turn a retry into a first try.
 export function startGuestShift(shift=0){
- return {shift,round:0,firstTries:0,attempted:false,amount:0,result:null as GuestResult|null};
+ return {shift,round:0,firstTries:0,servedUnits:0,savedWon:0,attempted:false,amount:0,result:null as GuestResult|null};
 }
 export type GuestShift=ReturnType<typeof startGuestShift>;
 
@@ -65,12 +65,17 @@ export function chooseGuestAmount(turn:GuestShift,amount:number):GuestShift{
 export function checkGuestOrder(work:DeliveredWork,turn:GuestShift):GuestShift{
  if(turn.result||!turn.amount)return turn;
  const result=serveGuest(work,turn.round,turn.amount,turn.shift);
- const firstTries=turn.firstTries+Number(!turn.attempted&&result.decision==='served');
- return {...turn,attempted:true,result,firstTries};
+ if(result.decision!=='served')return {...turn,attempted:true,result};
+ // Compare with buying every roll individually. The paid amount comes from
+ // the player's verified delivery. Neither retries nor seat bookings save money.
+ const unit=work.job.id==='bakery-price'?careerExpected(work.job.id,{quantity:1}):null;
+ const saving=typeof unit==='number'&&typeof result.actual==='number'?turn.amount*unit-result.actual:0;
+ return {...turn,attempted:true,result,firstTries:turn.firstTries+Number(!turn.attempted),
+  servedUnits:turn.servedUnits+turn.amount,savedWon:turn.savedWon+saving};
 }
 
 export function nextGuest(turn:GuestShift):GuestShift{
  if(turn.result?.decision!=='served')return turn;
  if(turn.round===CAFE_GUESTS-1)return startGuestShift((turn.shift+1)%CAFE_SHIFTS);
- return {...startGuestShift(turn.shift),round:turn.round+1,firstTries:turn.firstTries};
+ return {...startGuestShift(turn.shift),round:turn.round+1,firstTries:turn.firstTries,servedUnits:turn.servedUnits,savedWon:turn.savedWon};
 }

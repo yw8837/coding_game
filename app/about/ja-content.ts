@@ -7,7 +7,7 @@ export const japaneseDemoCopy: AboutCopy = {
   languageLabel: '紹介ページの言語', skip: 'ゲーム紹介へスキップ',
   workingTitle: 'Localhost Hero · ブラウザデモ',
   hero: 'このカフェに、あなたのコードを。',
-  lead: 'ジウのカフェは開店前。スマホのメニュー、レジの計算、厨房への注文を直して最初のお客さんを迎えよう。次の依頼は夜明けベーカリーから届きます。',
+  lead: 'コーヒー3杯で4,503ウォン？ レジを直したら、次はパン屋へ。SteamのWindows製品版では、自作サイトをHTMLで書き出せます。',
   play: '無料デモをプレイ',
   facts: [{ label: 'デモの内容', value: 'カフェ3章 + OPEN + ベーカリーの依頼' }, { label: 'プレイ環境', value: 'PCブラウザ · 無料 · 登録不要' }, { label: '言語', value: '韓国語 / 英語 / 日本語 / 簡体字中国語' }],
   overviewTitle: '仮想デスクトップで解くコーディングパズル',

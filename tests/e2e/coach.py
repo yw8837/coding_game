@@ -348,12 +348,21 @@ def check_demo_bakery(p, lang):
                 expect(get('cafe-return-next')).to_have_count(0)
             choice.select_option(str(amount))
             run.focus()
-            p.keyboard.press('Enter')
+            p.keyboard.down('Enter')
+            p.keyboard.down('Enter')
+            p.keyboard.up('Enter')
             expect(get('cafe-return-result')).to_have_attribute('data-decision', 'served')
             expect(choice).to_be_disabled()
-            expect(get('cafe-return-score')).to_contain_text(f'{guest + shift} / 3')
+            expect(get('cafe-return-score').locator('b')).to_have_text(f'{guest + shift} / 3')
+            if shift:
+                expect(get('cafe-return-previous')).to_contain_text('2 / 3')
+            else:
+                expect(get('cafe-return-previous')).to_have_count(0)
             if guest == 2:
                 expect(get('cafe-return-done')).to_be_visible()
+                impact = get('cafe-return-impact')
+                expect(impact).to_contain_text(str(sum(answers)))
+                expect(impact).to_contain_text('₩800' if shift else '₩1,600')
                 p.screenshot(path=str(out / f'{lang}-bakery-visit-{shift}.png'), animations='disabled')
             if lang != 'ko':
                 assert not re.search('[가-힣]', view.inner_text())
@@ -1460,7 +1469,20 @@ with sync_playwright() as pw:
                 expect(p.get_by_test_id('demo-next-case')).to_contain_text({'ko':'정식판에서 고를','en':'you can choose','ja':'製品版で選べる','zh':'正式版可选'}[lang])
                 check_demo_links(p.get_by_test_id('demo-complete'), lang)
                 p.screenshot(path=str(out / f'{lang}-demo-complete.png'), animations='disabled')
-                p.get_by_test_id('demo-complete').locator('.primary-button').click()
+                expect(p.get_by_test_id('progress-moment')).to_have_count(0)
+                expect(p.get_by_test_id('demo-earned')).to_contain_text(f'+{state(p)["credits"] - credits_before} cr')
+                start = p.get_by_test_id('demo-serve-now')
+                expect(start).to_be_in_viewport(ratio=0.98)
+                start.click()
+                counter = p.get_by_test_id('demo-bakery-counter')
+                expect(counter).to_be_visible()
+                expect(p.get_by_test_id('demo-complete')).to_have_count(0)
+                expect(counter.get_by_test_id('cafe-return-amount')).to_be_focused()
+                counter.get_by_test_id('cafe-return-amount').select_option('6')
+                counter.get_by_test_id('cafe-return-run').dblclick()
+                expect(counter.get_by_test_id('cafe-return-result')).to_have_attribute('data-decision', 'served')
+                expect(counter.get_by_test_id('cafe-return-score').locator('b')).to_have_text('1 / 3')
+                counter.get_by_test_id('demo-bakery-finish').click()
                 expect(p.get_by_test_id('demo-revisit-sample')).to_be_visible()
                 check_demo_links(p.get_by_test_id('demo-summary'), lang)
                 check_demo_bakery(p, lang)
@@ -1468,6 +1490,9 @@ with sync_playwright() as pw:
                 p.reload(wait_until='networkidle')
                 p.locator('.pc-play').click()
                 expect(p.get_by_test_id('demo-complete')).to_be_visible()
+                expect(p.get_by_test_id('demo-earned')).to_have_count(0)
+                p.get_by_test_id('demo-workspace').click()
+                expect(p.get_by_test_id('demo-bakery-visit')).to_be_visible()
                 assert state(p)['gameplay']['career']['completed'] == ['bakery-price']
                 assert state(p)['credits'] == saved_credits
                 assert state(p)['completed'] == [0, 1, 2] and state(p)['gameplay']['openingCelebrated']
@@ -1544,8 +1569,14 @@ with sync_playwright() as pw:
         (out / 'coach-report.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps(reports, ensure_ascii=False))
     except Exception:
-        p.screenshot(path=str(out / 'coach-failure.png'))
-        (out / 'coach-failure.txt').write_text(p.locator('body').inner_text(), encoding='utf-8')
+        # A failed fresh navigation can leave the previous, closed page in p.
+        # Preserve the original exception even when the renderer cannot take a screenshot.
+        if 'p' in locals() and not p.is_closed():
+            try:
+                p.screenshot(path=str(out / 'coach-failure.png'))
+                (out / 'coach-failure.txt').write_text(p.locator('body').inner_text(), encoding='utf-8')
+            except Exception as capture_error:
+                print('Could not capture failed page:', capture_error, flush=True)
         raise
     finally:
         b.close()

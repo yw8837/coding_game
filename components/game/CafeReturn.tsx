@@ -68,7 +68,8 @@ function VisitCounter({request,amount,result}:{request:GuestRequest;amount:numbe
 export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
  const lang=useLanguage();
  const [turn,setTurn]=useState(()=>startGuestShift());
- const {round,shift,amount,result,firstTries}=turn;
+ const {round,shift,amount,result,firstTries,servedUnits,savedWon}=turn;
+ const [previousScore,setPreviousScore]=useState<number|null>(null);
  const select=useRef<HTMLSelectElement>(null);
  const refocus=useRef(false);
  useLayoutEffect(()=>{
@@ -89,6 +90,7 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
   playGameFeedback(success?'success':'eval-pulse');
  };
  const move=()=>{
+  if(done)setPreviousScore(firstTries);
   refocus.current=true;
   setTurn(nextGuest);
  };
@@ -97,6 +99,7 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
    <span>{tr('오늘의 손님','Today’s guests','今日のお客さん','今日顾客')} <b>{round+1} / {CAFE_GUESTS}</b></span>
    <span className={styles.record} data-testid="cafe-return-score" data-perfect={firstTries===CAFE_GUESTS}>
     {tr('첫 시도 성공','First try','一発成功','一次成功')} <b>{firstTries} / {CAFE_GUESTS}</b>
+    {previousScore!==null&&<small data-testid="cafe-return-previous"> · {tr('직전','Last','前回','上轮')} {previousScore} / {CAFE_GUESTS}</small>}
    </span>
    <strong>{request.kind==='rolls'?<><Wallet size={17}/>{won(request.budget)}</>:<><Users size={17}/>{request.occupied} / 3 {tr('착석','seated','着席','已入座')}</>}</strong>
   </header>
@@ -113,7 +116,9 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
        {Array.from({length:request.max},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
       </select>
      </label>
-     {served?<button type="button" className="primary-button" data-testid="cafe-return-next" onClick={move}>
+     {served?<button type="button" className="primary-button" data-testid="cafe-return-next"
+      onClick={event=>{if(event.detail<=1)move();}}
+      onKeyDown={event=>{if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();}}>
       {done?tr('새 주문 받기','New orders','新しい注文へ','接新订单'):tr('다음 손님','Next guest','次のお客さん','下一位顾客')} <ArrowRight size={16} aria-hidden="true"/>
      </button>:<button type="button" className="primary-button" data-testid="cafe-return-run" disabled={amount===0||!!result} onClick={serve}>
       {bakery?tr('계산하기','Check total','会計する','结算'):tr('예약하기','Book seats','予約する','预订')}
@@ -127,12 +132,21 @@ export function CafeGuestVisit({work,tr}:{work:DeliveredWork;tr:Tr}){
     tr('수량을 고르면 내 코드로 계산할 수 있어요.','Choose a quantity to run your pricing rule.','個数を選んで自分のコードで計算しよう。','选择数量，用你写的规则结算。')
     :tr('인원을 고르면 도서관에서 고친 한도 규칙을 써요.','Choose a group to try the limit you fixed at the library.','人数を選んで図書館で直した上限ルールを使おう。','选择人数，试用你在图书馆修好的上限规则。')}
     {done&&<b data-testid="cafe-return-done">
-     {firstTries===CAFE_GUESTS
+     <span data-testid="cafe-return-impact">{bakery
+      ?tr(`빵 ${servedUnits}개 · 낱개로 살 때보다 ${won(savedWon)} 절약`,
+       `${servedUnits} rolls · ${won(savedWon)} saved over buying singles`,
+       `パン計${servedUnits}個 · 単品で買うより${won(savedWon)}お得`,
+       `共 ${servedUnits} 个面包 · 比单买省了 ${won(savedWon)}`)
+      :tr(`독자 ${servedUnits}명과 세 번의 만석!`,`${servedUnits} readers joined. Three full tables!`,
+       `読者${servedUnits}人が参加、3回とも満席！`,`新来了 ${servedUnits} 位读者，三场都满座！`)}</span>
+     {' '}{firstTries===CAFE_GUESTS
       ?tr('세 팀 모두 한 번에 성공!','Three perfect orders!','3組とも一発成功！','三组都一次成功！')
-      :tr('세 팀 모두 완료!','All three groups served!','3組とも完了！','三组都完成了！')}
-     {' '}{tr('첫 시도 성공','First try','一発成功','一次成功')} {firstTries} / {CAFE_GUESTS} · {bakery
-      ?tr('다음엔 예산이 달라져요.','New budgets next round.','次は予算が変わります。','下一轮的预算会变。')
-      :tr('다음엔 빈자리가 달라져요.','Next round, the seats change.','次は空席が変わります。','下一轮的空座会变。')}
+      :previousScore!==null&&firstTries>previousScore
+       ?tr('직전보다 더 많이 맞혔어요!','You beat your last round!','前回の記録を更新！','超过上一轮了！')
+       :tr('세 팀 모두 완료!','All three groups served!','3組とも完了！','三组都完成了！')}
+     {' '}{bakery
+      ?tr('새 예산에 도전해 볼까요?','Try new budgets?','新しい予算で挑戦する？','试试新的预算？')
+      :tr('다른 자리로 다시 해 볼까요?','Try another seating plan?','別の席順で挑戦する？','换个座次再试试？')}
     </b>}
    </span>
   </div>

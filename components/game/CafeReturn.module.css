@@ -1,3 +1,32 @@
+.finish.finish {
+ grid-template-columns: minmax(0, 1fr);
+ gap: 12px;
+ overflow-x: hidden;
+ overflow-y: auto;
+ overscroll-behavior: contain;
+}
+.finish.finish::before { height: clamp(52px, 11vh, 92px); margin-bottom: 0; }
+.finish [data-slot="dialog-description"] { color: #cfdee6; line-height: 1.5; }
+.finish .payout { color: #ffda94; font-size: 14px; line-height: 1.5; }
+.finish :global(.demo-next-case) { margin: 0; padding: 10px 14px; }
+.finish :global(.demo-next-case) p { margin: 4px 0 0; line-height: 1.55; }
+.finish .exitActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.finish .exitActions button { min-height: 44px; flex: 1 1 auto; white-space: normal; }
+.finish button:focus-visible { outline: 2px solid #ffdc9b; outline-offset: 2px; }
+@media (max-height: 640px) {
+ .finish.finish { gap: 9px; }
+ .finish.finish::before { display: none; }
+ .finish.finish [data-slot="dialog-title"] { font-size: 20px; padding: 0 24px; }
+ .scene.demoVisit.demoVisit { padding: 12px 16px; gap: 9px; }
+ .demoVisit .visit header { padding-top: 9px; }
+ .demoVisit .line { margin-block: 6px; }
+ .demoVisit .order { padding-bottom: 9px; }
+ .demoVisit .receipt { padding-block: 8px; }
+}
+@media (max-width: 480px) {
+ .finish.finish { width: calc(100vw - 28px); padding-inline: 16px; }
+ .finish.finish [data-slot="dialog-title"] { font-size: 20px; }
+}
 .scene.scene {
  max-width: 770px;
  margin: 12px auto;
@@ -75,6 +104,8 @@
 .receipt[data-decision="over"], .receipt[data-decision="mismatch"] { color: #ffbd98; }
 .receipt[data-decision="served"] { color: #a4edbc; }
 .receipt b { display: block; }
+.receipt b span { display: block; color: #ffdc9b; }
+.record small { color: #c6dacc; font-size: 13px; white-space: nowrap; }
 .visit footer { font-size: 12px; line-height: 1.4; color: #c1d8cc; padding: 10px 16px; }
 .visit footer code { font-family: var(--mono); min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {

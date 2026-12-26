@@ -7,7 +7,7 @@ export const englishDemoCopy: AboutCopy = {
   languageLabel: 'Information page language', skip: 'Skip to game information',
   workingTitle: 'Localhost Hero · Browser demo',
   hero: 'This café needs your code.',
-  lead: 'Jiwoo can’t open the café until the menu fits on a phone, the till adds up and orders reach the kitchen. Get the first order through, then take a job at Dawn Bakery.',
+  lead: '₩4,503 for three coffees? Fix the till, then help the bakery. In the full game on Steam for Windows, build your own site and export it as HTML.',
   play: 'Play the free demo',
   facts: [{ label: 'Demo content', value: '3 café chapters + OPEN + bakery case' }, { label: 'Play on', value: 'PC browser · Free · No signup' }, { label: 'Languages', value: 'Korean / English / Japanese / Simplified Chinese' }],
   overviewTitle: 'A coding puzzle on a virtual desktop',

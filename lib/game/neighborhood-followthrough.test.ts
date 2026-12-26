@@ -180,6 +180,9 @@ test('return shifts rotate budgets and table limits, including exact change, on 
      turn=checkGuestOrder(work,chooseGuestAmount(preview,goal));
      assert.equal(turn.result?.decision,'served');
      assert.equal(turn.firstTries,round+1);
+     const served=group.slice(0,round+1);
+     assert.equal(turn.servedUnits,served.reduce((sum,n)=>sum+n,0));
+     assert.equal(turn.savedWon,index===0?800*served.filter(n=>n>=6).length:0);
      assert.equal(checkGuestOrder(work,turn),turn);
      assert.equal(chooseGuestAmount(turn,goal+1),turn);
      turn=nextGuest(turn);
@@ -206,13 +209,19 @@ test('repeated checks do not add points or skip a guest, and a corrected order s
   turn=checkGuestOrder(work,selected);
   assert.equal(turn.firstTries,0);
   assert.equal(checkGuestOrder(work,turn),turn);
-  if(count!==6)assert.equal(nextGuest(turn),turn);
+  if(count!==6){
+   assert.equal(nextGuest(turn),turn);
+   assert.equal(turn.servedUnits,0);
+   assert.equal(turn.savedWon,0);
+  }
  }
  assert.equal(turn.result?.decision,'served');
  turn=checkGuestOrder(work,chooseGuestAmount(nextGuest(turn),7));
  assert.equal(turn.firstTries,1);
  turn=checkGuestOrder(work,chooseGuestAmount(nextGuest(turn),5));
  assert.equal(turn.firstTries,2);
+ assert.equal(turn.servedUnits,18);
+ assert.equal(turn.savedWon,1600);
  assert.deepEqual(nextGuest(turn),startGuestShift(1));
  assert.equal(JSON.stringify(state),before);
 });
