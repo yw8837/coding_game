@@ -103,6 +103,38 @@ test('incoming checkout preserves staged and working edits including missing fil
  assert.equal(projectFiles(next)['app.js'],checkoutStartSource(next.repo!));
 });
 
+for(const language of ['ko','en','ja','zh'] as const){
+ test(language+' unrelated commits do not skip the broken receipt or publish private files',()=>{
+  const base=delivered(language);
+  let pending=act(base,{type:'edit',path:'README.md',content:'Notes before the next order'});
+  pending=command(command(pending,'git add README.md'),'git commit -m notes');
+  for(const before of [pending,command(pending,'git push')]){
+   const start=saved(act(before,{type:'next-mission'}));
+   const repo=start.repo!;
+   assert.deepEqual(repo.remote,before.repo!.remote);
+   assert.deepEqual(repo.deployed,before.repo!.deployed);
+   assert.deepEqual(repo.commits.slice(0,-1),before.repo!.commits);
+   assert.equal(projectFiles(start)['README.md'],'Notes before the next order');
+   assert.equal(projectFiles(start)['app.js'],checkoutStartSource(repo));
+   assert.deepEqual(dirtyFiles(start),[]);
+   const read=act(start,{type:'read-message',id:'chapter-two'});
+   const observed=act(read,{type:'inspect-preview',mobile:false,quantity:3});
+   assert.equal(currentTask(observed).id,'rule');
+   const checked=act(observed,{type:'test-result',hash:sourceHash(projectFiles(observed)),checks:runCodeChecks(observed)});
+   assert.ok(checked.tests!.checks.some(check=>!check.passed));
+   assert.deepEqual(assist(checked,'publish').completed,[0]);
+   const fixed=editCafeFixture(checked,'multiply');
+   assert.deepEqual(dirtyFiles(fixed),['app.js']);
+   const tested=act(fixed,{type:'test-result',hash:sourceHash(projectFiles(fixed)),checks:runCodeChecks(fixed)});
+   // A matching price formula on last chapter's remote is not this repair.
+   assert.equal(act(tested,{type:'open-pr'}).repo!.pr?.status,'changes-requested');
+   const committed=command(command(tested,'git add app.js'),'git commit -m receipt');
+   assert.equal(act(committed,{type:'open-pr'}).repo!.pr?.status,'changes-requested');
+   assert.deepEqual(saved(assist(committed,'publish')).completed,[0,1]);
+  }
+ });
+}
+
 test('an older checkout save with no separate incoming revision can still finish and keeps its exact source',()=>{
  const first=delivered();
  first.mission=1;

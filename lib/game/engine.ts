@@ -77,21 +77,23 @@ function nextCommitId(repo:NonNullable<GameState['repo']>){
  return 'c'+String(repo.commits.length).padStart(4,'0');
 }
 
-/** A client update is a new baseline, not a silent local edit. The live site
- * stays on the reviewed release while the player fixes the new checkout.
- * Do not fast-forward over local commits or include private drafts in CatHub. */
+/** Keep the deployed site intact. If a player has an unpublished branch,
+ * apply the client's checkout change locally on top of unrelated commits.
+ * Never publish their files or overwrite a competing checkout edit. */
 function receiveCheckout(state:GameState){
  const repo=state.repo;
  if(!repo)return;
  const head=repo.commits.at(-1)!;
- if(head.id!==repo.remote.id||head.id!==repo.deployed.id)return;
+ const synchronized=head.id===repo.remote.id&&head.id===repo.deployed.id;
  const path=repo.root+'/app.js',working=state.machines.local.files;
  const original=repo.deployed.files['app.js'];
+ const untouched=working[path]===original&&!Object.hasOwn(repo.staged,'app.js');
+ if(!synchronized&&(!untouched||head.files['app.js']!==original||repo.remote.files['app.js']!==original))return;
  const source=checkoutStartSource(repo);
- const incoming=snapshot({...repo.remote.files,'app.js':source},'Mono Cafe: update checkout for the first orders',nextCommitId(repo),1);
+ const incoming=snapshot({...head.files,'app.js':source},'Mono Cafe: update checkout for the first orders',nextCommitId(repo),1);
  repo.commits.push(incoming);
- repo.remote=clone(incoming);
- if(working[path]===original&&!Object.hasOwn(repo.staged,'app.js'))working[path]=source;
+ if(synchronized)repo.remote=clone(incoming);
+ if(untouched)working[path]=source;
 }
 
 /** Check the requested snapshot only. A local pass is not a review of a different commit. */
@@ -104,7 +106,11 @@ export function cafeChecksPassed(s:GameState,hash=sourceHash(projectFiles(s))):b
 export function remoteChecksPassed(s:GameState):boolean{
  const remote=s.repo?.remote;
  if(!remote||remote.id==='c0000'||!cafeChecksPassed(s,remote.hash))return false;
- return s.mission!==1||checkoutWorks(remote.files['app.js']??'');
+ if(s.mission!==1)return true;
+ // A corrected formula can match the old menu commit byte for byte. Where
+ // a new checkout exists, wait for its push. Older saves can lack that commit.
+ if(remote.mission!==1&&s.repo?.commits.at(-1)?.mission===1)return false;
+ return checkoutWorks(remote.files['app.js']??'');
 }
 
 /** Reset goes back to the file the client sent for this chapter, in its original

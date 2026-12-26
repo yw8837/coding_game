@@ -25,6 +25,7 @@
 }
 @media (max-width: 480px) {
  .finish.finish { width: calc(100vw - 28px); padding-inline: 16px; }
+ .finish.finish::before { margin-inline: -16px; }
  .finish.finish [data-slot="dialog-title"] { font-size: 20px; }
 }
 .scene.scene {

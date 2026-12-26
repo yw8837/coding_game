@@ -119,7 +119,18 @@ with sync_playwright() as pw:
             label = link.inner_text()
             faq = page.locator('#questions')
             answers = faq.locator('details')
-            expect(answers).to_have_count(7)
+            expect(answers).to_have_count(8)
+            questions = answers.locator('summary').all_text_contents()
+            assert len(set(questions)) == 8 and all(q.strip() for q in questions)
+            expect(answers.nth(2).locator('summary')).to_contain_text({
+                'ko': '빵집', 'en': 'bakery', 'ja': 'ベーカリー', 'zh': '面包店'
+            }[lang])
+            expect(answers.nth(2).locator('p')).to_contain_text({
+                'ko': '예산', 'en': 'budget', 'ja': '予算', 'zh': '预算'
+            }[lang])
+            expect(answers.nth(7).locator('p')).to_contain_text({
+                'ko': '백업', 'en': 'backup', 'ja': 'バックアップ', 'zh': '备份'
+            }[lang])
             expect(answers.first.locator('p')).to_contain_text('index.html')
             expect(answers.first.locator('p')).to_be_visible()
             faq_demo = faq.get_by_test_id('about-faq-play')

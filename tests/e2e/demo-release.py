@@ -13,15 +13,32 @@ reports=[]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  try:
-  for region, edge_country, browser_locale, expected in [('ko',None,'en-US','ko'),('ja',None,'en-US','ja'),('en',None,'ko-KR','en'),('zh',None,'ja-JP','zh'),(None,None,'zh-CN','zh'),(None,None,'ja-JP','ja'),(None,'KR','en-US','ko'),(None,'JP','en-US','ja')]:
-   context=browser.new_context(locale=browser_locale,viewport={'width':1280,'height':720})
+  # A supported device language wins, even when traveling. Only unsupported
+  # locales fall back to regional hints. A manual choice wins on the next visit.
+  for region, edge_country, browser_locale, expected in [
+   ('ko',None,'en-US','en'), ('ja',None,'zh-CN','zh'), ('en',None,'ko-KR','ko'), ('zh',None,'ja-JP','ja'),
+   ('ko',None,'fr-FR','ko'), ('ja',None,'fr-FR','ja'), ('zh',None,'fr-FR','zh'), ('en',None,'fr-FR','en'),
+   (None,'KR','fr-FR','ko'), (None,'JP','fr-FR','ja'), (None,'CN','fr-FR','zh'), (None,None,'fr-FR','en')
+  ]:
+   context=browser.new_context(locale=browser_locale,timezone_id='Europe/Paris',viewport={'width':1280,'height':720})
    page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-   page.route('**/api/locale',lambda route:route.fulfill(json={'language':region}))
-   page.route('**/cdn-cgi/trace',lambda route:route.fulfill(content_type='text/plain',body='loc='+edge_country+'\n' if edge_country else ''))
+   lookups=[]
+   def reply_region(route):
+    lookups.append('region')
+    route.fulfill(json={'language':region})
+   def reply_edge(route):
+    lookups.append('edge')
+    route.fulfill(content_type='text/plain',body='loc='+edge_country+'\n' if edge_country else '')
+   page.route('**/api/locale',reply_region)
+   page.route('**/cdn-cgi/trace',reply_edge)
    page.goto(base,wait_until='networkidle');expect(page.locator('html')).to_have_attribute('lang',expected)
-   page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option('en');page.keyboard.press('Escape')
-   page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('lang','en')
-   assert page.evaluate("localStorage.getItem('codeshift-language')")=='en'
+   assert lookups==([] if browser_locale!='fr-FR' else ['region'] if region else ['region','edge']),lookups
+   assert page.evaluate("localStorage.getItem('codeshift-language')") in (None,'auto')
+   chosen='en' if expected!='en' else 'ja'
+   page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option(chosen);page.keyboard.press('Escape')
+   lookups.clear()
+   page.reload(wait_until='networkidle');expect(page.locator('html')).to_have_attribute('lang',chosen)
+   assert page.evaluate("localStorage.getItem('codeshift-language')")==chosen and not lookups
    assert not errors,errors
    reports.append({'mockRegionLanguage':region,'mockEdgeCountry':edge_country,'browser':browser_locale,'detected':expected,'manualChoiceSurvivesReload':True})
    context.close()

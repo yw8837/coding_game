@@ -1473,6 +1473,13 @@ with sync_playwright() as pw:
                 expect(p.get_by_test_id('demo-earned')).to_contain_text(f'+{state(p)["credits"] - credits_before} cr')
                 start = p.get_by_test_id('demo-serve-now')
                 expect(start).to_be_in_viewport(ratio=0.98)
+                original_viewport = p.viewport_size
+                for width, height in [(390, 844), (320, 568), (844, 390)]:
+                    p.set_viewport_size({'width':width, 'height':height})
+                    complete = p.get_by_test_id('demo-complete')
+                    assert complete.evaluate('d => d.scrollWidth <= d.clientWidth + 1'), (lang, width, height)
+                    expect(start).to_be_in_viewport(ratio=0.98)
+                p.set_viewport_size(original_viewport)
                 start.click()
                 counter = p.get_by_test_id('demo-bakery-counter')
                 expect(counter).to_be_visible()
