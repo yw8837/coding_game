@@ -29,13 +29,25 @@ test('offline records support initial loads, end probes and loop seeks without w
  }
 });
 
-test('desktop CSP permits only the exact trusted authored preview runtime beside packaged scripts', () => {
+test('desktop CSP permits only the exact trusted authored preview shell beside packaged scripts', async () => {
  const {createHash} = require('node:crypto');
  const runtime = require('../authored-runtime.json');
  const digest = createHash('sha256').update(runtime.source, 'utf8').digest('base64');
  assert.equal(digest, runtime.sha256);
+ // srcdoc inherits Electron's response policy as well as its own meta policy.
+ // Hash the full, literal script block including whitespace, not just the
+ // exported site's widget code embedded within it.
+ const {PREVIEW_SHELL} = await import('../../components/game/project-preview-shell.ts');
+ const blocks = Array.from(PREVIEW_SHELL.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi));
+ assert.equal(blocks.length, 1);
+ const source = blocks[0][1];
+ assert.ok(source.includes(runtime.source));
+ const previewDigest = createHash('sha256').update(source, 'utf8').digest('base64');
  const scriptPolicy = CSP.split('; ').find(value => value.startsWith('script-src '));
- assert.equal(scriptPolicy, "script-src 'self' 'sha256-" + digest + "'");
+ assert.equal(scriptPolicy, "script-src 'self' 'sha256-" + previewDigest + "'");
+ assert.equal(runtime.previewSha256, previewDigest);
+ assert.ok(PREVIEW_SHELL.includes("script-src 'sha256-" + previewDigest + "';"));
+ assert.equal(PREVIEW_SHELL.includes('nonce='), false);
  assert.equal(scriptPolicy.includes('unsafe-inline'), false);
  assert.equal(scriptPolicy.includes('nonce-'), false);
  assert.ok(CSP.includes("connect-src 'none'"));

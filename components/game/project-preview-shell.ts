@@ -1,16 +1,20 @@
-import { AUTHORED_CSP, AUTHORED_NONCE, AUTHORED_RUNTIME } from '@/lib/game/release-authored';
+import { AUTHORED_CSP, AUTHORED_NONCE, AUTHORED_RUNTIME } from '../../lib/game/release-authored.ts';
+import runtime from '../../desktop/authored-runtime.json' with {type:'json'};
 
 export const PREVIEW_CONNECT = 'localhost-hero:project-preview';
+// The frame inherits the desktop policy. Pin the same single script here
+// on the web, too. The desktop security test checks the exact script bytes.
+const PREVIEW_CSP = AUTHORED_CSP.replace(`'nonce-${AUTHORED_NONCE}'`, `'sha256-${runtime.previewSha256}'`);
 
 // Nothing authored goes in this bootstrap. The opaque frame accepts one port
 // from its own parent, then only receives documents from buildAuthoredHtml.
 // Never execute a script from the received document, even on a web app page.
 export const PREVIEW_SHELL = `<!doctype html>
 <html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${AUTHORED_CSP}">
+<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title></title><style></style>
-<script nonce="${AUTHORED_NONCE}">
+<script>
 (() => {
   'use strict';
   function mountWidgets() {

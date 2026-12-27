@@ -3,6 +3,8 @@
 // No browser is launched by syntax checking. Execute only after the fresh renderer is ready.
 const path=require('node:path'),fs=require('node:fs/promises'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
+const {createHash}=require('node:crypto');
+const {previewSha256}=require('../../desktop/authored-runtime.json');
 const playwrightPath=process.env.PLAYWRIGHT_PACKAGE||path.join(process.env.USERPROFILE,'.codex/skills/webapp-testing/.venv/Lib/site-packages/playwright/driver/package');
 const {_electron,chromium}=require(playwrightPath),{PNG}=require(path.join(playwrightPath,'lib/utilsBundle.js'));
 const root=path.resolve(__dirname,'../..'),out=path.resolve(process.env.CODESHIFT_QA_DIR||path.join(root,'output/authored-project-native'));
@@ -131,6 +133,22 @@ async function nativeAppWidgets(){
  current.nativeAppSearchCategoryAndTemporaryInquiry=true;
  current.stablePreviewAndFreshWidgets=true;
 }
+async function checkPreviewShell(){
+ // Check the bytes Chromium actually received, before exercising the editor.
+ // A mismatched inherited policy leaves an otherwise correctly sized blank page.
+ const preview=await frame();
+ const shell=await preview.evaluate(()=>({
+  script:document.head.querySelector('script')?.textContent,
+  policy:document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content,
+  opaque:window.origin==='null',
+  populated:!!document.body.textContent.trim()
+ }));
+ const digest=createHash('sha256').update(shell.script,'utf8').digest('base64');
+ assert.equal(digest,previewSha256);
+ assert.ok(shell.policy.includes("script-src 'sha256-"+digest+"';"));
+ assert.ok(shell.opaque&&shell.populated);
+ current.previewShellSha256=digest;
+}
 async function capturePreview(){
  for(const [id,width] of [['project-small',320],['project-wide',960],[contract.phone,360]]){
   await page.getByTestId(id).click();
@@ -179,6 +197,7 @@ async function author(kind,language){
  await page.getByTestId('title-settings').click();await page.getByRole('combobox',{name:'Language'}).selectOption(language);await page.keyboard.press('Escape');await page.getByTestId('title-continue').click();
  await page.locator('.pc-shortcuts').getByRole('button',{name:names[language],exact:true}).click();await page.getByTestId('career-release-button').click();
  await page.getByTestId('project-choice-'+kind).click();await page.getByTestId('release-start').click();assert.equal(await page.getByTestId('project-help').count(),0);
+ await checkPreviewShell();
  await page.getByTestId(contract.test).click();
  assert.ok(await page.getByTestId('release-build').isDisabled(),'untouched template cannot ship');
  assert.equal(await page.locator('.authored-checks li').count(),kind==='webapp'?7:4);
