@@ -9,7 +9,7 @@ type FileTarget='index.html'|'style.css'|'project.json'|'server.json'|'assets.js
 export function authoredRepairFile(evaluation:ReleaseEvaluation,id:string):FileTarget{
  const page=evaluation.preview.authored;
  if(id==='title'&&page?.listIssue)return page.listIssue==='empty'?'project.json':'index.html';
- if(id==='title'&&!page?.projectValid)return 'project.json';
+ if(id==='title'&&(!page?.projectValid||page.storyIssue==='description'))return 'project.json';
  if(id==='width')return 'style.css';
  if(id==='assets')return 'assets.json';
  if(id==='items'&&(!page?.projectValid||!page.product.description||!page.product.items.length))return 'project.json';

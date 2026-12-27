@@ -54,6 +54,15 @@ for (const id of ['en-website', 'en-webapp', 'ko-webapp', 'ja-webapp', 'zh-webap
   assert.equal(row.localLinkKeptInExport, true, 'Portable section link failed: ' + id);
   assert.equal(row.optionalStudioRequests?.stamps, 3, 'Missing studio requests: ' + id);
   assert.equal(row.optionalStudioRequests?.actualPreviewActions, true, 'Missing studio interaction: ' + id);
+  assert.deepEqual(row.studioFaq?.hits, ['pointerdown', 'pointerup', 'click'], 'Missing first FAQ click: ' + id);
+  assert.deepEqual(row.studioFaq.misses, [], 'Misplaced FAQ input: ' + id);
+  assert.equal(row.studioFaq.open, true, 'FAQ closed after first click: ' + id);
+  const {answer, frame, desk} = row.studioFaq;
+  for (const area of [frame, desk]) {
+    assert.ok(answer.width > 0 && answer.height > 0 && answer.x >= area.x - 1 && answer.y >= area.y - 1 &&
+      answer.x + answer.width <= area.x + area.width + 1 &&
+      answer.y + answer.height <= area.y + area.height + 1, 'Clipped FAQ answer: ' + id);
+  }
   if (id.endsWith('-webapp')) {
     assert.equal(row.nativeAppSearchCategoryAndTemporaryInquiry, true, 'Missing preview inquiry check: ' + id);
     assert.equal(row.portableAppSearchAndInquiryPersistence, true, 'Missing saved inquiry check: ' + id);

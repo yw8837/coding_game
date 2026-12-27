@@ -911,6 +911,42 @@ def exercise_list_tools(browser, seed, lang, kind):
         names={'ko':'내 프로젝트','en':'My project','ja':'私のプロジェクト','zh':'我的项目'}
         authored=field.input_value().replace(names[lang],'Night routes')
         assert 'Night routes' in authored
+        # The selected results should be usable before the introduction is written.
+        # They never replace the player's own title or introduction.
+        if kind=='webapp':
+            get('project-open-preview').click()
+            shelf=page.frame_locator('[data-testid="project-preview"]')
+            draft_rows=shelf.locator('[data-app="items"] li')
+            expect(draft_rows).to_have_count(2)
+            draft_search=shelf.get_by_role('searchbox')
+            draft_search.fill(festival)
+            expect(draft_rows).to_have_count(1)
+            expect(draft_rows.first.locator('p')).to_contain_text('18,000 ₩')
+            draft_search.clear()
+            expect(draft_rows).to_have_count(2)
+            get('project-expand').click()
+            expect(field).to_be_focused()
+            expect(get('release-build')).to_be_disabled()
+        # A name alone cannot ship a pre-filled portfolio. The repair control
+        # must land inside the empty paragraph or the empty JSON value.
+        field.fill(authored)
+        get('project-test').click()
+        expect(get('release-build')).to_be_disabled()
+        get('project-repair-title').click()
+        name='index.html' if kind=='website' else 'project.json'
+        expect(get('project-file-'+name)).to_have_attribute('aria-pressed','true')
+        expect(field).to_be_focused()
+        insertion=field.evaluate('el=>[el.value.slice(0,el.selectionStart),el.value.slice(el.selectionEnd),el.selectionStart===el.selectionEnd]')
+        assert insertion[2] and insertion[0].endswith('<p>' if kind=='website' else '"description": "')
+        note={'en':'A list for our late-night regulars.','ja':'夜も働く常連さんのための一覧です。',
+              'zh':'给夜归的老顾客准备的一份清单。','ko':'늦게 귀가하는 단골을 위한 목록입니다.'}[lang]
+        page.keyboard.insert_text(note)
+        expect(field).to_have_value(insertion[0]+note+insertion[1])
+        if kind=='webapp':
+            assert json.loads(field.input_value())['items']==json.loads(original)['items']
+            get('project-file-index.html').click()
+            expect(field).to_have_value(authored)
+        authored=field.input_value()
         if kind=='website':
             check_project_workspace(page,field,lang,authored)
         watch_preview(page)
@@ -928,6 +964,12 @@ def exercise_list_tools(browser, seed, lang, kind):
         expect(field).to_be_hidden()
         get('project-preview').scroll_into_view_if_needed()
         expect(preview.get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
+        expect(preview.get_by_text(note,exact=True)).to_be_visible()
+        expect(get('project-expand')).to_be_in_viewport(ratio=0.98)
+        expect(page.locator('.authored-preview > p')).to_be_in_viewport(ratio=0.98)
+        expect(get('project-preview')).to_be_in_viewport(ratio=0.98)
+        assert preview.locator('html').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        page.screenshot(path=str(out/f'{lang}-{kind}-own-intro.png'),animations='disabled')
         if kind=='website':
             rows=preview.locator('[data-app="catalog"] details')
             expect(rows).to_have_count(2)
@@ -935,6 +977,7 @@ def exercise_list_tools(browser, seed, lang, kind):
             rows.first.locator('summary').click()
             expect(rows.first.locator('p')).to_be_visible()
             expect(rows.first).to_have_js_property('open',True)
+            assert '→' in rows.first.locator('p').inner_text()
         else:
             rows=preview.locator('[data-app="items"] li')
             expect(rows).to_have_count(2)
@@ -1153,7 +1196,7 @@ with sync_playwright() as pw:
                 districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
                 inlineProjectPreview=True,wrappedLineRepair=True,localizedDraftNotice=True,projectRecordRoundTrip=True,
                 stableOpaqueProjectPreview=True,previewJumpAndAnswerVisible=True,
-                listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
+                portfolioIntroRepair=['website','webapp'],listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')
             c.close()

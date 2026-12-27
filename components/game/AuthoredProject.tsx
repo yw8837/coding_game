@@ -199,6 +199,11 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
   const page=evaluation.preview.authored;
   if(id==='title'&&page?.projectValid){
    if(!page.htmlValid)return tr('먼저 HTML 구조를 고치면 제목과 본문을 확인할 수 있어요.','Fix the HTML first so the title and story can be checked.','先に HTML の構造を直すと、タイトルと本文を確認できます。','先修复 HTML 结构，再检查标题和正文。');
+   if(page.storyIssue==='description')return tr(
+    '제목을 정했어요. project.json의 description에 이 목록이 누구에게 어떤 도움이 되는지 적어 보세요.',
+    'Your title is set. In project.json, use description to tell visitors how this list helps them.',
+    'タイトルが決まりました。project.json の description に、この一覧が誰の役に立つのか書いてみましょう。',
+    '标题已定。在 project.json 的 description 中写一句话，告诉访客这份清单能帮他们做什么。');
    if(page.storyIssue==='body')return tr('제목이 바뀌었어요. 이제 소개를 쓰거나 직접 고른 사진을 넣어 보세요.','Your title is in place. Add your own introduction or a photo.','タイトルが変わりました。次は紹介文を書くか、自分で選んだ写真を入れましょう。','标题已修改。接下来写一段介绍，或添加自己选的照片。');
    return tr('h1 안에 내 작품의 이름을 적어 보세요.','Give your project a name inside h1.','h1 の中にあなたの作品名を書いてください。','把自己的作品名称写在 h1 里。');
   }
@@ -222,7 +227,7 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    {studio?<><p>{tr('배포한 파일과 이미지를 편집 가능한 별도 초안으로 복사합니다.','Copy your released files and images into a separate editable draft.','公開したファイルと画像から、別の編集用下書きを作ります。')}</p><button className="primary-button" data-testid="studio-start" onClick={()=>onAction({type:'career-studio-start'})}>{tr('편집 초안 만들기','Create editable draft','編集用の下書きを作る')}</button></>:<>
     <div className="authored-choices" role="group" aria-label={tr('만들 작품의 종류','Project type','作品の種類')}>{(['website','webapp'] as const).map(value=><button key={value} className="authored-choice" data-testid={'project-choice-'+value} aria-pressed={choice===value} onClick={()=>setChoice(value)}><strong>{value==='website'?tr('웹사이트 (추천)','Website (Recommended)','ウェブサイト（おすすめ）'):tr('웹앱','Web app','ウェブアプリ')}</strong><span>{value==='website'?tr('소개·포트폴리오·여행 기록처럼 보고 읽는 페이지. HTML·CSS와 내 사진으로 자유롭게 꾸며요.','A page to read and explore: a portfolio, journal or guide. Design it with HTML, CSS and your own photos.','紹介・作品集・旅日記のように見て読むページ。HTML・CSSと自分の写真で自由に飾れます。'):tr('검색·분류·문의 보관이 있는 페이지. 내 콘텐츠와 디자인에 동작하는 도구를 붙여요.','A page with search, categories and saved inquiries. Add working tools to your own content and design.','検索・分類・問い合わせ保存のあるページ。自分の内容とデザインに動く道具を組み込みます。')}</span></button>)}</div>
     <p>{tr('웹사이트는 화면 제작에 집중하기 좋고, 웹앱은 데이터와 기능 연결을 더 다룹니다.','A website lets you focus on page design; a web app adds data and working features.','ウェブサイトは画面作りに集中でき、ウェブアプリはデータと機能の接続も扱います。')}</p>
-    <ProjectStarter works={works} value={starter} onChange={setStarter} selected={selectedJobs} onSelect={setCurated}/>
+    <ProjectStarter format={choice} works={works} value={starter} onChange={setStarter} selected={selectedJobs} onSelect={setCurated}/>
     <p>{tr('목록이 필요하면 project.json에서 의뢰를 통해 배운 기능을 두 가지까지 조합하세요.',
      'Want a list? In project.json, combine up to two skills from your completed jobs.',
      '一覧を作るなら、project.json で依頼で覚えた技を2つまで組み合わせよう。',
@@ -240,14 +245,14 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
    <div className="authored-grid" data-preview-expanded={expanded}><section className="authored-editor" ref={editorPane}>
     <nav className="career-file-tabs" aria-label={tr('작품 파일','Project files','作品のファイル')}>{tabs.map(name=><button key={name} aria-pressed={file===name} data-testid={'project-file-'+name} onClick={()=>{setFile(name);setHint(false);}}>{name}</button>)}</nav>
     <p className="authored-file-purpose">{file==='index.html'?tr('제목, 글과 이미지 배치를 직접 작성하세요.','Write your heading, text and image layout.','見出し、文章、画像の配置を書きます。'):file==='style.css'?tr('내 취향대로 색·글자·간격·배치를 바꾸세요.','Make the colors, type, spacing and layout your own.','色・文字・間隔・配置を自分好みに。'):file==='project.json'?purpose:tr('목록과 문의 보관을 연결하는 설정입니다.','Settings for the list and saved inquiries.','一覧と問い合わせ保存をつなぐ設定です。')}</p>
-    {!published&&file==='index.html'&&showSlot&&format==='website'&&evaluation.preview.authored?.catalogHtml===undefined&&
+    {!published&&file==='index.html'&&showSlot&&format==='website'&&!evaluation.preview.authored?.hasCatalog&&
      <div className="authored-help" data-testid="project-slot-hint">
       <p>{tr('목록을 넣을 곳에 이 태그를 쓰세요. 내용은 project.json의 items에서 가져옵니다.','Type this tag where the list should appear. It uses items from project.json.','一覧を表示したい位置にこのタグを入力。内容は project.json の items から読み込みます。','在希望显示列表的位置输入这个标签。列表来自 project.json 的 items。')}</p>
       <pre>{'<section data-app="catalog"></section>'}</pre>
      </div>}
     {!published&&format&&file==='project.json'&&<ProjectListTools
      source={files['project.json']??''} completed={state.gameplay.career.completed} format={format}
-     catalog={evaluation.preview.authored?.catalogHtml!==undefined} onPlace={findCatalogSpot}
+     catalog={!!evaluation.preview.authored?.hasCatalog} onPlace={findCatalogSpot}
      onApply={changed=>{
       smart.ref.current?.replace(changed);
       const key=changed.indexOf('"listRules"');

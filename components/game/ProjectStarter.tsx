@@ -5,17 +5,28 @@ import {defaultPortfolioJobs,PORTFOLIO_LIMIT,type DeliveredWork} from '@/lib/gam
 import './neighborhood-followthrough.css';
 
 type Props={
+ format:'website'|'webapp';
  works:readonly DeliveredWork[];
  value:'custom'|'delivered';
  onChange:(value:'custom'|'delivered')=>void;
  selected:readonly string[];
  onSelect:(ids:string[])=>void;
 };
-export function ProjectStarter({works,value,onChange,selected,onSelect}:Props){
+export function ProjectStarter({format,works,value,onChange,selected,onSelect}:Props){
  const language=useLanguage(),tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[language];
  return <fieldset className="project-starter" data-testid="project-starter"><legend>{tr('처음 담을 내용','Starting content','最初に載せる内容','起始内容')}</legend>
   <label><input type="radio" name="project-starter" checked={value==='custom'} onChange={()=>onChange('custom')}/><span><strong>{tr('내 아이디어로 시작 (추천)','Start with my own idea (Recommended)','自分のアイデアで始める（おすすめ）','从自己的想法开始（推荐）')}</strong><small>{tr('소개·여행·작품집 등 주제를 자유롭게 정해요. 내용은 직접 작성합니다.','Choose any topic: a journal, a guide or a portfolio. Write the content yourself.','紹介・旅・作品集など題材は自由。内容を自分で書きます。','自由选择日记、指南、作品集等主题，自己撰写内容。')}</small></span></label>
-  {works.length>0&&<label><input type="radio" name="project-starter" data-testid="project-starter-delivered" checked={value==='delivered'} onChange={()=>onChange('delivered')}/><span><strong>{tr('전달한 작업을 재료로 쓰기','Use my delivered work','提出した仕事を素材にする','使用已交付的成果')}</strong><small>{tr('해결한 결과를 편집 가능한 글과 목록으로 복사해요. 웹앱에서는 검색·분류할 수 있어요. 제목과 설명은 내 말로 다듬으세요.','Copy solved results into editable text and items. Web apps can search and filter them. Give the project your own title and descriptions.','解決した結果を編集できる文章と一覧にコピー。ウェブアプリでは検索・分類できます。タイトルと説明を自分の言葉にしましょう。','把修复结果复制成可编辑的文字和列表。网页应用可搜索和筛选这些内容。请自行取名并修改介绍。')}</small></span></label>}
+  {works.length>0&&<label><input type="radio" name="project-starter" data-testid="project-starter-delivered" checked={value==='delivered'} onChange={()=>onChange('delivered')}/><span><strong>{tr('전달한 작업을 재료로 쓰기','Use my delivered work','提出した仕事を素材にする','使用已交付的成果')}</strong><small>{format==='website'?tr(
+   '결과를 펼쳐 볼 수 있는 작품집을 만들어요. 제목을 짓고 소개를 쓰거나 사진을 넣어 보세요.',
+   'Turn your fixes into a portfolio visitors can explore. Give it a title and add an introduction or a photo.',
+   '解決した仕事を開いて読める作品集に。題名を付け、紹介文か写真を添えましょう。',
+   '把修好的项目做成可以展开阅读的作品集。取个标题，再写一段介绍或添加照片。'
+  ):tr(
+   '결과를 검색할 수 있는 목록을 만들어요. 제목을 짓고 project.json의 description에 소개를 쓰면 목록 위에 보여요.',
+   'Make your fixes searchable. Add a title and write an introduction in project.json. The description appears above the list.',
+   '解決した仕事を検索できる一覧に。題名を付け、project.json の description に紹介文を書くと一覧の上に表示されます。',
+   '把成果做成可搜索的清单。写好标题后，在 project.json 的 description 中写一段介绍，它会显示在清单上方。'
+  )}</small></span></label>}
   {value==='delivered'&&<details className="portfolio-picker" data-testid="project-starter-preview">
    <summary data-testid="portfolio-toggle">
     {tr('담을 작업 고르기','Choose work to include','載せる仕事を選ぶ','选择要展示的成果')}

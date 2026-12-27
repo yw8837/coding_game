@@ -120,8 +120,17 @@ test('CR-10 changing a rule requires rechecking, survives save/reload and export
   assert.deepEqual(releaseFiles(s),source);
   s=act(s,{type:'career-release-edit',file:'index.html',content:source['index.html'].replaceAll('My project','My district')});
   s=act(s,{type:'career-release-test'});
+  assert.equal(releaseFresh(s),false,'changing the title is only the first edit');
+  if(format==='website'){
+   const page=releaseFiles(s)['index.html'].replace('<p></p>','<p>Places I helped.</p>');
+   s=act(s,{type:'career-release-edit',file:'index.html',content:page});
+  }else{
+   const project={...JSON.parse(source['project.json']),description:'Places I helped.'};
+   s=act(s,{type:'career-release-edit',file:'project.json',content:JSON.stringify(project)});
+  }
+  s=act(s,{type:'career-release-test'});
   assert.equal(releaseFresh(s),true);
-  const revised=withListRules(source['project.json'],{last:2,sortBy:'name'});
+  const revised=withListRules(releaseFiles(s)['project.json'],{last:2,sortBy:'name'});
   assert.ok(revised);
   s=act(s,{type:'career-release-edit',file:'project.json',content:revised});
   assert.equal(releaseFresh(s),false);

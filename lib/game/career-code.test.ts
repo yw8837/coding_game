@@ -101,6 +101,31 @@ test('each customer pair exposes a real difference and can be fixed in two ways'
  }
 });
 
+test('incomplete JavaScript reports stay editable and never become valid receipts',()=>{
+ for(const id of ['photo-cache','transit-logs','archive-backup']){
+  for(const output of ['null','false','0','[]','{}','{byRoute: null, keep: true}']){
+   const result=evaluateCareer(id,codeFiles(id,'function solve(input) { return '+output+'; }'));
+   assert.equal(result.passed,false,id+': '+output);
+   assert.ok(result.checks.some(check=>!check.passed));
+   assert.ok(result.checks.every(check=>typeof check.actual==='string'));
+  }
+ }
+});
+
+test('customer receipts keep the same units after switching from a rule to JavaScript',()=>{
+ for(const id of CAREER_CODE_IDS){
+  const original=evaluateCareer(id,exampleSolution(id));
+  const units=new Map(original.checks.map(row=>[row.name.en,row.unit]));
+  for(const source of solutions[id]){
+   const scene=evaluateCareer(id,codeFiles(id,source));
+   assert.equal(scene.passed,true,id);
+   const named=scene.checks.filter(row=>units.has(row.name.en));
+   assert.ok(named.length>=3,id);
+   for(const row of named)assert.equal(row.unit,units.get(row.name.en),id+' '+row.name.en);
+  }
+ }
+});
+
 test('District 2 JavaScript shows the same customer counters and checks the original documents',()=>{
  for(const [id,path] of [['market-filter','products.csv'],['school-sort','scores.csv'],['bookstore-invoice','items.csv']]){
   const files=codeFiles(id,solutions[id][0]);

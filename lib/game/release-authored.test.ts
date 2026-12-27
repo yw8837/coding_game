@@ -168,3 +168,71 @@ test('image sources beyond old per-file limit persist only at the two reserved a
  let s=published();s=act(s,{type:'career-studio-start'});const assets=JSON.parse(studioFiles(s)['assets.json']);assets.garden.dataUrl=png+'A'.repeat(80000);const source=JSON.stringify(assets);s=act(s,{type:'career-studio-edit',file:'assets.json',content:source});assert.equal(studioFiles(s)['assets.json'],source);assert.doesNotThrow(()=>readSave(JSON.stringify(s)));
  const invalid=structuredClone(s);invalid.machines.local.files['/home/dev/huge.txt']='a'.repeat(60001);assert.throws(()=>readSave(JSON.stringify(invalid)));
 });
+
+test('a portfolio can be searched before writing the intro, but cannot be published or exported yet',()=>{
+ const files=authoredStartFiles('webapp','en','portfolio');
+ const preview=()=>buildAuthoredHtml(files,'en',undefined,undefined,{draft:true});
+ const project=JSON.parse(files['project.json']);
+ project.kind='portfolio';
+ project.items=[{name:'Bus 2',detail:'One trip',category:'Night'},{name:'Cafe',detail:'Two stops',category:'Day'}];
+ files['project.json']=JSON.stringify(project);
+ files['index.html']=files['index.html'].replaceAll('My project','The last stop');
+ const draft=validateAuthoredRelease(files);
+ assert.equal(draft.storyIssue,'description');
+ assert.equal(draft.previewWidgets,true);
+ assert.equal(draft.widgetsReady,false);
+ assert.equal(draft.valid,false);
+ assert.equal(evaluateRelease(files,true,'webapp').passed,false);
+ assert.throws(()=>buildAuthoredHtml(files,'en'));
+ assert.throws(()=>buildStudioExport(files,'en'));
+ const app=appRuntime(preview());
+ assert.equal(app.list.children.length,2);
+ app.search.value='night';
+ app.search.events.input({preventDefault(){}});
+ assert.equal(app.list.children.length,1);
+ assert.equal(app.list.children[0].children[0].textContent,'Bus 2');
+ const html=files['index.html'];
+ for(const required of ['items','inquiry','intro']){
+  files['index.html']=html.replace('<section data-app="'+required+'"></section>','');
+  assert.doesNotMatch(preview(),/<script/);
+ }
+ files['index.html']=html;
+ for(const changes of [{items:[]},{kind:'events'},{items:[{name:'',detail:'A',category:'A'}]},{listRules:{onlyCategory:'No matches'}}]){
+  files['project.json']=JSON.stringify({...project,...changes});
+  assert.doesNotMatch(preview(),/<script/);
+ }
+});
+
+test('portfolio intro is escaped once, available offline and never counts as authored markup',()=>{
+ const files=sources('webapp');
+ const project=JSON.parse(files['project.json']);
+ project.description='Bread & tea <today> $&';
+ files['project.json']=JSON.stringify(project);
+ files['index.html']=files['index.html'].replace('<header>','<section data-app="intro"></section><header>');
+ files['style.css']+='\n[data-app="intro"] { color: #335577; }';
+ const result=validateAuthoredRelease(files);
+ assert.ok(result.valid);
+ assert.equal(result.hasCatalog,false);
+ assert.doesNotMatch(result.bodyHtml,/Bread &amp; tea/);
+ const snippet='<section data-app="intro"><p>Bread &amp; tea &lt;today&gt; $&amp;</p></section>';
+ for(const page of [buildAuthoredHtml(files,'en'),buildAuthoredHtml(files,'en',undefined,undefined,{draft:true,srcDoc:true})]){
+  assert.equal(page.split(snippet).length,2);
+  assert.ok(!page.includes('<today>'));
+ }
+ for(const malformed of ['<section data-app="intro"></section>','<p data-app="intro"></p>']){
+  assert.equal(validateAuthoredRelease({...files,'index.html':files['index.html'].replace('</main>',malformed+'</main>')}).htmlValid,false);
+ }
+});
+
+test('custom photo pages keep the image and player text, without exporting the writing prompt',()=>{
+ const files=authoredStartFiles('website','en');
+ files['assets.json']=sources()['assets.json'];
+ files['index.html']=files['index.html'].replace('My project</h1>','My garden</h1>')
+  .replace('</main>','    <img src="asset:garden" alt="New basil">\n  </main>');
+ const source=files['index.html'];
+ const html=buildAuthoredHtml(files,'en');
+ assert.match(html,/New basil/);assert.doesNotMatch(html,/Write your own introduction here\./);
+ assert.equal(files['index.html'],source);
+ files['index.html']=source.replace('Write your own introduction here.','Please write your own introduction here.');
+ assert.match(buildAuthoredHtml(files,'en'),/Please write your own introduction here\./);
+});

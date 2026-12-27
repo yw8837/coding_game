@@ -7,15 +7,16 @@ import {exampleSolution} from './career-evaluation.ts';
 import {cafeReturns,deliveredWork,runCafeReturn,deliveredStartFiles} from './neighborhood-followthrough.ts';
 import {CAFE_GUESTS,CAFE_SHIFTS,guestRequest,serveGuest,startGuestShift,chooseGuestAmount,checkGuestOrder,nextGuest} from './cafe-guests.ts';
 import {authoredStartFiles,validateAuthoredRelease,buildAuthoredHtml} from './release-authored.ts';
-import {releaseFiles,releaseFresh,releasePublishedFresh} from './release.ts';
+import {authoredRepairTarget} from './release-guidance.ts';
+import {evaluateRelease,releaseFiles,releaseFresh,releasePublishedFresh} from './release.ts';
 import {readSave} from './save.ts';
 
 function opened(){const state=createGame();state.completed=[0,1,2];state.mission=2;return act(state,{type:'celebrate-opening'});}
-function delivered(state:GameState,id:string,source?:string){
+function delivered(state:GameState,id:string,source?:string,choice='care'){
  state=act(state,{type:'career-accept',id});state=act(state,{type:'career-inspect',id});
  if(source){state=act(state,{type:'career-code-mode',id,mode:'javascript'});state=act(state,{type:'career-edit',id,file:'solution.js',content:source});}
  else for(const [file,content] of Object.entries(exampleSolution(id)))state=act(state,{type:'career-edit',id,file,content});
- state=act(state,{type:'career-test',id});return act(state,{type:'career-deliver',id,choice:'care'});
+ state=act(state,{type:'career-test',id});return act(state,{type:'career-deliver',id,choice});
 }
 function ready(){let state=opened();for(const actNumber of [1,2,3])for(const job of CAREER_JOBS.filter(job=>job.act===actNumber).slice(0,4))state=delivered(state,job.id);return state;}
 
@@ -42,21 +43,68 @@ test('unsubmitted or damaged work cannot supply a café rule or starter, and Jav
  assert.deepEqual(cafeReturns(state).map(work=>work.job.id),['library-loans']);
 });
 
-test('delivered starters visibly reuse computed outputs in four languages, retain format, and still require a player title',()=>{
+test('delivered work supplies real results but never writes the player’s introduction',()=>{
  const state=delivered(delivered(opened(),'bakery-price'),'library-loans'),before=JSON.stringify(state);
  for(const language of ['ko','en','ja','zh'] as const)for(const format of ['website','webapp'] as const){
   const files=deliveredStartFiles(state,format,language),project=JSON.parse(files['project.json']);
   assert.equal(project.format,format);assert.equal(project.language,language);assert.equal(project.items.length,2);
-  assert.equal(project.items[0].name,CAREER_JOBS[0].title[language]);assert.match(project.items[0].detail,/10000/);
+  assert.equal(project.items[0].name,CAREER_JOBS[0].title[language]);assert.match(project.items[0].detail,/10,000 ₩/);
   assert.equal(validateAuthoredRelease(files,format).valid,false,'the player must supply a title');
   const startTitle={ko:'내 프로젝트',en:'My project',ja:'私のプロジェクト',zh:'我的项目'}[language];
   files['index.html']=files['index.html'].replaceAll(startTitle,'My neighborhood notebook');
+  const draft=evaluateRelease(files,true,format);
+  assert.equal(draft.passed,false,'a renamed default list is not a finished project');
+  assert.equal(project.description,'');
+  const repair=authoredRepairTarget(draft,files,'title');
+  assert.equal(repair.file,format==='website'?'index.html':'project.json');
+  assert.equal(repair.start,repair.end);
+  const source=files[repair.file];
+  assert.equal(source.slice(0,repair.start).endsWith(format==='website'?'<p>':'"description": "'),true);
+  const note='What changed for our neighbors & their shops?';
+  files[repair.file]=source.slice(0,repair.start)+(format==='website'?note.replace('&','&amp;'):note)+source.slice(repair.end);
   assert.equal(validateAuthoredRelease(files,format).valid,true);
   const html=buildAuthoredHtml(files,language);
-  if(format==='website'){assert.ok(html.includes(CAREER_JOBS[0].title[language]));assert.match(html,/10000/);}
-  else{assert.match(html,/data-app="items"/);assert.match(html,/10000/);assert.match(html,/authored-app-data/);}
+  assert.match(html,/What changed for our neighbors &amp; their shops\?/);
+  assert.doesNotMatch(html,/Make these descriptions|내용을 내 말로|説明を自分の言葉|请用自己的话/);
+  if(format==='website'){assert.ok(html.includes(CAREER_JOBS[0].title[language]));assert.match(html,/10,000 ₩/);}
+  else{assert.match(html,/data-app="items"/);assert.match(html,/10,000 ₩/);assert.match(html,/authored-app-data/);}
  }
  assert.equal(JSON.stringify(state),before);
+});
+
+test('every portfolio entry tells the selected client’s story and shows one human-readable outcome',()=>{
+ for(const option of ['care','craft']){
+  let state=opened();
+  for(const job of CAREER_JOBS)state=delivered(state,job.id,undefined,option);
+  state=readSave(JSON.stringify(state));
+  const saved=JSON.stringify(state);
+  for(const language of ['ko','en','ja','zh'] as const)for(const act of [1,2,3]){
+   const group=CAREER_JOBS.filter(job=>job.act===act);
+   const files=deliveredStartFiles(state,'webapp',language,group.map(job=>job.id))!;
+   const draft=validateAuthoredRelease(files);
+   assert.ok(draft.projectValid);
+   assert.equal(draft.product.items.length,6);
+   for(const [i,job] of group.entries()){
+    const row=draft.product.items[i];
+    const reply=job.choices.find(c=>c.id===option)!.reply[language];
+    assert.equal(row.name,job.title[language]);
+    assert.ok(job.client[language].startsWith(row.category)&&row.category.length>0);
+    assert.ok(row.detail.includes(reply),job.id+' '+language+' '+option);
+    assert.match(row.detail,/^.+ → .+ · /);
+    assert.doesNotMatch(row.detail,/\b(?:true|false)\b|@example|Varied input|\{"|\/arrivals/i);
+    if(job.id==='festival-report')assert.match(row.detail,/18,000 ₩/);
+   }
+  }
+  assert.equal(JSON.stringify(state),saved);
+ }
+});
+
+test('a JavaScript delivery shows the same price and a missing choice never invents a client reply',()=>{
+ const state=delivered(opened(),'bakery-price','function solve(input) { const n=input.quantity; return Math.floor(n/6)*10000+n%6*1800; }');
+ const item=(s:GameState)=>validateAuthoredRelease(deliveredStartFiles(s,'website','en')).product.items[0];
+ assert.deepEqual(item(state),item(delivered(opened(),'bakery-price')));
+ delete state.gameplay.career.choices['bakery-price'];
+ assert.equal(item(state).detail,'6 rolls total → 10,000 ₩');
 });
 
 test('blank/custom stays unchanged and empty delivered history falls back to the same blank files',()=>{
@@ -72,6 +120,10 @@ test('optional starter creation is atomic and never overwrites started, edited o
  state=act(state,{type:'career-release-start',format:'website',language:'en',starter:'delivered'});assert.equal(JSON.stringify(state.machines.local.files),before);
  const html=releaseFiles(state)['index.html'].replaceAll('我的项目','My own notebook');
  state=act(state,{type:'career-release-edit',file:'index.html',content:html});
+ state=act(state,{type:'career-release-test'});assert.equal(releaseFresh(state),false);
+ const project=JSON.parse(releaseFiles(state)['project.json']);
+ project.description='看看街坊们常用的工具。';
+ state=act(state,{type:'career-release-edit',file:'project.json',content:JSON.stringify(project)});
  state=act(state,{type:'career-release-test'});assert.equal(releaseFresh(state),true);
  state=act(state,{type:'career-release-build'});state=act(state,{type:'career-release-publish'});assert.equal(releasePublishedFresh(state),true);
  state=readSave(JSON.stringify(state));const released=JSON.stringify(releaseFiles(state));

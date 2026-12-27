@@ -1,13 +1,12 @@
 import {CAREER_JOBS,type CareerJob} from './career-content.ts';
 import {evaluateCareer} from './career-evaluation.ts';
+import {customerCaseName,customerOutcome} from './career-display.ts';
 import {tryShop} from './shop-trials.ts';
 import {authoredStartFiles,type AuthoredFormat,type AuthoredLanguage} from './release-authored.ts';
-import {localizedCopy} from './zh.ts';
 
-type Host={gameplay:{career:{completed:string[]}};machines:{local:{files:Record<string,string>}}};
+type Host={gameplay:{career:{completed:string[];choices?:Record<string,string>}};machines:{local:{files:Record<string,string>}}};
 export type DeliveredWork={job:CareerJob;files:Record<string,string>};
 export type CafeReturnKind='bakery-price'|'library-loans';
-const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
 /** Read only actual completed jobs whose saved files still satisfy their contract. */
 export function deliveredWork(state:Host,ids:readonly string[]=state.gameplay.career.completed):DeliveredWork[]{
@@ -46,6 +45,41 @@ export function defaultPortfolioJobs(works:readonly DeliveredWork[]):string[]{
  return [...picks];
 }
 
+// A case from the customer receipt, shared by the data and JavaScript paths.
+// Avoid a positional fallback: a different check may contain a raw address or log.
+const portfolioCase:Record<string,string>={
+ 'bakery-price':'6 rolls total',
+ 'library-loans':'2 + 1 books, no overdue',
+ 'florist-stock':'rose available',
+ 'bike-hours':'Monday 17:00',
+ 'contacts-clean':'Recipient count',
+ 'clinic-form':'Reject empty name',
+ 'market-filter':'carrot available',
+ 'school-sort':'Rank 1',
+ 'workshop-slots':'A/B overlapping minutes',
+ 'delivery-fees':'10km · order 20,000',
+ 'museum-layout':'1200px total width',
+ 'bookstore-invoice':'Final invoice',
+ 'community-api':'Stored registrations',
+ 'photo-cache':'Separate users',
+ 'transit-logs':'Selected outage count',
+ 'archive-backup':'Keep seven-day copy',
+ 'tutor-timezone':'UTC 23:00',
+ 'festival-report':'Total money received',
+};
+
+function portfolioItem({job,files}:DeliveredWork,language:AuthoredLanguage,choice?:string){
+ const check=evaluateCareer(job.id,files).checks.find(row=>row.name.en===portfolioCase[job.id]);
+ const result=check?customerCaseName(check.name,language)+' → '+customerOutcome(job.id,check,check.actual,language):'';
+ const reply=job.choices.find(option=>option.id===choice)?.reply[language];
+ const quote=reply?(language==='ja'?'「'+reply+'」':'“'+reply+'”'):'';
+ // Include only the actual reply. Older saves without a choice get the result alone.
+ const detail=[result,quote].filter(Boolean).join(' · ');
+ const client=job.client[language];
+ const category=Array.from(client).length<=32?client:client.split(' · ')[0];
+ return {name:job.title[language],category,detail:Array.from(detail).length<=160?detail:result};
+}
+
 /** At creation only. A stale or forged selection must not partially initialize a project. */
 export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage):Record<string,string>;
 export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:AuthoredLanguage,selectedJobs:readonly string[]|undefined):Record<string,string>|null;
@@ -59,18 +93,11 @@ export function deliveredStartFiles(state:Host,format:AuthoredFormat,language:Au
   if(!work)return null;
   works.push(work);
  }
- const files=authoredStartFiles(format,language);
- if(!works.length)return files;
- const title=localizedCopy('내가 고친 동네','The neighborhood I repaired','私が直したまち','我修好的街区')[language];
- const description=localizedCopy('내가 전달한 작업을 모은 첫 작품입니다. 내용을 내 말로 바꿔 보세요.','My delivered work, gathered into one project. Make these descriptions your own.','提出した仕事を集めた作品です。説明を自分の言葉に変えてみましょう。','把我交付的成果放在一个作品中。请用自己的话改写介绍。')[language];
- const items=works.map(({job,files:source})=>{
-  const checks=evaluateCareer(job.id,source).checks.slice(0,2);
-  return {name:job.title[language],category:job.client[language].split(' · ')[0].slice(0,32),detail:checks.map(check=>check.name[language]+': '+check.actual).join(' · ').slice(0,160)};
- });
+ if(!works.length)return authoredStartFiles(format,language);
+ // Bring across real results, leaving the player in charge of what this project says.
+ const files=authoredStartFiles(format,language,'portfolio');
+ const items=works.map(work=>portfolioItem(work,language,state.gameplay.career.choices?.[work.job.id]));
  const project=JSON.parse(files['project.json']);
- files['project.json']=JSON.stringify({...project,kind:'portfolio',description,items},null,2)+'\n';
- const section='    <section>\n      <h2>'+escape(title)+'</h2>\n      <p>'+escape(description)+'</p>\n'+
-  (format==='website'?'      <section data-app="catalog"></section>\n':'')+'    </section>\n';
- files['index.html']=files['index.html'].replace('  </main>',section+'  </main>');
+ files['project.json']=JSON.stringify({...project,kind:'portfolio',items},null,2)+'\n';
  return files;
 }

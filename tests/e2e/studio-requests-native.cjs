@@ -2,6 +2,64 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 
+// A summary below the imported photo can be outside both scrolling areas.
+// Approach it as a player would. One click must open it and reveal the answer.
+async function checkStudioFaq(page,preview,current){
+ const faq=preview.locator('details'),summary=faq.locator('summary'),answer=faq.locator('p');
+ assert.equal(await summary.innerText(),'When do we meet?');
+ assert.equal(await answer.isVisible(),false);
+ const trace=await summary.evaluateHandle(node=>{
+  const result={hits:[],misses:[]},controller=new AbortController();
+  for(const type of ['pointerdown','pointerup','click']){
+   document.addEventListener(type,event=>{
+    if(!event.isTrusted)return;
+    if(node.contains(event.target))result.hits.push(type);
+    else result.misses.push([type,event.target.tagName]);
+   },{capture:true,passive:true,signal:controller.signal});
+  }
+  return {result,stop:()=>controller.abort()};
+ });
+ try{
+  await preview.evaluate(async()=>{
+   await document.fonts.ready;
+   await Promise.all(Array.from(document.images,image=>image.decode()));
+  });
+  await summary.scrollIntoViewIfNeeded();
+  await summary.hover();
+  await summary.click();
+  assert.equal(await answer.isVisible(),true);
+  assert.equal(await answer.innerText(),'Sunset by the river.');
+  const input=await trace.evaluate(probe=>probe.result);
+  assert.deepEqual(input,{hits:['pointerdown','pointerup','click'],misses:[]});
+  // Opening the disclosure schedules a reveal on the next animation frame.
+  const open=await faq.evaluate(async node=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+   return node.open;
+  });
+  assert.equal(open,true);
+  const box=await answer.boundingBox(),frame=await page.getByTestId('project-preview').boundingBox();
+  const desk=await page.locator('.career-main').boundingBox();
+  assert.ok(box&&frame&&desk,'the answer must stay in the live preview');
+  for(const area of [frame,desk]){
+   assert.ok(box.width>0&&box.height>0&&box.x>=area.x-1&&box.y>=area.y-1&&
+    box.x+box.width<=area.x+area.width+1&&box.y+box.height<=area.y+area.height+1,
+    'the answer is clipped by the project preview or job desk');
+  }
+  current.studioFaq={...input,open,answer:box,frame,desk};
+  await page.screenshot({path:path.join(current.dir,'studio-faq-open.png')});
+ }catch(error){
+  current.studioFaqFailure={
+   input:await trace.evaluate(probe=>probe.result).catch(()=>null),
+   summary:await summary.boundingBox().catch(()=>null),answer:await answer.boundingBox().catch(()=>null),
+   open:await faq.evaluate(el=>el.open).catch(()=>null),
+  };
+  throw error;
+ }finally{
+  await trace.evaluate(probe=>probe.stop()).catch(()=>{});
+  await trace.dispose();
+ }
+}
+
 module.exports=async function proveStudioRequests({page,current,kind,until,fillFile,fileText,frame,state,releaseFiles}){
  const get=id=>page.getByTestId(id);
  const board=get('studio-requests');
@@ -37,12 +95,7 @@ module.exports=async function proveStudioRequests({page,current,kind,until,fillF
  assert.equal(await get('studio-snapshot').isDisabled(),true);
  assert.equal(await get('studio-stamp').count(),0);
  const preview=await frame();
- const faq=preview.locator('details');
- assert.equal(await faq.locator('summary').innerText(),'When do we meet?');
- assert.equal(await faq.locator('p').isVisible(),false);
- await faq.locator('summary').click();
- assert.equal(await faq.locator('p').isVisible(),true);
- assert.equal(await faq.locator('p').innerText(),'Sunset by the river.');
+ await checkStudioFaq(page,preview,current);
  if(kind==='webapp'){
   await preview.locator('input[type="search"]').fill('North Pier');
   await preview.locator('select').selectOption('Outings');

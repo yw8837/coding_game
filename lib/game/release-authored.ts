@@ -24,9 +24,108 @@ const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof va
 export function authoredProjectFormat(files:Record<string,string>):AuthoredFormat|null{
  try{const data=JSON.parse(files['project.json']);return object(data)&&['website','webapp'].includes(String(data.format))?data.format as AuthoredFormat:null;}catch{return null;}
 }
-export function authoredStartFiles(format:AuthoredFormat,language:AuthoredLanguage='ko'):Record<string,string>{
- const words={ko:{title:'내 프로젝트',body:'여기에 나만의 소개를 써 주세요.'},en:{title:'My project',body:'Write your own introduction here.'},ja:{title:'私のプロジェクト',body:'ここに自分の紹介を書いてください。'},zh:{title:'我的项目',body:'在这里写下你自己的介绍。'}}[language];
- return {'index.html':`<!doctype html>\n<html lang="${language}">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${words.title}</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <main class="portal">\n    <h1>${words.title}</h1>\n    <p>${words.body}</p>\n${format==='webapp'?'    <section data-app="items"></section>\n    <section data-app="inquiry"></section>\n':''}  </main>\n</body>\n</html>\n`,'style.css':'body { margin: 0; font-family: system-ui, sans-serif; background: #f5f3ed; color: #24332d; }\n.portal { width: 100%; max-width: 960px; margin: 0 auto; padding: 24px; box-sizing: border-box; }\nh1 { color: #356553; }\np { line-height: 1.7; }\n','server.json':JSON.stringify({route:format==='webapp'?'/api/places':'/places',saveRequests:format==='webapp'},null,2)+'\n','project.json':JSON.stringify({...RELEASE_PROJECT_START,version:1,format,language},null,2)+'\n'};
+const START_WORDS={ko:{title:'내 프로젝트',body:'여기에 나만의 소개를 써 주세요.'},en:{title:'My project',body:'Write your own introduction here.'},ja:{title:'私のプロジェクト',body:'ここに自分の紹介を書いてください。'},zh:{title:'我的项目',body:'在这里写下你自己的介绍。'}};
+// Stored as the player's editable style.css at creation, never injected into existing work.
+const PORTFOLIO_STYLE=`body {
+  margin: 0;
+  background: #f5efe1;
+  color: #1c3739;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+.portal {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 18px;
+  border-top: 5px solid #b74c2c;
+  overflow-wrap: anywhere;
+}
+h1 {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 3px double #1c3739;
+  font-family: Georgia, serif;
+  font-size: clamp(28px, 6vw, 48px);
+  line-height: 1.15;
+}
+p { margin: 10px 0; }
+[data-app="catalog"], ul {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+details, ul > li {
+  min-width: 0;
+  padding: 13px 15px;
+  background: #fffdf7;
+  border: 1px solid #d5ccbb;
+  border-left: 4px solid #b74c2c;
+  box-shadow: 0 2px 0 #e1d8c6;
+}
+summary, strong { font-weight: 750; line-height: 1.35; }
+summary { cursor: pointer; }
+summary:hover, summary:focus-visible { color: #993b20; text-decoration: underline; }
+details p, li p { font-size: 15px; }
+small {
+  display: block;
+  padding-top: 8px;
+  border-top: 1px dashed #b7a88c;
+  color: #874026;
+  font-weight: 650;
+}
+@media (min-width: 680px) {
+  .portal { padding: 32px; }
+  [data-app="catalog"], ul { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+`;
+
+const PORTFOLIO_FORM_STYLE=`
+label { display: block; min-width: 0; font-weight: 650; font-size: 14px; }
+input, select, textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  font-size: 16px;
+  font-family: inherit;
+  color: #1c3739;
+  background: #fffdf7;
+  border: 1px solid #697a76;
+  border-radius: 4px;
+}
+[data-app="items"] > label {
+  display: grid;
+  grid-template-columns: 6.8em minmax(0, 1fr);
+  align-items: center;
+  margin: 8px 0;
+}
+[data-app="items"] > p { margin: 8px 0; font-size: 14px; font-weight: 650; }
+[data-app="items"] ul { margin-top: 8px; }
+[data-app="inquiry"] { margin-top: 26px; border-top: 3px double #1c3739; }
+h2 { margin: 14px 0 8px; font-family: Georgia, serif; }
+textarea { display: block; margin: 6px 0 10px; min-height: 90px; }
+button {
+  padding: 10px 18px;
+  color: #fffdf7;
+  background: #1c4544;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+}
+button:hover { background: #993b20; }
+`;
+
+export function authoredStartFiles(format:AuthoredFormat,language:AuthoredLanguage='ko',start:'blank'|'portfolio'='blank'):Record<string,string>{
+ const words=START_WORDS[language];
+ // The first decision is about what the visitor will see. A website uses a
+ // paragraph or a photo. A portfolio app reads the editable JSON description.
+ const intro=start==='blank'?'<p>'+words.body+'</p>':format==='website'
+  ?'<p></p>\n    <section data-app="catalog"></section>'
+  :'<section data-app="intro"></section>';
+ return {'index.html':`<!doctype html>\n<html lang="${language}">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${words.title}</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <main class="portal">\n    <h1>${words.title}</h1>\n    ${intro}\n${format==='webapp'?'    <section data-app="items"></section>\n    <section data-app="inquiry"></section>\n':''}  </main>\n</body>\n</html>\n`,'style.css':start==='portfolio'?PORTFOLIO_STYLE+(format==='webapp'?PORTFOLIO_FORM_STYLE:''):'body { margin: 0; font-family: system-ui, sans-serif; background: #f5f3ed; color: #24332d; }\n.portal { width: 100%; max-width: 960px; margin: 0 auto; padding: 24px; box-sizing: border-box; }\nh1 { color: #356553; }\np { line-height: 1.7; }\n','server.json':JSON.stringify({route:format==='webapp'?'/api/places':'/places',saveRequests:format==='webapp'},null,2)+'\n','project.json':JSON.stringify({...RELEASE_PROJECT_START,version:1,format,language},null,2)+'\n'};
 }
 
 /** Decode bytes without Node APIs so validation is identical in the client and evaluator. */
@@ -152,7 +251,7 @@ function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResu
   if(['title','meta','link'].includes(tag)&&!inHead)return bad('Put title, meta and link inside head.');
   if(inHead&&!['head','title','meta','link'].includes(tag))return bad('Only passive metadata belongs in head.');
   if(tag==='title')inTitle=true;
-  if(attrs['data-app']!==undefined){if(!['items','inquiry','catalog'].includes(attrs['data-app'])||tag!=='section'||widgets.has(attrs['data-app']))return bad('Use one section per data-app value (items, inquiry or catalog).');widgets.add(attrs['data-app']);}
+  if(attrs['data-app']!==undefined){if(!['items','inquiry','catalog','intro'].includes(attrs['data-app'])||tag!=='section'||widgets.has(attrs['data-app']))return bad('Use one section per data-app value (intro, items, inquiry or catalog).');widgets.add(attrs['data-app']);}
   if(attrs.href!==undefined&&!(tag==='a'&&/^#[a-zA-Z][a-zA-Z0-9_-]{0,79}$/.test(attrs.href)||tag==='link'&&attrs.href==='style.css'&&attrs.rel==='stylesheet'))return bad('Links may point to a local section (#id), or the style.css stylesheet.');
   if(tag==='link'&&(attrs.rel!=='stylesheet'||attrs.href!=='style.css'))return bad('Use only <link rel="stylesheet" href="style.css">.');
   if(tag==='meta'&&!((attrs.charset??'').toLowerCase()==='utf-8'&&Object.keys(attrs).length===1||['viewport','description'].includes(attrs.name)&&safeText(attrs.content,240)&&Object.keys(attrs).every(key=>['name','content'].includes(key))))return bad('Only UTF-8, viewport and description metadata are supported.');
@@ -203,8 +302,8 @@ export function validateAuthoredCss(source:string):{valid:boolean;responsive:boo
     css+=selector+' {\n'+parseRules(inner,media[1]==='min'?Math.max(minimumViewport,Number(media[2])):minimumViewport,media[1]==='max'?Math.min(maximumViewport,Number(media[2])):maximumViewport,depth+1,offset+next+1)+'}\n';
    }else{
     if(!selector||!/^[:.#a-zA-Z0-9_\s,>+*()\[\]="'-]+$/.test(selector)||selector.length>240)throw Error('Use simple HTML, class or id CSS selectors.');
-    const selectorWithoutAttributes=selector.replace(/\[data-app=(?:"(?:items|inquiry|catalog)"|'(?:items|inquiry|catalog)')\]/g,'');
-    if(/[\[\]="']/.test(selectorWithoutAttributes))throw Error('Only data-app attribute selectors for items, inquiry or catalog are supported.');
+    const selectorWithoutAttributes=selector.replace(/\[data-app=(?:"(?:intro|items|inquiry|catalog)"|'(?:intro|items|inquiry|catalog)')\]/g,'');
+    if(/[\[\]="']/.test(selectorWithoutAttributes))throw Error('Only data-app attribute selectors for intro, items, inquiry or catalog are supported.');
     if(/[{}]/.test(inner))throw Error('Nested CSS belongs inside an @media query.');
     let declarations='';
     const dimensions:AuthoredLayoutRule['declarations']={};
@@ -257,10 +356,11 @@ const listErrors={
  missingSlot:'Add a catalog section or remove listRules.',
  extraSlot:'Use the items section in a web app instead of catalog.'
 } as const;
-export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;catalogHtml?:string;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];diagnosticByCheck:Partial<Record<"title"|"html"|"width"|"assets"|"items",string>>;
+export type AuthoredEvaluation={valid:boolean;authored:boolean;htmlValid:boolean;cssValid:boolean;responsive:boolean;assetsValid:boolean;projectValid:boolean;title:string;bodyHtml:string;hasCatalog:boolean;listIssue?:keyof typeof listErrors;css:string;diagnostics:string[];diagnosticByCheck:Partial<Record<"title"|"html"|"width"|"assets"|"items",string>>;
  sourceIssues:Partial<Record<'html'|'width',SourceSpan>>;
- storyIssue?:'title'|'body';
- format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean};
+ storyIssue?:'title'|'body'|'description';
+ renderedHtml:string;
+ format:AuthoredFormat;product:ReleaseProduct;widgetsReady:boolean;previewWidgets:boolean};
 export function validateAuthoredRelease(files:Record<string,string>,expectedFormat?:AuthoredFormat):AuthoredEvaluation{
  const format=expectedFormat??authoredProjectFormat(files)??'website',assets=validateAuthoredAssets(files['assets.json']),html=passiveHtml(files['index.html']??'',assets.assets),css=validateAuthoredCss(files['style.css']??'');
  let data:Record<string,unknown>={};try{const value=JSON.parse(files['project.json']);if(object(value))data=value;}catch{/* Report below. */}
@@ -274,15 +374,35 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
   :format==='website'&&html.valid&&parsed.listRules&&!catalog?'missingSlot'
   :format==='webapp'&&catalog?'extraSlot':undefined;
  const projectValid=declaredFormat===format&&version===1&&parsed.valid&&!listIssue;
- const bodyHtml=format==='website'&&catalog&&projectValid?staticCatalog(html.bodyHtml,product.items):html.bodyHtml;
- const starterTitles=['내 프로젝트','My project','私のプロジェクト','我的项目','Untitled'];
- const starterBodies=['여기에 나만의 소개를 써 주세요.','Write your own introduction here.','ここに自分の紹介を書いてください。','在这里写下你自己的介绍。'];
+ const intro=html.widgets.has('intro');
+ const missingDescription=format==='webapp'&&projectValid&&product.items.length>0&&!product.description;
+ const starterTitles=[...Object.values(START_WORDS).map(words=>words.title),'Untitled'];
+ const starterBodies=Object.values(START_WORDS).map(words=>words.body);
  const ownText=starterBodies.reduce((text,placeholder)=>text.replaceAll(placeholder,''),html.text.replace(html.title,''));
  const titleReady=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase());
  const authored=titleReady&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
- const storyIssue=authored?undefined:titleReady?'body':'title';
+ const storyIssue=authored?undefined:!titleReady?'title':missingDescription?'description':'body';
  const sourceIssues={html:html.issueSpan,width:css.issueSpan};
- const widgetsReady=format==='website'||html.widgets.has('items')&&html.widgets.has('inquiry')&&parsed.authored;
+ const hasAppSections=html.widgets.has('items')&&html.widgets.has('inquiry');
+ const widgetsReady=format==='website'||hasAppSections&&parsed.authored;
+ // Let the player try the selected shops while drafting their introduction.
+ // Empty or invalid lists never start the app. Shipping still requires the writing.
+ const previewWidgets=format==='webapp'&&hasAppSections&&projectValid&&
+  (parsed.authored||intro&&product.kind==='portfolio'&&missingDescription);
+
+ // Only the rendered copy receives generated text. Keep the source untouched
+ // for undo, saved builds, and studio tasks that require player-written markup.
+ let bodyHtml=html.bodyHtml;
+ if(authored){
+  // A photo or a working app can be a complete introduction. Do not print
+  // the untouched writing prompt with it, or alter any later paragraphs.
+  bodyHtml=bodyHtml.replace(/^(\s*<main class="portal">\s*<h1>[^<]*<\/h1>\s*)<p>([^<]*)<\/p>/,
+   (line,prefix,body)=>starterBodies.includes(body)?prefix:line);
+ }
+ if(intro&&projectValid&&product.description){
+  bodyHtml=bodyHtml.replace(/<section\b[^>]* data-app="intro"[^>]*>/,tag=>tag+'<p>'+escape(product.description)+'</p>');
+ }
+ if(format==='website'&&catalog&&projectValid)bodyHtml=staticCatalog(bodyHtml,product.items);
  const exportFits=new TextEncoder().encode(bodyHtml+css.css+JSON.stringify(product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
  const limitError=exportFits?undefined:EXPORT_LIMIT_DIAGNOSTIC;
  const projectError=projectValid?undefined:listIssue?listErrors[listIssue]:'project.json needs version 1, format, language and the supported project fields.';
@@ -299,7 +419,7 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
   items:widgetError,
  };
  // Studio achievements inspect only the player's own markup, never generated details or paragraphs.
- return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,...(catalog?{catalogHtml:bodyHtml}:{}),...(listIssue?{listIssue}:{}),css:css.css,diagnostics,diagnosticByCheck,format,product,widgetsReady,storyIssue,sourceIssues};
+ return {valid:html.valid&&css.valid&&css.responsive&&assets.valid&&projectValid&&authored&&widgetsReady&&exportFits,authored,htmlValid:html.valid&&exportFits,cssValid:css.valid,responsive:css.responsive,assetsValid:assets.valid&&exportFits,projectValid,title:html.title,bodyHtml:html.bodyHtml,renderedHtml:bodyHtml,hasCatalog:catalog,...(listIssue?{listIssue}:{}),css:css.css,diagnostics,diagnosticByCheck,format,product,widgetsReady,previewWidgets,storyIssue,sourceIssues};
 }
 
 const APP_WORDS={ko:{search:'목록 검색',category:'분류',all:'모두',empty:'조건에 맞는 항목이 없어요.',inquiry:'문의',save:'문의 보관',saved:'이 브라우저에 보관했습니다.',memory:'브라우저 저장소를 사용할 수 없어 이 미리보기 동안만 보관됩니다.',corrupt:'저장된 문의 형식을 읽을 수 없습니다. 기존 자료를 덮어쓰지 않았습니다.',invalid:'공백이 아닌 1~1,000자의 문의를 써 주세요.',limit:'문의 보관함이 가득 찼습니다 (최대 50개).',message:'문의 내용'},en:{search:'Search items',category:'Category',all:'All',empty:'No items match.',inquiry:'Inquiry',save:'Keep inquiry',saved:'Kept in this browser.',memory:'Browser storage is unavailable. Kept only during this preview.',corrupt:'Stored inquiries could not be read. Existing data was not overwritten.',invalid:'Write a nonblank message of 1–1,000 characters.',limit:'The inquiry box is full (maximum 50).',message:'Your message'},ja:{search:'一覧を検索',category:'分類',all:'すべて',empty:'条件に合う項目がありません。',inquiry:'問い合わせ',save:'問い合わせを保存',saved:'このブラウザに保存しました。',memory:'保存領域を使えないため、このプレビュー中だけ保持します。',corrupt:'保存された問い合わせを読めません。既存のデータは上書きしていません。',invalid:'空白以外の1～1,000文字で書いてください。',limit:'問い合わせが上限に達しました（最大50件）。',message:'問い合わせ内容'},zh:{search:'搜索条目',category:'分类',all:'全部',empty:'没有符合条件的条目。',inquiry:'留言',save:'保存留言',saved:'已保存在此浏览器中。',memory:'浏览器存储不可用，留言仅在本次预览中保留。',corrupt:'无法读取已保存的留言。原有数据已保留。',invalid:'请输入1至1000个字符的非空留言。',limit:'留言箱已满（最多50条）。',message:'留言内容'}};
@@ -333,12 +453,12 @@ export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredL
  }
  // A fragment in srcdoc normally inherits the host game's URL. Keep it inside the preview.
  // Only canonical anchor attributes are adjusted. File exports retain their portable #links.
- const rendered=parsed.catalogHtml??parsed.bodyHtml;
+ const rendered=parsed.renderedHtml;
  const body=options?.srcDoc?rendered.replace(/<a [^>]+>/g,tag=>tag.replace(' href="#',' href="about:srcdoc#')):rendered;
  const data={items:parsed.product.items,words:APP_WORDS[language],key:'codeshift-app-'+appId};
  const csp=extras?.csp?extras.csp.replace(/script-src ([^;]*)/,(_match,policy:string)=>'script-src '+policy.replace("'unsafe-inline'","'nonce-"+AUTHORED_NONCE+"'")):AUTHORED_CSP;
  const tail=extras?.tail?.replaceAll('<script>','<script nonce="'+AUTHORED_NONCE+'">')??'';
- const script=parsed.format==='webapp'&&parsed.htmlValid&&parsed.projectValid&&parsed.widgetsReady?`<script nonce="${AUTHORED_NONCE}" id="authored-app-data" type="application/json">${scriptJson(data)}</script><script nonce="${AUTHORED_NONCE}">${AUTHORED_RUNTIME}</script>`:'';
+ const script=parsed.previewWidgets&&(options?.draft||parsed.widgetsReady)?`<script nonce="${AUTHORED_NONCE}" id="authored-app-data" type="application/json">${scriptJson(data)}</script><script nonce="${AUTHORED_NONCE}">${AUTHORED_RUNTIME}</script>`:'';
  const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${body}${script}${tail}</body>\n</html>\n`;
  if(new TextEncoder().encode(result).byteLength>MAX_AUTHORED_HTML_BYTES){
   if(options?.draft)return draftNotice(language,EXPORT_LIMIT_DIAGNOSTIC);

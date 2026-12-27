@@ -210,10 +210,11 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
  let counter:ClientCounter|undefined;
  // A scene check inherits the diagnosis of the run it summarizes; source-integrity checks pass null.
  let last:CareerCodeRun|null=null;
- const add=(ko:string,en:string,ja:string,want:unknown,actual:unknown,from:CareerCodeRun|null=last)=>{
+ const withUnit=(unit?:CareerCheck['unit'])=>(ko:string,en:string,ja:string,want:unknown,actual:unknown,from:CareerCodeRun|null=last)=>{
   const passed=display(want)===display(actual),hint=passed?null:from?.diagnosis??null;
-  checks.push({name:careerCheckCopy(ko,en,ja),expected:display(want),actual:display(actual),passed,...(hint?{hint}:{})});
+  checks.push({name:careerCheckCopy(ko,en,ja),expected:display(want),actual:display(actual),passed,...(unit?{unit}:{}),...(hint?{hint}:{})});
  };
+ const add=withUnit(),money=withUnit('won');
  const result=(input:CodeValue)=>{last=run(id,source,input);return last.error?failure(last.error):last.actual;};
  const cases:CodeValue[]=[];
  if(shopCodeId(id)){
@@ -221,12 +222,12 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   counter=plan.scene.counter;
   for(const entry of plan.scene.cases){
    const expected=display(entry.expected),actual=display(entry.actual);
-   checks.push({name:entry.name,expected,actual,passed:expected===actual});
+   checks.push({name:entry.name,expected,actual,passed:expected===actual,...(entry.unit?{unit:entry.unit}:{})});
   }
   cases.push(...plan.cases);
  }else if(id==='bakery-price'){
-  [0,6,8].forEach((n,i)=>add(`${n}개 합계`,`${n} rolls total`,`${n}個合計`,[0,10000,13600][i],result({quantity:n})));
-  add('낱개 1개','One single','単品1個',1800,result({quantity:1}));add('상자 미만 3개','Three singles below a full box','1箱未満の単品3個',5400,result({quantity:3}));
+  [0,6,8].forEach((n,i)=>money(`${n}개 합계`,`${n} rolls total`,`${n}個合計`,[0,10000,13600][i],result({quantity:n})));
+  money('낱개 1개','One single','単品1個',1800,result({quantity:1}));money('상자 미만 3개','Three singles below a full box','1箱未満の単品3個',5400,result({quantity:3}));
   for(const quantity of [2,4,5,7,10,11,12,13,17,18,29,37,61,101,1000])cases.push({quantity});
  }else if(id==='library-loans'){
   add('2권 + 1권, 연체 없음','2 + 1 books, no overdue','2冊+1冊、延滞なし',true,result({borrowed:2,requested:1,overdueDays:0}));
@@ -244,16 +245,16 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   for(const emails of [[],['  '],[' Other@Example.test ','other@example.test',' N@Example.test '],['B@x.test','A@x.test','b@x.test'],['X@x.test','','  ','x@x.test'],['new@x.test'],rows.map(row=>row.email),Array.from({length:12},(_,i)=>` User${i%4}@Example.test `)])cases.push({emails});
   cases.push({emails:Array.from({length:30},(_,i)=>` Unique${i}@Example.test `)});
  }else if(id==='delivery-fees'){
-  add('3km · 5,000원 주문','3km · order 5,000','3km · 注文5,000',2900,result({km:3,total:5000}));add('10km · 20,000원 주문','10km · order 20,000','10km · 注文20,000',0,result({km:10,total:20000}));
-  add('11km · 30,000원 주문','11km · order 30,000','11km · 注文30,000','unavailable',result({km:11,total:30000}));add('0km · 1,000원 주문','0km · order 1,000','0km · 注文1,000',2000,result({km:0,total:1000}));
-  add('3km · 19,999원 주문','3km · order 19,999','3km · 注文19,999',2900,result({km:3,total:19999}));
-  add('최대 배달 거리 km','Maximum delivery distance km','最大配達距離km',10,result({km:10,total:0})===5000&&result({km:10.01,total:20000})==='unavailable'?10:'invalid boundary');
+  money('3km · 5,000원 주문','3km · order 5,000','3km · 注文5,000',2900,result({km:3,total:5000}));money('10km · 20,000원 주문','10km · order 20,000','10km · 注文20,000',0,result({km:10,total:20000}));
+  money('11km · 30,000원 주문','11km · order 30,000','11km · 注文30,000','unavailable',result({km:11,total:30000}));money('0km · 1,000원 주문','0km · order 1,000','0km · 注文1,000',2000,result({km:0,total:1000}));
+  money('3km · 19,999원 주문','3km · order 19,999','3km · 注文19,999',2900,result({km:3,total:19999}));
+  withUnit('km')('최대 배달 거리 km','Maximum delivery distance km','最大配達距離km',10,result({km:10,total:0})===5000&&result({km:10.01,total:20000})==='unavailable'?10:'invalid boundary');
   for(const km of [0,0.5,2,9.5,10,10.01,11,17])for(const total of [0,19999,20000,20001])cases.push({km,total});
  }else if(id==='photo-cache'){
   const field=(output:unknown,key:string)=>typeof output==='string'?output:record(output)&&Object.hasOwn(output,key)?output[key]:'missing';
   const login={cacheControl:'max-age=600',vary:'Authorization',age:30};
-  add('공개 로고 보관 초','Public logo cache seconds','公開ロゴ保存秒',86400,field(result({cacheControl:'public, max-age=86400',vary:'',age:0,sameUser:false}),'maxAge'));
-  add('개인 화면 보관 초','Private page cache seconds','個人画面保存秒',0,field(result({cacheControl:'private, max-age=86400',vary:'Authorization',age:0,sameUser:true}),'maxAge'));
+  withUnit('s')('공개 로고 보관 초','Public logo cache seconds','公開ロゴ保存秒',86400,field(result({cacheControl:'public, max-age=86400',vary:'',age:0,sameUser:false}),'maxAge'));
+  withUnit('s')('개인 화면 보관 초','Private page cache seconds','個人画面保存秒',0,field(result({cacheControl:'private, max-age=86400',vary:'Authorization',age:0,sameUser:true}),'maxAge'));
   const lio=field(result({...login,sameUser:false}),'action');add('Lio 로그인 화면','Lio login screen','Lioログイン画面','Lio',lio==='reuse'?'Mina':lio==='refetch'?'Lio':lio);
   const same=field(result({...login,sameUser:true}),'action'),other=field(result({...login,sameUser:false}),'action');
   add('사용자 구분','Separate users','利用者区別',true,typeof same==='string'&&!['reuse','refetch'].includes(same)?same:same==='reuse'&&other==='refetch');
@@ -282,7 +283,7 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   const kept=(name:string)=>typeof output==='string'?output:keep?keep.includes(name):'missing';
   counter=archiveCounter(rows,keep);
   add('오늘 사본 보관','Keep today copy','今日のコピー保管',true,kept('today'));add('7일 사본 보관','Keep seven-day copy','7日コピー保管',true,kept('weekly'));add('8일 사본 보관','Keep eight-day copy','8日コピー保管',false,kept('old'));
-  add('보관 크기 MB','Retained size MB','保管サイズMB',39,typeof output==='string'?output:report?.totalMB??'missing');
+  withUnit('MB')('보관 크기 MB','Retained size MB','保管サイズMB',39,typeof output==='string'?output:report?.totalMB??'missing');
   add('원본 사본 기록 유지','Keep original copy records','元のコピー記録を維持',true,sameRows(rows,original,columns,['daysOld','sizeMB']),null);
   const copy=(name:string,daysOld:number,sizeMB:number)=>({name,daysOld,sizeMB});
   cases.push({copies:[],maxDays:7},{copies:[copy('a',6,10),copy('b',7,20),copy('c',8,40)],maxDays:7},{copies:[copy('now',0,5),copy('also',0,6),copy('day',1,7)],maxDays:0});
@@ -298,8 +299,8 @@ export function evaluateCareerCode(id:string,files:Record<string,string>):Career
   if(!validInput(id,{sales}))throw Error('Sales data is outside the documented contract');
   const output=result({sales}) as CodeValue,report=output&&typeof output==='object'&&!Array.isArray(output)?output as Record<string,CodeValue>:null,totals=report?.totals&&typeof report.totals==='object'&&!Array.isArray(report.totals)?report.totals as Record<string,CodeValue>:{};
   counter=festivalCounter(rows);
-  add('bread 받은 돈','bread money received','bread受取額',8000,typeof output==='string'?output:totals.bread??0);add('craft 받은 돈','craft money received','craft受取額',10000,typeof output==='string'?output:totals.craft??0);
-  add('전체 받은 돈','Total money received','全受取額',18000,typeof output==='string'?output:Object.values(totals).reduce<number>((sum,n)=>typeof n==='number'?sum+n:NaN,0));add('결제된 행 수','Paid row count','支払済行数',3,typeof output==='string'?output:report?.paidCount??0);
+  money('bread 받은 돈','bread money received','bread受取額',8000,typeof output==='string'?output:totals.bread??0);money('craft 받은 돈','craft money received','craft受取額',10000,typeof output==='string'?output:totals.craft??0);
+  money('전체 받은 돈','Total money received','全受取額',18000,typeof output==='string'?output:Object.values(totals).reduce<number>((sum,n)=>typeof n==='number'?sum+n:NaN,0));add('결제된 행 수','Paid row count','支払済行数',3,typeof output==='string'?output:report?.paidCount??0);
   add('환불·미결제 포함 원본 표 유지','Keep original table including refunds and pending','返金・未払いを含む元表を維持',true,sameRows(rows,original,columns,['quantity','unit']),null);
   cases.push({sales:[]},{sales});
   for(let i=0;i<10;i++)cases.push({sales:[{booth:i%2?'tea':'music',quantity:i,unit:137+i*23,status:'paid'},{booth:'art',quantity:9,unit:9000,status:i%2?'refunded':'pending'},{booth:i%2?'tea':'music',quantity:2,unit:41,status:'paid'}]});
