@@ -3,6 +3,7 @@ const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('desktopBridge', Object.freeze({
   readClipboard: () => ipcRenderer.invoke('desktop:clipboard-read'),
   writeClipboard: text => ipcRenderer.invoke('desktop:clipboard-write', text),
+  readCafeRecord: id => ipcRenderer.invoke('desktop:cafe-record', id),
   getPlatformInfo: () => ipcRenderer.invoke('desktop:platform'),
   getFullscreen: () => ipcRenderer.invoke('desktop:fullscreen'),
   setFullscreen: enabled => ipcRenderer.invoke('desktop:set-fullscreen', enabled),

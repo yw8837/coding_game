@@ -12,6 +12,7 @@ const {ENTRY, CSP, MIME, audioResponse, isAppURL, resolveAsset, isTrustedSender}
 const {selectProfile, prepareProfile} = require('./profile.cjs');
 const qaBuild = require('./qa-build.cjs');
 const {createTextClipboard} = require('./clipboard.cjs');
+const {readCafeRecord} = require('./cafe-record.cjs');
 const {createLaunchProbe} = require('./launch-probe.cjs');
 
 app.setName('CODE-SHIFT');
@@ -157,6 +158,7 @@ async function boot() {
   const textClipboard = createTextClipboard(clipboard, () => !!window && !window.isDestroyed() && window.isFocused());
   handle('desktop:clipboard-read', () => textClipboard.read());
   handle('desktop:clipboard-write', text => textClipboard.write(text));
+  handle('desktop:cafe-record', id => readCafeRecord(renderer, id));
   handle('desktop:load', () => store.load());
   handle('desktop:backup', () => store.loadBackup());
   handle('desktop:save', raw => store.save(raw));

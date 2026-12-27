@@ -1,5 +1,7 @@
 import {dbGain} from './audio-feedback.ts';
 import {bgmMood,createBgmPlayer,type BgmPlayer,type BgmMood} from './bgm.ts';
+import {createRecordLoader,streamRecord,type RecordSource} from './cafe-record.ts';
+import {desktopBridge} from './platform.ts';
 
 /** Only these two local files can be selected. Never turn save data into a URL. */
 const tracks={'window-seat':'./audio/window-seat.ogg','last-stop':'./audio/last-stop.ogg'} as const;
@@ -8,24 +10,21 @@ export function musicChoice(value?:string|null):BgmMood|keyof typeof tracks{
 }
 export type MusicPlayer=Pick<BgmPlayer,'start'|'stop'|'setLevel'|'setMood'|'duck'|'dispose'>;
 
-type Loop={audio:HTMLAudioElement;source:MediaElementAudioSourceNode;gain:GainNode;duck:GainNode};
+type Loop={record:RecordSource;gain:GainNode;duck:GainNode};
 /** A single audio graph for the optional café records and the original synthesizer.
  * Muting pauses at the current bar. Changing records releases the old decoder.
  * A broken file is non-fatal and falls back to the built-in lo-fi loop. */
-export function createMusicPlayer(ctx:AudioContext,initialMood?:string|null,makeAudio=()=>new Audio()):MusicPlayer{
+export function createMusicPlayer(ctx:AudioContext,initialMood?:string|null,makeAudio=()=>new Audio(),read=desktopBridge()?.readCafeRecord):MusicPlayer{
  const synth=createBgmPlayer(ctx,initialMood);
+ const load=read?createRecordLoader(ctx,read):null;
  let choice=musicChoice(initialMood),level=0,active=false,disposed=false,serial=0;
  let loop:Loop|null=null,failed=false;
  function release(){
   serial++;
   if(!loop)return;
-  const {audio,source,gain,duck}=loop;
+  const {record,gain,duck}=loop;
   loop=null;
-  audio.onerror=null;
-  audio.pause();
-  source.disconnect();duck.disconnect();gain.disconnect();
-  audio.removeAttribute('src');
-  audio.load();
+  record.dispose();duck.disconnect();gain.disconnect();
  }
  function fallback(){
   if(disposed||failed)return;
@@ -44,19 +43,18 @@ export function createMusicPlayer(ctx:AudioContext,initialMood?:string|null,make
   synth.stop();
   try{
    if(!loop){
-    const audio=makeAudio(),source=ctx.createMediaElementSource(audio);
     const gain=ctx.createGain(),duck=ctx.createGain();
-    loop={audio,source,gain,duck};
+    const record=load?load(choice,duck):streamRecord(ctx,makeAudio(),tracks[choice],duck,()=>{
+     if(loop?.duck===duck)fallback();
+    });
+    loop={record,gain,duck};
     gain.gain.value=0;
-    source.connect(duck);duck.connect(gain);gain.connect(ctx.destination);
-    audio.loop=true;
-    audio.onerror=()=>{if(loop?.audio===audio)fallback();};
-    audio.src=tracks[choice];
+    duck.connect(gain);gain.connect(ctx.destination);
    }
    const ticket=++serial;
-   const {audio,gain}=loop;
+   const {record,gain}=loop;
    gain.gain.setTargetAtTime(level,ctx.currentTime,.15);
-   void audio.play().catch(()=>{if(active&&ticket===serial)fallback();});
+   void record.play().catch(()=>{if(active&&ticket===serial)fallback();});
   }catch{fallback();}
  }
  return {
@@ -65,7 +63,7 @@ export function createMusicPlayer(ctx:AudioContext,initialMood?:string|null,make
    if(!active)return;
    active=false;serial++;
    synth.stop();
-   if(loop){loop.audio.pause();loop.gain.gain.setTargetAtTime(0,ctx.currentTime,.04);}
+   if(loop){loop.record.pause();loop.gain.gain.setTargetAtTime(0,ctx.currentTime,.04);}
   },
   setMood(value){
    const next=musicChoice(value);

@@ -1,6 +1,7 @@
 export type PlatformInfo={runtime:'desktop';version:string;steamAvailable:boolean;steamLanguage?:string;osLanguages:string[]};
 export type DesktopBridge={
  getPlatformInfo:()=>Promise<PlatformInfo>;
+ readCafeRecord?:(id:'window-seat'|'last-stop')=>Promise<ArrayBuffer>;
  getFullscreen?:()=>Promise<boolean>;
  setFullscreen?:(enabled:boolean)=>Promise<{ok:boolean}>;
  onFullscreenChange?:(callback:(enabled:boolean)=>void)=>()=>void;

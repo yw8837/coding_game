@@ -180,3 +180,95 @@ test('café albums only load on play, pause in place and ignore late failures af
  player.setMood('window-seat');player.start();
  assert.equal(records.length,2);
 });
+
+const flush=()=>new Promise<void>(resolve=>setImmediate(resolve));
+function offlineRecord(){
+ const audio=fakeContext();
+ const played:{start:number;offset:number;loop:boolean;duration:number}[]=[];
+ const ended:number[]=[];
+ const read:string[]=[];
+ const pending:((buffer:AudioBuffer)=>void)[]=[];
+ Object.assign(audio.ctx,{
+  decodeAudioData:()=>new Promise<AudioBuffer>(resolve=>pending.push(resolve)),
+  createBufferSource:()=>({
+   loop:false,buffer:null as AudioBuffer|null,connect(){},disconnect(){},
+   start(start:number,offset:number){played.push({start,offset,loop:this.loop,duration:this.buffer!.duration});},
+   stop(){ended.push(audio.raw.currentTime);},
+  }),
+ });
+ const player=createMusicPlayer(audio.ctx,'window-seat',()=>{throw new Error('Unexpected streaming');},async id=>{
+  read.push(id);return new ArrayBuffer(8);
+ });
+ return {...audio,played,ended,read,player,pending,resolve:(duration:number)=>pending.shift()!({duration} as AudioBuffer)};
+}
+
+test('offline album loops one decoded buffer, resumes on the same sample and releases it on a switch',async()=>{
+ const a=offlineRecord();
+ try{
+  a.player.setLevel(.1);assert.deepEqual(a.read,[]);
+  a.player.start();a.player.start();await flush();
+  assert.deepEqual(a.read,['window-seat']);assert.equal(a.pending.length,1);
+  a.raw.currentTime=.5;a.resolve(10);await flush();
+  assert.deepEqual(a.played,[{start:.5,offset:0,loop:true,duration:10}]);
+  a.raw.currentTime=31.75;a.player.stop();assert.deepEqual(a.ended,[31.75]);
+  a.raw.currentTime=50;a.player.start();await flush();
+  assert.equal(a.read.length,1);assert.deepEqual(a.played[1],{start:50,offset:1.25,loop:true,duration:10});
+  a.player.duck(-4);
+  assert.deepEqual(a.gains.at(-1)?.gain.events.slice(-2),[['target',dbGain(-4)],['target',1]]);
+  a.player.setMood('last-stop');await flush();
+  assert.deepEqual(a.ended,[31.75,50]);assert.deepEqual(a.read,['window-seat','last-stop']);
+  a.resolve(12);await flush();assert.equal(a.played[2].offset,0);assert.equal(a.played[2].duration,12);
+  a.player.dispose();a.player.dispose();assert.deepEqual(a.ended,[31.75,50,50]);
+ }finally{a.player.dispose();}
+});
+
+test('a slow album decode cannot restart after mute, rapid switching or disposal',async()=>{
+ const a=offlineRecord();
+ try{
+  a.player.start();await flush();
+  a.player.stop();a.resolve(10);await flush();assert.equal(a.played.length,0);
+  a.player.start();await flush();assert.equal(a.played.length,1);assert.equal(a.read.length,1);
+  a.player.setMood('last-stop');await flush();
+  a.player.setMood('window-seat');a.player.setMood('last-stop');await flush();
+  assert.equal(a.pending.length,1,'keep just one full-track decode in flight');
+  a.resolve(12);await flush();
+  assert.equal(a.played.length,1);assert.equal(a.pending.length,1);
+  assert.deepEqual(a.read,['window-seat','last-stop','last-stop'],'obsolete queued albums are discarded');
+  a.player.dispose();a.resolve(12);await flush();
+  assert.equal(a.played.length,1);assert.equal(a.started.length,0);
+ }finally{a.player.dispose();}
+});
+
+test('a missing desktop album falls back to the synth without stopping play',async()=>{
+ const a=fakeContext();
+ const player=createMusicPlayer(a.ctx,'last-stop',undefined,async()=>{throw Error('record missing');});
+ try{
+  player.start();await flush();assert.ok(a.started.length>0);
+  player.stop();player.start();
+ }finally{player.dispose();}
+});
+
+test('mute and resume while loading cannot start duplicate copies of the album',async()=>{
+ const a=offlineRecord();
+ try{
+  a.player.start();await flush();
+  for(let i=0;i<5;i++){a.player.stop();a.player.start();}
+  a.resolve(15);await flush();
+  assert.deepEqual(a.read,['window-seat']);
+  assert.equal(a.played.length,1);
+  a.player.stop();assert.equal(a.ended.length,1);
+ }finally{a.player.dispose();}
+});
+
+test('an album that fails while muted stays silent and falls back on the next play',async()=>{
+ const a=fakeContext();
+ let fail!:(error:Error)=>void;
+ const player=createMusicPlayer(a.ctx,'last-stop',undefined,()=>new Promise<ArrayBuffer>((_,reject)=>{fail=reject;}));
+ try{
+  player.start();await flush();
+  player.stop();fail(new Error('read failed'));await flush();
+  assert.equal(a.started.length,0);
+  player.start();await flush();
+  assert.ok(a.started.length>0);
+ }finally{player.dispose();}
+});
