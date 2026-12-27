@@ -2,7 +2,8 @@
 import {authoredDiagnostic} from '@/lib/game/authored-diagnostic';
 import {authoredRepairTarget} from '@/lib/game/release-guidance';
 import {localizedCopy} from '@/lib/game/zh';
-import {useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
+import {ProjectViewport,type PreviewWidth} from './ProjectViewport';
 import {useLanguage} from '@/lib/game/i18n';
 import {desktopBridge} from '@/lib/game/platform';
 import {evaluateRelease,releaseFiles,releaseFresh,releaseBuildFresh,releaseHash,releaseUnlocked,RELEASE_ROOT} from '@/lib/game/release';
@@ -22,41 +23,6 @@ import './authored-project.css';
 
 type Props={props:GameProps;mode:'release'|'studio';onBack:()=>void;onLetter?:()=>void;onStudio?:()=>void};
 const escapeAttribute=(value:string)=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-
-type PreviewWidth=320|360|960;
-
-function ProjectViewport({width,html,title}:{width:PreviewWidth;html:string;title:string}){
- const viewport=useRef<HTMLDivElement>(null);
- // Navigating the visible srcdoc flashes an empty page between keystrokes.
- // Keep the front document interactive while one inert replacement loads.
- const [views,setViews]=useState(()=>[{id:0,html}]);
- const [front,pending]=views;
- const latest=pending??front;
- if(latest.html!==html){
-  setViews(front.html===html?[front]:[front,{id:latest.id+1,html}]);
- }
- const reveal=(view:typeof front)=>{
-  // Allow a paint after load. A newer edit or undo may have retired this frame.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   setViews(current=>current[1]===view?[view]:current);
-  }));
- };
- useLayoutEffect(()=>{
-  const host=viewport.current;
-  if(!host)return;
-  const fit=()=>{if(host.clientWidth>0)host.style.setProperty('--project-scale',String(Math.min(1,host.clientWidth/width)));};
-  fit();
-  const observer=new ResizeObserver(fit);
-  observer.observe(host);
-  return ()=>observer.disconnect();
- },[width]);
- return <div ref={viewport} className="authored-preview-viewport" style={{width:width+2}} aria-busy={!!pending}>
-  {views.map(view=><iframe key={view.id} title={title}
-   data-testid={view===front?'project-preview':undefined}
-   sandbox="allow-scripts allow-forms" srcDoc={view.html} style={{width,minWidth:width}}
-   inert={view!==front} onLoad={view===front?undefined:()=>reveal(view)}/>)}
- </div>;
-}
 
 export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const {state,onAction}=props,lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];

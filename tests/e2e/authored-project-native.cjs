@@ -37,12 +37,11 @@ async function close(){
 async function fillFile(file,text){await page.getByTestId('project-file-'+file).click();const input=page.getByTestId(contract.editor).locator('textarea');await input.fill(text);return input;}
 async function fileText(file){await page.getByTestId('project-file-'+file).click();return page.getByTestId(contract.editor).locator('textarea').inputValue();}
 async function frame(){
- // The old document is deliberately visible until its replacement has painted.
- // Resolve the frame only once the viewport has committed this edit.
+ // Acknowledgement comes from the opaque document after it has replaced its contents.
  const viewport=page.locator('.authored-preview-viewport[aria-busy="false"]');
  const active=viewport.getByTestId(contract.preview);
  await active.waitFor({state:'visible'});
- assert.equal(await viewport.locator('iframe').count(),1,'a settled preview must retire its old frame');
+ assert.equal(await viewport.locator('iframe').count(),1,'edits must reuse one preview surface');
  assert.equal(await active.getAttribute('inert'),null);
  assert.equal(await active.getAttribute('sandbox'),'allow-scripts allow-forms');
  const element=await active.elementHandle();
@@ -95,23 +94,42 @@ async function nativeAppWidgets(){
  const preview=await frame();await preview.locator('[data-app="items"] input').waitFor();assert.equal(await preview.locator('[data-app="items"] li').count(),2);await preview.locator('[data-app="items"] input').fill('bookshop');assert.equal(await preview.locator('[data-app="items"] li').count(),1);assert.match(await preview.locator('[data-app="items"] li').innerText(),/Small bookshop/);await preview.locator('[data-app="items"] input').fill('');await preview.locator('[data-app="items"] select').selectOption('Walks');assert.equal(await preview.locator('[data-app="items"] li').count(),1);assert.match(await preview.locator('[data-app="items"] li').innerText(),/River bench/);await preview.locator('[data-app="items"] select').selectOption('');assert.equal(await preview.locator('[data-app="items"] li').count(),2);
  await checkInquiry(preview,'A temporary inquiry in the native preview');
  assert.match(await preview.locator('[data-app="inquiry"] [role="status"]').innerText(),({en:/preview/,ko:/미리보기/,ja:/プレビュー/,zh:/预览/})[current.language]);
- // Recreating the opaque-origin frame keeps imported assets and authored source, while temporary inquiries disappear.
- const marker='Recreate the preview frame.';
+ // Keep the actual document alive to avoid discarding a pending click. The
+ // previous form and its temporary state must still be removed on every edit.
+ const snapshotBody=target=>target.evaluateHandle(()=>({doc:document,body:document.body,form:document.querySelector('form')}));
+ const checkUpdate=async(previous,next,handle)=>{
+  assert.ok(previous===next && !previous.isDetached(),'an edit replaced the preview frame');
+  const result=await next.evaluate(old=>({
+   sameDocument:old.doc===document,
+   retired:old.body!==document.body&&!old.body.isConnected&&!old.form.isConnected,
+   opaque:window.origin==='null',
+   forms:document.querySelectorAll('form').length,
+   search:document.querySelectorAll('input[type="search"]').length,
+   scriptTypes:Array.from(document.scripts,s=>s.type)
+  }),handle);
+  await handle.dispose();
+  assert.deepEqual(result,{sameDocument:true,retired:true,opaque:true,forms:1,search:1,scriptTypes:['','application/json']});
+ };
+ const firstBody=await snapshotBody(preview);
+ const marker='Rebuild the preview contents.';
  await fillFile('index.html',current.html.replace('</main>','<p>'+marker+'</p></main>'));
  const edited=await frame();
  await edited.getByText(marker,{exact:true}).waitFor();
- assert.ok(preview.isDetached());
+ await checkUpdate(preview,edited,firstBody);
+ const secondBody=await snapshotBody(edited);
  assert.equal(await edited.locator('[data-app="inquiry"] ol li').count(),0);
  await fillFile('index.html',current.html);
  await page.getByTestId(contract.test).click();
  await until(()=>page.getByTestId('release-build').isEnabled());
  const reloaded=await frame();
- assert.ok(edited.isDetached());
+ await checkUpdate(edited,reloaded,secondBody);
  assert.equal(await reloaded.getByText(marker,{exact:true}).count(),0);
  await reloaded.locator('[data-app="items"] input').waitFor();
  assert.equal(await reloaded.locator('[data-app="items"] li').count(),2);
  assert.equal(await reloaded.locator('[data-app="inquiry"] ol li').count(),0);
+ await checkInquiry(reloaded,'One new message after two edits');
  current.nativeAppSearchCategoryAndTemporaryInquiry=true;
+ current.stablePreviewAndFreshWidgets=true;
 }
 async function capturePreview(){
  for(const [id,width] of [['project-small',320],['project-wide',960],[contract.phone,360]]){

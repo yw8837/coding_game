@@ -693,24 +693,21 @@ def edit(p,w,lang,name,index):
 
 
 def watch_preview(page):
-    # A reload of the iframe on screen briefly wipes the player's design while typing.
-    # A completed preview must remain painted until its replacement is ready.
-    # A swap may retire an iframe between locating it and evaluating the script.
-    # Observe the stable viewport and check its current document as well.
+    # Replacing the visible frame can swallow clicks even after its heading appears.
+    # Check every edit, including intermediate, incomplete documents.
     page.locator('.authored-preview-viewport').evaluate("""host=>{
-        let front=host.querySelector('[data-testid="project-preview"]')
+        const front=host.querySelector('[data-testid="project-preview"]')
         const problems=window.previewProblems=[]
         const check=records=>{
             const shown=host.querySelectorAll('[data-testid="project-preview"]')
             if(shown.length!==1 || shown[0].inert)problems.push('missing active preview')
             if(records.some(r=>r.attributeName==='srcdoc' && r.target===front))
                 problems.push('reloaded the visible document')
-            if(host.querySelectorAll('iframe').length>2)problems.push('unbounded frame count')
-            for(const frame of host.querySelectorAll('iframe')){
-                if(frame.getAttribute('sandbox')!=='allow-scripts allow-forms')problems.push('sandbox')
-                if(frame!==shown[0] && !frame.inert)problems.push('second focus target')
-            }
-            front=shown[0]
+            if(shown[0]!==front || !front?.isConnected || host.querySelectorAll('iframe').length!==1)
+                problems.push('replaced the preview frame')
+            if(front?.getAttribute('sandbox')!=='allow-scripts allow-forms')problems.push('sandbox')
+            if(records.some(r=>r.type==='childList' && [...r.removedNodes].includes(front)))
+                problems.push('removed the active document')
         }
         check([])
         const observer=new MutationObserver(check)
@@ -782,8 +779,25 @@ def check_project_workspace(page, field, lang, authored):
     expect(field).to_have_value(broken.replace(marker,'</p>'))
     expect(message).to_have_count(0)
     expect(page.frame_locator('[data-testid="project-preview"]').get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
+    # An in-page link may scroll the sandbox while leaving its destination
+    # behind the bottom of the jobs window. Test both scroll containers.
+    jump='<a href="#afterword">Last stop</a>'
+    note='<section id="afterword"><h2>Last stop</h2><details><summary>Time?</summary><p>21:30</p></details></section>'
+    linked=authored.replace('</h1>','</h1>'+jump).replace('</main>','<p>'+long_text+'</p>'+note+'</main>')
+    field.fill(linked)
+    preview=page.frame_locator('[data-testid="project-preview"]')
+    preview.get_by_role('link',name='Last stop',exact=True).click()
+    target=preview.locator('#afterword')
+    expect(target).to_be_in_viewport(ratio=.95)
+    assert target.evaluate("e=>location.hash==='#afterword' && scrollY>0")
+    target.locator('summary').focus()
+    page.keyboard.press('Enter')
+    answer=target.locator('details p')
+    expect(answer).to_have_text('21:30')
+    expect(answer).to_be_in_viewport(ratio=.95)
+    expect(field).to_have_value(linked)
     field.fill(before)
-    print(lang,'preview and wrapped repair',measurement,flush=True)
+    print(lang,'preview, wrapped repair and jump link',measurement,flush=True)
 
 
 def exercise_list_tools(browser, seed, lang, kind):
@@ -867,12 +881,13 @@ def exercise_list_tools(browser, seed, lang, kind):
         if kind=='website':
             check_project_workspace(page,field,lang,authored)
         watch_preview(page)
-        for text in ['Night','Night ro','Night rout']:
+        # Go back to a previous draft and then forward again in rapid succession.
+        for text in ['Night','Night ro','Night rout','Night ro','Night rout']:
             field.fill(authored.replace('Night routes',text))
         field.fill(authored)
         preview=page.frame_locator('[data-testid="project-preview"]')
         # A finished edit can have the same row count as the old document.
-        # Switch to the visible preview and check the new revision before using it.
+        # Check the new revision before using it.
         caret=authored.index('Night routes')
         field.evaluate('(el,at)=>el.setSelectionRange(at,at+5)',caret)
         get('project-open-preview').click()
@@ -886,6 +901,7 @@ def exercise_list_tools(browser, seed, lang, kind):
             expect(rows.first.locator('summary')).to_be_in_viewport(ratio=0.95)
             rows.first.locator('summary').click()
             expect(rows.first.locator('p')).to_be_visible()
+            expect(rows.first).to_have_js_property('open',True)
         else:
             rows=preview.locator('[data-app="items"] li')
             expect(rows).to_have_count(2)
@@ -910,6 +926,8 @@ def exercise_list_tools(browser, seed, lang, kind):
         expect(get('release-build')).to_be_disabled()
         expect(rows).to_have_count(12)
         expect(preview.get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
+        expect(page.locator('.authored-preview-viewport')).to_have_attribute('aria-busy','false')
+        assert get('project-preview').evaluate("el=>el.contentDocument===null && !el.srcdoc.includes('Night routes')")
         problems=page.evaluate('window.previewProblems')
         assert not problems,problems
         expect(page.locator('.authored-preview-viewport iframe')).to_have_count(1)
@@ -1101,6 +1119,7 @@ with sync_playwright() as pw:
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
                 districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
                 inlineProjectPreview=True,wrappedLineRepair=True,localizedDraftNotice=True,projectRecordRoundTrip=True,
+                stableOpaqueProjectPreview=True,previewJumpAndAnswerVisible=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

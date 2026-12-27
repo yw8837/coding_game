@@ -3,11 +3,6 @@
 .authored-editor .project-open-preview { background:#214a43;border-color:#407465;color:#c9f7db; }
 .authored-editor .project-open-preview:hover { background:#2d6055; }
 .authored-preview > header { scroll-margin-block-start:12px; }
-/* Both documents occupy the same rectangle. The pending one paints behind
-   the opaque page and cannot receive focus or pointer input. */
-.authored-preview-viewport { position: relative; isolation: isolate; }
-.authored-preview-viewport iframe { position:absolute; inset:0; z-index:1; }
-.authored-preview-viewport iframe[inert] { z-index:0; pointer-events:none; }
 .authored-readonly:focus-visible { outline:2px solid #9adebd;outline-offset:-3px; }
 .authored-grid[data-preview-expanded=true] .authored-editor { display:none; }
 .authored-preview .project-actions { display:flex; flex-wrap:wrap; gap:6px; }
