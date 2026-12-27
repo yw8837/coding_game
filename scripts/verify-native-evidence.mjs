@@ -27,6 +27,18 @@ for (const name of ['nativeFinalRelease', 'mapToLab', 'nativeCodeLab', 'closeSav
   assert.equal(campaign[name], true, 'Missing campaign evidence: ' + name);
 }
 assert.deepEqual(campaign.errors, []);
+const records = campaign.rush.records;
+assert.deepEqual(records.map(record => record.name), ['window-seat', 'last-stop']);
+assert.ok(records[0].resumedAt > 0, 'Record did not resume at its paused position');
+assert.equal(new Set(records.map(record => record.sha256)).size, 2);
+for (const record of records) {
+  assert.match(record.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(record.active, 1, 'Overlapping café records');
+  assert.equal(record.loop, true);
+  assert.ok(record.peak > .001, 'Missing playback signal for ' + record.name);
+  assert.ok(record.wrap.frames > 0 && record.wrap.error < .0001 && record.wrap.silenceMs < .5,
+    'Record loop does not match its PCM for ' + record.name);
+}
 const studio = await read('full-version-quality/studio-native-report.json');
 assert.equal(studio.passed, true);
 assert.deepEqual(studio.errors, []);
@@ -47,4 +59,4 @@ for (const id of ['en-website', 'en-webapp', 'ko-webapp', 'ja-webapp', 'zh-webap
     assert.equal(row.portableAppSearchAndInquiryPersistence, true, 'Missing saved inquiry check: ' + id);
   }
 }
-console.log('Native evidence verified: terminal locales, clipboard IPC, 3 cafe chapters, 18 jobs, final release, save recovery, studio, authored exports.');
+console.log('Native evidence verified: terminal locales, clipboard IPC, 3 cafe chapters, both offline records, 18 jobs, final release, save recovery, studio, authored exports.');
