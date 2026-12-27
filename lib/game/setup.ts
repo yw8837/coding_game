@@ -1,5 +1,6 @@
 import {runCommand,isProjectServerRunning,type GameState} from './engine.ts';
-import {HOME,REPO_URL} from './content.ts';
+import {HOME,PROJECT,REPO_URL} from './content.ts';
+import {cloneDestinationTaken} from './terminal-files.ts';
 import {terminalPathArgument} from './terminal-shell.ts';
 
 export const changeDirectory=(path:string)=>'cd '+terminalPathArgument(path,true);
@@ -17,6 +18,18 @@ export function setupReadiness(state:GameState){
  return {copied,tools,dependencies,prepared,preview,ready:preview};
 }
 
+/** After a refused clone, offer an unused sibling without moving or deleting the player's files. */
+function cloneCommand(state:GameState):string{
+ const base='git clone '+REPO_URL,local=state.machines.local;
+ const refused=state.history.some(entry=>entry.machine==='local'&&entry.error&&entry.output.startsWith(`fatal: destination path '${PROJECT}' already exists`));
+ if(!refused||!cloneDestinationTaken(local,PROJECT))return base;
+ const used=new Set([...local.dirs,...Object.keys(local.files)]
+  .filter(path=>path.startsWith(PROJECT+'-')).map(path=>path.slice(HOME.length+1).split('/')[0]));
+ let number=2;
+ while(used.has('menu-site-'+number))number++;
+ return base+' menu-site-'+number;
+}
+
 function nextSetupCommand(state:GameState,step:SetupStep):string|null{
  const ready=setupReadiness(state),local=state.machines.local;
  if(step==='copy'&&ready.copied||step==='prepare'&&ready.prepared||step==='preview'&&ready.preview)return null;
@@ -25,7 +38,7 @@ function nextSetupCommand(state:GameState,step:SetupStep):string|null{
  if(step==='copy'){
   if(!local.tools.includes('git'))return local.updated?'sudo apt install git':'sudo apt update';
   if(local.cwd!==HOME)return changeDirectory(HOME);
-  return 'git clone '+REPO_URL;
+  return cloneCommand(state);
  }
  // Follow the folder printed by git clone, including a custom destination.
  if(local.cwd!==state.repo!.root)return changeDirectory(state.repo!.root);

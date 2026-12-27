@@ -12,6 +12,7 @@ import {STUDIO_ROOT,checkStudioFileWrite,invalidateStudio} from './studio.ts';
 import {parseTerminalInput,terminalArgumentError} from './terminal-shell.ts';
 import {TERMINAL_FULL,TERMINAL_TRUNCATED,type TerminalNotice} from './terminal-notices.ts';
 import {removeVirtualEntries} from './terminal-remove.ts';
+import {cloneDestinationTaken,createFolders,putProjectFiles,touchFile,transferFile} from './terminal-files.ts';
 import {checkLabFileWrite,syncLabWorkspace,dispatchLabNode} from './code-lab-terminal.ts';
 import {dispatchCareerNode} from './career-code-terminal.ts';
 import {editionAllowsAction,editionAllowsCommand,editionAllowsPath,DEMO_LOCKED_MESSAGE,type GameEdition} from './edition.ts';
@@ -63,7 +64,7 @@ export function changedFiles(current:Files,base:Files):string[]{
 export function dirtyFiles(s:GameState):string[]{
  return s.repo?changedFiles(projectFiles(s),s.repo.commits.at(-1)!.files):[];
 }
-function putFiles(m:Machine,root:string,files:Files){validateFiles(root,files);m.dirs.push(...[root,...Object.keys(files).filter(f=>f.includes('/')).map(f=>root+'/'+f.slice(0,f.lastIndexOf('/')))].filter(x=>!m.dirs.includes(x)));for(const [p,c] of Object.entries(files))m.files[root+'/'+p]=c;}
+function putFiles(m:Machine,root:string,files:Files){validateFiles(root,files);putProjectFiles(m,root,files);}
 function log(s:GameState,line:string){s.logs.push(line);s.logs=s.logs.slice(-60);}
 function snapshot(files:Files,message:string,id:string,mission:number):Snapshot{return {id,message,files:clone(files),mission,hash:sourceHash(files)};}
 export function tokenize(input:string):string[]{const parts:string[]=[];let part='',quote='',active=false,escape=false;for(const c of input.trim()){if(escape){part+=c;escape=false;active=true;continue;}if(c==='\\'&&quote!=="'"){escape=true;continue;}if(quote){if(c===quote)quote='';else part+=c;active=true;continue;}if(c==='"'||c==="'"){quote=c;active=true;continue;}if(/\s/.test(c)){if(active){parts.push(part);part='';active=false;}}else{part+=c;active=true;}}if(quote||escape)throw new Error('따옴표 또는 역슬래시가 닫히지 않았어요.');if(active)parts.push(part);return parts;}
@@ -295,21 +296,25 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
  }
  else if(cmd==='cd'){
   const previous=a[0]==='-'?s.history.findLast(h=>!h.error&&h.machine===s.machine&&h.cwd!==m.cwd&&/^cd(?:\s|$)/.test(h.command.trim()))?.cwd:undefined;
-  if(a[0]==='-'&&!previous)fail('bash: cd: OLDPWD not set');else{const path=resolvePath(m.cwd,previous??a[0]??'~');if(!m.dirs.includes(path))fail(`bash: cd: ${a[0]}: No such file or directory`);else{m.cwd=path;if(a[0]==='-')output=path;}}
+  if(a[0]==='-'&&!previous)fail('bash: cd: OLDPWD not set');else{const path=resolvePath(m.cwd,previous??a[0]??'~');if(!m.dirs.includes(path))fail(`bash: cd: ${a[0]}: ${Object.hasOwn(m.files,path)?'Not a directory':'No such file or directory'}`);else{m.cwd=path;if(a[0]==='-')output=path;}}
  }
  else if(cmd==='cat'){const separator=a.indexOf('--'),paths=separator<0?a:[...a.slice(0,separator),...a.slice(separator+1)];if(!paths.length)fail('cat: usage: cat <file...>');else{const contents:string[]=[];for(const name of paths){const path=resolvePath(m.cwd,name),content=m.files[path];if(content===undefined){fail(`cat: ${name}: ${m.dirs.includes(path)?'Is a directory':'No such file or directory'}`);break;}contents.push(content);}if(!error)output=contents.join('');}}
  else if(cmd==='grep'){const flags=a.filter(x=>/^-[inv]+$/.test(x)).join(''),[pattern,...names]=a.filter(x=>!/^-[inv]+$/.test(x));if(!pattern||!names.length)fail('grep: usage: grep [-n] [-i] [-v] <text> <file...>');else{const fold=(text:string)=>flags.includes('i')?text.toLowerCase():text,needle=fold(pattern),lines:string[]=[];for(const name of names){const path=resolvePath(m.cwd,name),content=m.files[path];if(content===undefined){fail(`grep: ${name}: ${m.dirs.includes(path)?'Is a directory':'No such file or directory'}`);break;}content.split('\n').forEach((line,i)=>{if(fold(line).includes(needle)!==flags.includes('v'))lines.push((names.length>1?name+':':'')+(flags.includes('n')?(i+1)+':':'')+line);});}if(!error)output=lines.length?lines.join('\n'):`(no lines match "${pattern}")`;}}
- else if(cmd==='mkdir'){const paths=a.filter(x=>!x.startsWith('-')).map(name=>({name,path:commandPath(m.cwd,name)}));if(!paths.length)fail('mkdir: missing operand');for(const {name,path:p} of paths){protectDelivered(p);if(m.dirs.includes(p)&&!a.includes('-p')){fail(`mkdir: cannot create directory '${name}': File exists`);break;}const parent=p.slice(0,p.lastIndexOf('/'))||'/';if(!m.dirs.includes(parent)&&!a.includes('-p')){fail(`mkdir: cannot create directory '${name}': No such file or directory`);break;}const parts=p.split('/').filter(Boolean);parts.forEach((_,i)=>{const d='/'+parts.slice(0,i+1).join('/');if(!m.dirs.includes(d))m.dirs.push(d);});}}
- else if(cmd==='touch'){if(!a[0])fail('touch: missing file operand');else{const p=commandPath(m.cwd,a[0]),parent=p.slice(0,p.lastIndexOf('/'));protectDelivered(p);if(!m.dirs.includes(parent))fail(`touch: cannot touch '${a[0]}': No such file or directory`);else {storedFile(p,m.files[p]??'');m.files[p]??='';}}}
+ else if(cmd==='mkdir')createFolders(m,a,name=>commandPath(m.cwd,name),protectDelivered);
+ else if(cmd==='touch')touchFile(m,a[0],name=>commandPath(m.cwd,name),protectDelivered,storedFile);
  else if(cmd==='rm'||cmd==='rmdir'){
   const workspaceRoots=[HOME,...(s.repo?[s.machine==='local'?s.repo.root:PROJECT]:[]),
    ...s.gameplay.career.accepted.map(id=>'/home/dev/jobs/'+id),'/home/dev/jobs','/home/dev/code-lab',
    '/home/dev/automation','/home/dev/database',STUDIO_ROOT,RELEASE_ROOT];
-  removeVirtualEntries(m,cmd,a,name=>commandPath(m.cwd,name),p=>{
+  const keptFile=removeVirtualEntries(m,cmd,a,name=>commandPath(m.cwd,name),p=>{
    protectDelivered(p);if(!editionAllowsPath(edition,p,m.cwd,s))throw Error(DEMO_LOCKED_MESSAGE);
   },workspaceRoots);
+  if(keptFile)output='폴더를 지우고 이름이 같은 기존 파일은 남겨 두었어요.';
  }
- else if(cmd==='cp'||cmd==='mv'){if(a.length!==2)fail(`사용법: ${cmd} <원본 파일> <대상 파일>`);else{const from=commandPath(m.cwd,a[0]);let to=commandPath(m.cwd,a[1]);if(m.dirs.includes(to))to=storedPath(to+'/'+from.split('/').at(-1));protectDelivered(to);if(cmd==='mv')protectDelivered(from);if(from===to)fail(`${cmd}: '${a[0]}' and '${a[1]}' are the same file`);else if(m.files[from]===undefined)fail(`${cmd}: cannot stat '${a[0]}': No such file or directory`);else if(!m.dirs.includes(to.slice(0,to.lastIndexOf('/'))))fail(`${cmd}: target directory does not exist`);else{if(s.machine==='local'&&to.startsWith('/home/dev/jobs/')&&m.files[from].length>20000)throw Error('Job files can contain up to 20,000 characters.');storedFile(to,m.files[from]);m.files[to]=m.files[from];if(cmd==='mv')delete m.files[from];}}}
+ else if(cmd==='cp'||cmd==='mv')transferFile(m,cmd,a,name=>commandPath(m.cwd,name),protectDelivered,(path,content)=>{
+  if(s.machine==='local'&&path.startsWith('/home/dev/jobs/')&&content.length>20000)throw Error('Job files can contain up to 20,000 characters.');
+  storedFile(path,content);
+ });
  else if(cmd==='sudo'||cmd==='apt'){
   const apt=cmd==='sudo'?a[0]==='apt':true;const sub=cmd==='sudo'?a[1]:a[0],names=cmd==='sudo'?a.slice(2):a.slice(1);
   if(!apt)fail('이 실습의 sudo는 apt 명령을 지원합니다.');
@@ -331,7 +336,7 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
  else if(cmd==='git'){
   if(requireTool('git')){if(a[0]==='--version')output='git version 2.43.0 [simulated]';else if(a[0]==='clone'){
    const url=a[1]?.replace(/\/$/,'');if(url!==REPO_URL&&url!==REPO_URL.replace(/\.git$/,''))fail(`fatal: repository '${a[1]??''}' not found\nCatHub 저장소의 복제 주소를 확인하세요.`);
-   else{const path=commandPath(m.cwd,a[2]||'menu-site');if(m.dirs.includes(path))fail(`fatal: destination path '${path}' already exists and is not an empty directory.`);else if(s.machine==='server'&&path!==PROJECT)fail('이 서버 실습은 ~/menu-site 경로를 사용합니다. cd ~ 후 복제해 주세요.');else if(s.machine==='local'&&s.repo)fail('작업 저장소가 이미 있습니다. 기존 프로젝트를 사용하세요.');else{const fs=s.repo?.remote.files??starterFiles(language);putFiles(m,path,fs);m.cloned=true;if(s.machine==='local'){const first=snapshot(fs,'Initial cafe menu','c0000',0);s.repo={root:path,staged:{},commits:[first],remote:clone(first),merged:clone(first),deployed:clone(first),pr:null};}
+   else{const path=commandPath(m.cwd,a[2]||'menu-site');protectDelivered(path);if(path===HOME||cloneDestinationTaken(m,path))fail(`fatal: destination path '${path}' already exists and is not an empty directory.`);else if(s.machine==='server'&&path!==PROJECT)fail('이 서버 실습은 ~/menu-site 경로를 사용합니다. cd ~ 후 복제해 주세요.');else if(s.machine==='local'&&s.repo)fail('작업 저장소가 이미 있습니다. 기존 프로젝트를 사용하세요.');else{const fs=s.repo?.remote.files??starterFiles(language);putFiles(m,path,fs);m.cloned=true;if(s.machine==='local'){const first=snapshot(fs,'Initial cafe menu','c0000',0);s.repo={root:path,staged:{},commits:[first],remote:clone(first),merged:clone(first),deployed:clone(first),pr:null};}
     // Show where the copy went. The shell stays in the original working
     // directory until the player chooses a path (including quoted names).
     output=`Cloning into '${a[2]||'menu-site'}'...\nReceiving objects: 100% (8/8), done.`;

@@ -39,7 +39,10 @@ test('each button respects prerequisites and engine failures stay failures',()=>
  const empty=accepted();assert.deepEqual(runSetupStep(empty,'prepare').commands,[]);assert.deepEqual(runSetupStep(empty,'preview').commands,[]);
  let state=runSetupStep(empty,'copy').state;assert.deepEqual(runSetupStep(state,'preview').commands,[]);
  state=act(state,{type:'edit',path:'package.json',content:'broken'});const result=runSetupStep(state,'prepare');assert.equal(result.error,true);assert.match(result.output,/EJSONPARSE/);assert.equal(result.readiness.prepared,false);assert.equal(result.readiness.preview,false);assert.equal(result.commands.at(-1),'npm install');
- const occupied=runCommand(empty,'mkdir menu-site').state;const copy=runSetupStep(occupied,'copy');assert.equal(copy.error,true);assert.equal(copy.readiness.copied,false);assert.equal(occupied.repo,null);
+ const folder=runCommand(empty,'mkdir menu-site').state;
+ assert.equal(runSetupStep(folder,'copy').readiness.copied,true);
+ const occupied=runCommand(folder,'echo keep > menu-site/.draft').state;
+ const copy=runSetupStep(occupied,'copy');assert.equal(copy.error,true);assert.equal(copy.readiness.copied,false);assert.equal(occupied.repo,null);
 });
 
 test('wrong-root frontend is stopped and restarted for this project',()=>{

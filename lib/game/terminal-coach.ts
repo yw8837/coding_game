@@ -61,6 +61,14 @@ export function friendlyCommand(state:GameState,command:string):string{
 export function nextCoachCommand(state:GameState):CoachCommand|null{
  const raw=guidedSetupCommand(state);if(!raw)return null;
  const concept=coachConcept(raw);
+ if(concept==='clone'){
+  const folder=tokenize(raw)[3];
+  if(folder)return {command:raw,concept,lesson:localizedCopy(
+   `기존 파일을 남겨 두고 ${folder}에 복사해요. 주소 뒤의 마지막 단어가 새 폴더 이름이에요.`,
+   `Keep your files and clone into ${folder}. The last word after the URL names the new folder.`,
+   `元のファイルを残して ${folder} にコピーします。URL の後の最後の単語が新しいフォルダー名です。`,
+   `保留原文件并克隆到 ${folder}。地址后面的最后一个词就是新文件夹名。`)};
+ }
  return {command:friendlyCommand(state,raw),concept,lesson:COACH_LESSONS[concept]};
 }
 

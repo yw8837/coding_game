@@ -6,6 +6,7 @@ import {translateOpsLine} from './terminal-patterns.ts';
 
 // Exact authored lines only. Paths, commands, code and user messages are opaque.
 const zhLines:Record<string,string>={
+ "폴더를 지우고 이름이 같은 기존 파일은 남겨 두었어요.": "文件夹已删除，同名的原有文件已保留。",
  "현재 저장한 파일을 검사합니다. 결과는 이 터미널 아래에 표시됩니다.":"正在检查当前保存的文件，结果将显示在此终端下方。",
  "pwd를 뜻했나요? /는 절대경로를 시작합니다.": "你是否想输入pwd？/表示绝对路径的起点。",
  "help로 지원 명령과 사용법을 확인하세요.": "输入help查看支持的命令与用法。",
@@ -59,6 +60,7 @@ const zhLines:Record<string,string>={
  "이 첫 버전에서 지원하는 명령은 help로 확인하세요.": "输入help查看此版本支持的命令。"
 };
 const lines:Record<string,readonly [string,string]>={
+ '폴더를 지우고 이름이 같은 기존 파일은 남겨 두었어요.':['Folder removed. The existing file with the same name was kept.','フォルダーを削除し、同じ名前の既存ファイルは残しました。'],
  '현재 저장한 파일을 검사합니다. 결과는 이 터미널 아래에 표시됩니다.':['Checking the currently saved files. Results appear below in this terminal.','現在保存されているファイルを検査します。結果はこのターミナルの下に表示されます。'],
  'pwd를 뜻했나요? /는 절대경로를 시작합니다.':['Did you mean pwd? / starts an absolute path.','pwdの意味ですか？ / は絶対パスの先頭です。'],
  'help로 지원 명령과 사용법을 확인하세요.':['Use help to see supported commands and usage.','helpで対応コマンドと使い方を確認してください。'],
