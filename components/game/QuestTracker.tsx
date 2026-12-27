@@ -152,11 +152,11 @@ function ContextGuide({props,guide,compact=false}:{props:QuestProps;guide:WorkGu
   else {props.onAction({type:'lab-run',id:action.id});props.onOpen('challenges');}
  };
  return <section className={compact?'task-guidance quest-ribbon-compact':'quest-next quest-priority'} data-testid="context-work-guide" data-work-kind={guide.context.kind} data-work-id={guide.context.id} aria-label={tr('현재 작업 안내','Current work guidance','現在の作業案内')} data-no-translate>
-  <div className="task-instruction"><small>{tr('현재 작업','Current work','現在の作業')}</small><strong>{guide.title[lang]}</strong><p className="quest-target"><span>{guide.destination[lang]}</span><code data-testid="work-target-file">{guide.file}</code></p><p className="quest-goal">{guide.goal[lang]}</p>{guide.action.kind==='queue'&&<><code data-testid="work-command">{guide.action.command}</code><p>{tr('명령을 넣은 뒤 Enter로 실행하세요.','Insert the command, then press Enter to run.','コマンドを入れた後、Enterで実行してください。')}</p></>}
+  <div className="task-instruction"><small>{tr('현재 작업','Current work','現在の作業')}</small><strong>{guide.title[lang]}</strong><p className="quest-target"><span>{guide.destination[lang]}</span><code data-testid="work-target-file">{guide.file.split('/').map((part,index)=><span key={index}>{index>0&&<>/<wbr/></>}{part}</span>)}</code></p><p className="quest-goal">{guide.goal[lang]}</p>{guide.action.kind==='queue'&&<><code data-testid="work-command">{guide.action.command}</code><p>{tr('명령을 넣은 뒤 Enter로 실행하세요.','Insert the command, then press Enter to run.','コマンドを入れた後、Enterで実行してください。')}</p></>}
    <details className="quest-help"><summary>{tr('작업 방법 보기','View work instructions','作業の手順を見る')}</summary><p>{guide.detail[lang]}</p></details>
    <details className="quest-campaign" data-testid="work-campaign-next"><summary>{tr('이야기 목표 · 다음 의뢰','Story goal · next request','物語の目標 · 次の依頼')}</summary><p>{campaignTitle}</p><button className="outline-button small" onClick={props.onFollow}>{tr('이야기 작업으로 이동','Go to the story task','物語の作業へ移動')}<ArrowRight size={14}/></button>{!compact&&<ProgressTrail progress={questProgress(props.state,props.edition)}/>}</details>
   </div>
-  <button className="primary-button small" style={compact?{alignSelf:'flex-start',position:'sticky',top:0}:undefined} data-testid="work-task-action" onClick={perform}>{guide.actionLabel[lang]}<ArrowRight size={16}/></button>
+  <button className="primary-button small" style={compact?{alignSelf:'flex-start',position:'sticky',top:0}:undefined} data-testid="work-task-action" onClick={perform}><span>{guide.actionLabel[lang]}</span><ArrowRight size={16}/></button>
  </section>;
 }
 export function QuestTracker(props:QuestProps&{onClose:()=>void}){

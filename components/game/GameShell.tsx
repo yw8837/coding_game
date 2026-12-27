@@ -265,8 +265,8 @@ export default function GameShell({edition='full',initialTitleLanguage}:{edition
  case 'workbench':return <WorkbenchView {...props}/>;
  case 'achievements':return <AchievementsView {...props}/>;
  case 'profile':return <ProfileView {...props}/>;
- case 'python':return <OpsLabView props={props} track="python"/>;
- case 'sql':return <OpsLabView props={props} track="sql"/>;
+ case 'python':return <OpsLabView props={props} track="python" active={app==='python'}/>;
+ case 'sql':return <OpsLabView props={props} track="sql" active={app==='sql'}/>;
  default:return null;
  }};
  // 터미널을 왼쪽, 지금 보던 창(없으면 의뢰 화면이나 브라우저)을 오른쪽에 둔다.

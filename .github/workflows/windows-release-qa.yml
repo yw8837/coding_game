@@ -127,6 +127,12 @@ jobs:
           output/coach-tools/Scripts/python.exe -m pip install --disable-pip-version-check --only-binary=:all: playwright==1.62.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           output/coach-tools/Scripts/python.exe tests/e2e/coach-renderer.py
+      - name: Play Python and SQL jobs, compare customer cases and recheck changed files
+        timeout-minutes: 15
+        env:
+          PYTHONUTF8: '1'
+          CODESHIFT_OPS_SIZE: 1024x600
+        run: output/coach-tools/Scripts/python.exe tests/e2e/coach-renderer.py --ops-only
       - name: Package Steam candidate without uploading
         run: node desktop/scripts/package.mjs --steam
       - name: Archive candidate and record source
@@ -153,6 +159,10 @@ jobs:
             output/coach-qa/coach-failure.*
             output/coach-qa/learning-report.json
             output/coach-qa/learning-failure.*
+            output/coach-qa/ops-report.json
+            output/coach-qa/*-ops-failure.*
+            output/coach-qa/*-ops-bakery-receipts-replay.png
+            output/coach-qa/*-ops-cafe-menu-replay.png
             output/coach-qa/*-first-failure.png
             output/coach-qa/*-first-counter.png
             output/coach-qa/*-first-edit.png

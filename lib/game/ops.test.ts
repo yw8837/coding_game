@@ -23,13 +23,25 @@ function finishSql(s:GameState,job:SqlJob):GameState{
  s=commands(s,['cd '+opsFolder(job)]);const r=run(s,`sqlite3 ${job.db} < ${job.main}`);assert.equal(r.error,false,r.output);return r.state;
 }
 
+test('job cards describe the customer result in four languages and leave the solution to opt-in hints',()=>{
+ for(const job of OPS_JOBS)for(const lang of ['ko','en','ja','zh'] as const){
+  for(const field of [job.client,job.title,job.brief,job.goal,job.concepts,job.thanks,...job.hints]){
+   assert.ok(field[lang].trim(),job.id+' '+lang);
+   if(lang!=='ko')assert.doesNotMatch(field[lang],/[가-힣]/u,job.id+' '+lang);
+   if(lang==='zh')assert.notEqual(field.zh,field.en,job.id+' missing Chinese text');
+  }
+  const request=job.brief[lang]+' '+job.goal[lang];
+  assert.doesNotMatch(request,/\b(?:WHERE|LIMIT|HAVING|SELECT|ORDER BY|GROUP BY)\b|\b(?:available|stock|on_sale|subject|status)\s*[=<>]|\b(?:COUNT|SUM)\s*\(/,job.id+' '+lang);
+  assert.doesNotMatch(job.concepts[lang],/reverse\s*=\s*True|ORDER BY [a-z]+ DESC/,job.id+' '+lang);
+ }
+});
+
 test('every Python job: starter fails, reference passes and hidden data defeats hard-coded output',()=>{
  for(const job of PYTHON_JOBS){
   const outputs=job.data.map(files=>{const r=runPython(job.reference,{files,filename:job.main});assert.equal(r.ok,true,job.id+': '+JSON.stringify(r.error));return r.stdout;});
   assert.equal(new Set(outputs).size,outputs.length,job.id+': each dataset gives a different answer');
   const starter=job.data.map(files=>runPython(job.files[job.main],{files,filename:job.main}));
   assert.ok(starter.some((r,i)=>!r.ok||r.stdout!==outputs[i]),job.id+': starter is broken');
-  for(const lang of ['ko','en','ja'] as const)for(const text of [job.client,job.title,job.brief,job.goal,job.concepts,job.thanks,...job.hints])assert.ok(text[lang].trim(),job.id);
  }
 });
 

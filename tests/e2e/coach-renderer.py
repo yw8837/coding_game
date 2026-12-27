@@ -56,9 +56,13 @@ with LocalRendererServer(('127.0.0.1', 0), partial(Renderer, directory=str(rende
                       CODESHIFT_QA_DIR=os.environ.get('CODESHIFT_QA_DIR', str(root / 'output' / 'coach-qa')),
                       CODESHIFT_EDITION='full')
     try:
-        if '--lab-only' not in sys.argv:
+        if '--ops-only' in sys.argv:
+            runpy.run_path(str(here / 'ops-stale.py'), run_name='__main__')
+        elif '--lab-only' in sys.argv:
+            runpy.run_path(str(here / 'code-lab.py'), run_name='__main__')
+        else:
             runpy.run_path(str(here / 'coach.py'), run_name='__main__')
             runpy.run_path(str(here / 'learning.py'), run_name='__main__')
-        runpy.run_path(str(here / 'code-lab.py'), run_name='__main__')
+            runpy.run_path(str(here / 'code-lab.py'), run_name='__main__')
     finally:
         server.shutdown()

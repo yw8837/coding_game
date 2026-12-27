@@ -1,44 +1,27 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 
-import {useId,useMemo,useState,type CSSProperties,type JSX} from 'react';
-import {Bell,Check,ChevronRight,Coins,FileCode2,FileText,FolderDown,Heart,Lightbulb,Lock,Mail,Play,RotateCcw,Sparkles,SquareTerminal,Target,Trophy,Truck,Wrench} from 'lucide-react';
+import {useId,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type JSX} from 'react';
+import {Bell,Check,ChevronRight,Coins,FileCode2,FileText,FolderDown,Heart,Lightbulb,Lock,Mail,RotateCcw,Sparkles,SquareTerminal,Target,Trophy,Truck,Wrench} from 'lucide-react';
 import {useLanguage,type Language} from '@/lib/game/i18n';
 import {opsJobs,opsFolder,opsDataFiles,type OpsJob,type OpsScene} from '@/lib/game/ops-content';
 import {createOps,opsDone,opsHash,opsJobUnlocked,opsTrackUnlocked,SQL_UNLOCK_PYTHON} from '@/lib/game/ops';
-import {runPython} from '@/lib/game/py-runtime';
+import {OPS_REPLAYS,opsSceneJob,outcome,sameResult,column,firstDifference,firstMissedCase,menuFitsBoard,type Outcome} from '@/lib/game/ops-preview';
 import {workCommandSeen} from '@/lib/game/work-context';
-import {executeSql,formatSqlCell} from '@/lib/game/sql-engine';
 import type {GameProps} from './types';
 
 /** Curriculum stages 3–4. The terminal does the work; this app shows the job,
  * the next commands and the client's world reacting to the player's real output. */
 type Tr=(ko:string,en:string,ja:string,zh?:string)=>string;
-type Outcome={ok:boolean;lines:string[];columns:string[];rows:string[][];error:string|null};
 type Mode='idle'|'live'|'goal';
 type SceneProps={job:OpsJob;out:Outcome;goal:Outcome;start:Outcome;mode:Mode;done:boolean;tr:Tr;lang:Language};
 type Step={label:string;commands:string[];done:boolean};
 type Vars=CSSProperties&Record<`--${string}`,string|number>;
 
-function outcome(job:OpsJob,source:string):Outcome{
- try{
-  if(job.track==='python'){
-   const run=runPython(source,{files:job.data[0],filename:job.main}),lines=run.stdout.split('\n').map(line=>line.replace(/\s+$/,''));
-   while(lines.length&&lines.at(-1)==='')lines.pop();
-   const error=run.error?`${run.error.type}: ${run.error.message}${run.error.line?` (line ${run.error.line})`:''}`:null;
-   return {ok:run.ok,lines,columns:[],rows:[],error};
-  }
-  const result=executeSql(job.data[0],source),last=result.results.filter(item=>item.columns.length).at(-1);
-  const rows=last?last.rows.map(row=>row.map(formatSqlCell)):[];
-  return {ok:result.ok,lines:rows.map(row=>row.join(' | ')),columns:last?.columns??[],rows,error:result.ok?null:result.error};
- }catch(error){return {ok:false,lines:[],columns:[],rows:[],error:error instanceof Error?error.message:String(error)};}
-}
-const sameResult=(job:OpsJob,a:Outcome,b:Outcome)=>{const x=[...a.lines],y=[...b.lines];if(job.track==='sql'&&!job.ordered){x.sort();y.sort();}return a.ok&&a.columns.length===b.columns.length&&x.join('\n')===y.join('\n');};
 const num=(text:string|undefined)=>Number((text??'').replace(/[^\d.-]/g,''))||0;
 const money=(value:number)=>value.toLocaleString('en-US');
 const hue=(text:string)=>{let h=0;for(const ch of text)h=(h*31+ch.charCodeAt(0))%360;return h;};
 const home=(path:string)=>path.replace(/^\/home\/dev(?=\/|$)/,'~');
-const column=(out:Outcome,names:readonly string[],fallback=-1)=>{const index=out.columns.findIndex(name=>names.includes(name.toLowerCase()));return index>=0?index:fallback<out.columns.length?fallback:-1;};
 /** Live rows glow mint when they already match the goal and amber when they still differ. */
 const lineMark=(job:OpsJob,goal:Outcome,mode:Mode)=>(line:string,index:number)=>mode!=='live'?'':(job.track==='sql'&&!job.ordered?goal.lines.includes(line):goal.lines[index]===line)?' is-ok':' is-off';
 function csvRows(text:string):Record<string,string>[]{
@@ -121,9 +104,9 @@ function NoticesScene({job,out,goal,mode,done,tr}:SceneProps){
 
 function MenuScene({job,out,goal,mode,done,tr}:SceneProps){
  const menu=useMemo(()=>dbRows(job,'menu'),[job]);
- const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0),priceAt=column(out,['price']);
+ const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0,goal.columns.length),priceAt=column(out,['price'],1,goal.columns.length);
  const listed=new Map(out.rows.map((row,index)=>[row[nameAt]??'',{price:priceAt>=0?row[priceAt]??null:null,mark:mark(out.lines[index],index)}]));
- const known=menu.some(item=>listed.has(item.name));
+ const known=menuFitsBoard(out.rows,nameAt,new Set(menu.map(item=>item.name)));
  return <div className={'ops-board'+(done&&mode!=='goal'?' is-open':'')}><header><b>MONO CAFE</b><span>{tr('손님 앱 · 오늘의 메뉴','Customer app · today’s menu','お客さんアプリ · 本日のメニュー')}</span></header>
   {known?<ul>{menu.map(item=>{const entry=listed.get(item.name),soldOut=item.available==='0';return <li key={item.name} aria-hidden={entry?undefined:true} className={'ops-menu-item'+(entry?entry.mark:' is-gone')+(entry&&soldOut?' is-soldout':'')}><b>{item.name}</b><span>{entry&&entry.price!==null?`₩${money(num(entry.price))}`:tr('가격 ?','price ?','価格 ?')}</span>{entry&&soldOut&&<em>{tr('품절','SOLD OUT','売り切れ')}</em>}</li>;})}</ul>:<RawRows out={out} tr={tr}/>}
  </div>;
@@ -131,7 +114,7 @@ function MenuScene({job,out,goal,mode,done,tr}:SceneProps){
 
 function FlyerScene({job,out,goal,mode,done,tr}:SceneProps){
  const products=useMemo(()=>new Map(dbRows(job,'products').map(item=>[item.name,item])),[job]);
- const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0),priceAt=column(out,['price']),known=out.rows.some(row=>products.has(row[nameAt]??''));
+ const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0,goal.columns.length),priceAt=column(out,['price'],1,goal.columns.length),known=out.rows.some(row=>products.has(row[nameAt]??''));
  return <div className={'ops-flyer'+(done&&mode!=='goal'?' is-approved':'')}><header><strong>{tr('주말 특가!','Weekend deals!','週末特価！')}</strong><small>ALLEY MARKET</small></header>
   {known?<ul key={out.lines.join('\n')}>{out.rows.map((row,index)=>{const item=products.get(row[nameAt]??''),real=item?num(item.price):0,price=priceAt>=0?num(row[priceAt]):real;const problem=!item?'':item.stock==='0'?tr('재고 없음','Out of stock','在庫なし'):item.on_sale==='0'?tr('할인 끝','Sale ended','セール終了'):real>3000?tr('3,000 초과','Over 3,000','3,000超え'):'';return <li key={index} style={{'--i':index} as Vars} className={'ops-deal'+mark(out.lines[index],index)+(problem?' is-problem':'')}><b>{row[nameAt]}</b><span>₩{money(price)}</span>{problem&&<em>{problem}</em>}</li>;})}</ul>:<RawRows out={out} tr={tr}/>}
   {done&&mode!=='goal'&&<span className="ops-flyer-stamp" aria-hidden="true">{tr('검수 완료','Approved','検品済み')}</span>}
@@ -139,7 +122,7 @@ function FlyerScene({job,out,goal,mode,done,tr}:SceneProps){
 }
 
 function PodiumScene({job,out,goal,mode,done,tr}:SceneProps){
- const mark=lineMark(job,goal,mode),nameAt=column(out,['student','name'],0),scoreAt=column(out,['score'],out.columns.length-1);
+ const mark=lineMark(job,goal,mode),nameAt=column(out,['student','name'],0,goal.columns.length),scoreAt=column(out,['score'],out.columns.length-1,goal.columns.length);
  if(!out.rows.length)return <Empty out={out} tr={tr}/>;
  return <div className={'ops-podium'+(done&&mode!=='goal'?' is-award':'')}><h4>{tr('수학 우수상 시상대','Math award podium','数学優秀賞の表彰台')}</h4>
   <div className="ops-podium-stage" key={out.lines.join('\n')}>{[1,0,2].map(place=>{const row=out.rows[place];return <div key={place} className={'ops-step ops-step-'+(place+1)+(row?mark(out.lines[place],place):' is-empty')} style={{'--i':place} as Vars}><span className="ops-medal">{place+1}</span><b>{row?row[nameAt]:'—'}</b><small>{row&&scoreAt>=0?row[scoreAt]:' '}</small><i aria-hidden="true"/></div>;})}</div>
@@ -149,7 +132,7 @@ function PodiumScene({job,out,goal,mode,done,tr}:SceneProps){
 
 function QueueScene({job,out,goal,start,mode,done,tr,lang}:SceneProps){
  const patients=useMemo(()=>new Map(dbRows(job,'patients').map(item=>[item.name,item])),[job]);
- const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0),deptAt=column(out,['dept']),priorityAt=column(out,['priority']),arrivedAt=column(out,['arrived']);
+ const mark=lineMark(job,goal,mode),nameAt=column(out,['name'],0,goal.columns.length),deptAt=column(out,['dept'],1,goal.columns.length),priorityAt=column(out,['priority'],2,goal.columns.length),arrivedAt=column(out,['arrived'],3,goal.columns.length);
  const from=mode==='live'?start.rows.length:out.rows.length,to=out.rows.length;
  return <div className={'ops-queue'+(done&&mode!=='goal'?' is-calm':'')}>
   <div className="ops-queue-board"><small>{tr('대기실 호출 화면','Waiting-room screen','待合室の呼び出し画面')}</small>
@@ -207,42 +190,101 @@ const sceneTitle=(scene:OpsScene,tr:Tr)=>({
  dashboard:tr('축제 부스 회의 자료','Booth meeting dashboard','ブース選定会議の資料'),
 })[scene];
 
-function World({job,accepted,completed,passed,stale,missing,current,goal,start,nextCommand,onQueue,tr,lang}:{job:OpsJob;accepted:boolean;completed:boolean;passed:boolean;stale:boolean;missing:boolean;current:Outcome|null;goal:Outcome;start:Outcome;nextCommand:string;onQueue:(command:string)=>void;tr:Tr;lang:Language}){
- const [view,setView]=useState<'now'|'goal'>('now');
- const mode:Mode=view==='goal'?'goal':current?'live':'idle',out=view==='goal'?goal:current??start;
- const match=!!current&&sameResult(job,current,goal),verified=completed&&passed&&!stale&&!missing&&match;
- const status=verified?'done':current?'live':'idle';
- const chip=status==='done'?tr('완료','Delivered','納品済み'):status==='live'?tr('실시간','Live','ライブ'):tr('실행 전','Not run yet','未実行');
- const message=view==='goal'?tr('목표 화면이에요. 공개 데이터로 정답 코드를 돌린 결과예요.','This is the goal: the reference solution run on the visible data.','目標の画面です。公開データで正解コードを動かした結果です。')
+function World({job,accepted,completed,passed,stale,missing,current,goal,start,nextCommand,onQueue,tr,lang,source}:{
+ job:OpsJob;accepted:boolean;completed:boolean;passed:boolean;stale:boolean;missing:boolean;
+ current:Outcome|null;goal:Outcome;start:Outcome;source?:string;nextCommand:string;onQueue:(command:string)=>void;tr:Tr;lang:Language;
+}){
+ const [compare,setCompare]=useState(false);
+ const [example,setExample]=useState(0);
+ const [level,setLevel]=useState(0),hintId=useId();
+ const hintNote=tr('힌트를 봐도 보상은 줄지 않아요.','Hints never reduce your reward.','ヒントを見ても報酬は減りません。','查看提示不会减少报酬。');
+ const match=!!current&&sameResult(job,current,goal);
+ const attempt=match&&!passed&&!stale&&!missing?source:undefined;
+ const missed=useMemo(()=>firstMissedCase(job,attempt),[job,attempt]);
+ const verified=completed&&passed&&!stale&&!missing&&match;
+ const sample=useMemo(()=>opsSceneJob(job,verified,example),[job,verified,example]);
+ const other=useMemo(()=>{
+  if(sample===job||source===undefined)return null;
+  return {start:outcome(sample,sample.files[sample.main]??''),current:outcome(sample,source),goal:outcome(sample,sample.reference)};
+ },[sample,job,source]);
+ const original=other?.start??start,actual=other?.current??current,target=other?.goal??goal;
+ const before=compare&&verified;
+ const mode:Mode=before?'idle':compare?'goal':actual?'live':'idle';
+ const out=before?original:compare?target:actual??original;
+ const corrected=verified&&!before;
+ const gap=!compare&&current&&!match&&!stale?firstDifference(job,current,goal):null;
+ const detail=missed?.gap??gap;
+ const status=corrected?'done':before?'before':current?'live':'idle';
+ const chip=before?tr('수정 전','Before','修正前','修复前')
+  :status==='done'?tr('완료','Delivered','納品済み')
+  :status==='live'?tr('실시간','Live','ライブ'):tr('실행 전','Not run yet','未実行');
+ const message=before?tr('같은 데이터에 처음 코드를 돌린 모습이에요. 내 코드와 비교해 보세요.','The original code, using the same data. Switch back to your code to compare.','同じデータを最初のコードで処理した結果です。自分のコードと見比べてみよう。','这是原始代码处理同一份数据的结果。切回自己的代码，看看变化。')
+  :compare?tr('손님이 기대하는 결과예요. 지금 화면과 어떤 차이가 있나요?','This is what the customer needs. What changed from the current screen?','お客さんが望む結果です。今の画面とはどこが違いますか？','这是顾客想要的结果。和当前画面相比，哪里不同？')
   :!accepted?tr('의뢰를 수락하면 이 화면이 내 코드와 연결돼요.','Accept the job to connect this screen to your code.','依頼を受けるとこの画面があなたのコードとつながります。')
   :missing?tr('작업 파일이 사라졌어요. 아래 복구 버튼으로 되살릴 수 있어요.','The job file is missing. Use the restore button below to bring it back.','作業ファイルが消えました。下の復元ボタンで戻せます。')
-  :!current?tr('지금은 고장 난 모습이에요. 터미널에서 처음 실행하는 순간부터 이 화면이 실시간으로 바뀌어요.','This is how it looks broken. From your first run in the terminal, this screen updates live.','今は壊れた状態です。ターミナルで最初に実行した瞬間から、この画面がリアルタイムで変わります。')
+  :!current?tr('수정 전 모습이에요. 목표와 비교한 뒤 터미널에서 실행해 보세요.','Here’s the problem. Compare it with the goal, then run the file in the terminal.','修正前の様子です。目標と見比べてからターミナルで実行してみよう。','这是修复前的情况。对照目标后，在终端运行文件。')
   :stale?tr('검사 후 코드를 바꿨어요. 현재 코드는 아직 검증되지 않았어요. 터미널에서 다시 실행하세요.','You changed the code after checking. Run it in the terminal to verify this version.','検査後にコードを変更しました。現在のコードをターミナルでもう一度実行して確認しましょう。')
   :current.error?tr('지금 코드는 실행 오류가 있어요. 터미널에서 오류를 확인하세요.','The current code has a runtime error. Check the terminal for details.','現在のコードに実行エラーがあります。ターミナルで詳細を確認しましょう。')
+  :other?tr('같은 코드가 새 데이터도 처리했어요. 수정 전에는 어떻게 보였을까요?','Your code handled this case too. What would the original have done?','同じコードでこのデータも処理できました。修正前はどうだったでしょう？','同一段代码也处理好了这组数据。修复前会是什么样？')
   :verified?tr('납품 완료! 이제 이 화면은 당신의 코드로 움직여요.','Delivered! This screen now runs on your code.','納品完了！この画面はあなたのコードで動いています。')
-  :match&&(stale||!passed)?(stale?tr('공개 데이터에서는 목표와 똑같아요! 터미널에서 다시 실행해 납품하세요.','It matches the goal on the visible data! Run it again in the terminal to deliver.','公開データでは目標と同じです！ターミナルでもう一度実行して納品しましょう。'):tr('공개 데이터는 맞지만 숨은 데이터에서 달라요. 터미널의 ✘ 줄을 확인하세요.','The visible data matches, but a hidden dataset differs. Check the ✘ line in the terminal.','公開データは合っていますが、隠しデータで違います。ターミナルの✘行を確認しましょう。'))
-  :tr('아직 목표와 달라요. 주황색으로 표시된 부분을 고쳐 보세요.','Not matching the goal yet. Fix the parts marked in amber.','まだ目標と違います。オレンジ色の部分を直しましょう。');
- return <section className={'ops-world is-'+status+(mode==='idle'?' is-idle':'')} aria-label={sceneTitle(job.scene,tr)}>
+  :missed?tr('이 화면은 맞아요. 위에서 놓친 사례를 확인해 보세요.','This case works. Check the missed case above.','このケースは正解です。上の見落としたケースを確認しよう。','这组数据没问题。看看上面遗漏的情况。')
+  :match&&!passed?tr('공개 데이터는 맞지만 숨은 데이터에서 달라요. 터미널의 ✘ 줄을 확인하세요.','The visible data matches, but a hidden dataset differs. Check the ✘ line in the terminal.','公開データは合っていますが、隠しデータで違います。ターミナルの✘行を確認しましょう。')
+  :tr('아래 차이를 찾아 파일을 고친 뒤 한 번 더 실행해 보세요.','Find the difference below, edit the file and run it again.','下の違いを手がかりに、ファイルを直してもう一度実行してみよう。','对照下方差异，修改文件后再运行一次。');
+ const empty=tr('출력 없음','No output','出力なし','无输出');
+ const difference=detail&&<dl className="ops-difference">
+  <div><dt>{tr('내 결과','My result','自分の結果','我的结果')}</dt><dd>{detail.received??empty}</dd></div>
+  <div><dt>{tr('손님의 기대','Expected','期待する結果','顾客期望')}</dt><dd>{detail.expected??empty}</dd></div>
+ </dl>;
+ return <section className={'ops-world is-'+status} aria-label={sceneTitle(job.scene,tr)}>
   <header className="ops-world-head"><h3><Sparkles size={15} aria-hidden="true"/>{sceneTitle(job.scene,tr)}</h3><span className="ops-live"><i aria-hidden="true"/>{chip}</span></header>
-  <div className="ops-view" role="group" aria-label={tr('화면 보기','Screen view','画面の表示')}><button type="button" aria-pressed={view==='now'} onClick={()=>setView('now')}>{current?tr('지금 내 코드','My code now','今のコード'):tr('지금 (고장)','Now (broken)','今（故障中）')}</button><button type="button" aria-pressed={view==='goal'} onClick={()=>setView('goal')}>{tr('목표','Goal','目標')}</button></div>
-  <div className="ops-stage">
-   <div className="ops-scene"><SceneView job={job} out={out} goal={goal} start={start} mode={mode} done={verified} tr={tr} lang={lang}/></div>
-   {out.error&&mode!=='idle'&&job.scene!=='notices'&&<p className="ops-scene-error">{out.error}</p>}
-   {mode==='idle'&&accepted&&!missing&&<button type="button" className="ops-teaser" onClick={()=>onQueue(nextCommand)}><Play size={22} aria-hidden="true"/><span><b>{tr('터미널에서 실행하면 여기가 바뀌어요','Run it in the terminal and this comes alive','ターミナルで実行するとここが動き出します')}</b><small>{tr('다음 명령을 터미널에 넣기','Put the next command in the terminal','次のコマンドをターミナルに入れる')}</small><code>$ {nextCommand}</code></span></button>}
+  {verified&&<div className="ops-replay" role="group" aria-label={tr('검사를 통과한 사례','Verified cases','確認済みの事例','已通过的案例')}>
+   <strong>{tr('다른 경우에도 잘 될까?','Does it work for other cases?','別のケースでも動くかな？','换一组数据也能跑吗？')}</strong>
+   {[tr('첫 의뢰','Original case','最初の依頼','原始委托'),...OPS_REPLAYS[job.scene].map(label=>label[lang])].map((label,index)=>
+    <button type="button" key={index} data-testid={'ops-replay-'+index} aria-pressed={example===index} onClick={()=>setExample(index)}>{label}</button>)}
+  </div>}
+  <div className="ops-scene-controls">
+   <div className="ops-view" role="group" aria-label={tr('화면 보기','Screen view','画面の表示')}>
+    <button type="button" aria-pressed={!compare} onClick={()=>setCompare(false)}>{current?tr('지금 내 코드','My code now','今のコード'):tr('지금 (고장)','Now (broken)','今（故障中）')}</button>
+    <button type="button" aria-pressed={compare} onClick={()=>setCompare(true)}>{verified?tr('수정 전','Before fix','修正前','修复前'):tr('목표','Goal','目標')}</button>
+   </div>
+   {accepted&&<div className="ops-hint-controls">
+    {level<job.hints.length&&<button type="button" className="ops-hint-button" aria-controls={hintId} title={hintNote} onClick={()=>setLevel(level+1)}>
+     <Lightbulb size={14} aria-hidden="true"/>{tr(`힌트 ${level+1} 보기`,`Show hint ${level+1}`,`ヒント${level+1}を見る`,`查看提示${level+1}`)}
+    </button>}
+    {level>0&&<button type="button" className="ops-hide-hint" aria-controls={hintId} onClick={()=>setLevel(0)}>
+     {tr('힌트 접기','Hide hints','ヒントを閉じる','收起提示')}
+    </button>}
+   </div>}
   </div>
-  <p className={'ops-world-status'+(verified?' is-match':'')} aria-live="polite">{message}</p>
+  <div id={hintId} className="ops-hints" aria-live="polite">
+   {job.hints.slice(0,level).map((hint,index)=><p key={index} className="ops-hint"><b>{index+1}</b><span>{hint[lang]}</span></p>)}
+   {level>0&&<small>{hintNote}</small>}
+  </div>
+  {missed&&<section className="ops-missed" role="status">
+   <h4>{tr('놓친 사례','Missed case','見落としたケース','遗漏的情况')} · {OPS_REPLAYS[job.scene][missed.index-1][lang]}</h4>
+   {missed.error?<p className="ops-scene-error">{missed.error}</p>:difference}
+  </section>}
+  <div className="ops-stage" aria-live="polite">
+   <div className="ops-scene" key={example}><SceneView job={sample} out={out} goal={target} start={original} mode={mode} done={corrected} tr={tr} lang={lang}/></div>
+   {out.error&&job.scene!=='notices'&&<p className="ops-scene-error">{out.error}</p>}
+  </div>
+  <p className={'ops-world-status'+(corrected?' is-match':'')} aria-live="polite">{message}</p>
+  {!missed&&difference}
+  {!current&&!compare&&accepted&&!missing&&<button type="button" className="ops-teaser" onClick={()=>onQueue(nextCommand)}>
+   <SquareTerminal size={16} aria-hidden="true"/><span>{tr('다음 명령을 터미널에 넣기','Put the next command in the terminal','次のコマンドをターミナルに入れる','将下一条命令填入终端')}</span><code>$ {nextCommand}</code>
+  </button>}
  </section>;
 }
 
-export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'}):JSX.Element{
+export function OpsLabView({props,track,active}:{props:GameProps;track:'python'|'sql';active:boolean}):JSX.Element{
  const lang=useLanguage(),tr:Tr=(ko,en,ja,zh)=>localizedCopy(ko,en,ja,zh)[lang];
  const {state,onAction,queueCommand,openFile}=props,titleId=useId();
  const jobs=opsJobs(track),ops=state.gameplay.ops??createOps(),m=state.machines.local;
  const unlocked=opsTrackUnlocked(state,track),doneCount=opsDone(state,track);
  const [picked,setPicked]=useState(()=>(jobs.find(item=>opsJobUnlocked(state,item)&&!(state.gameplay.ops?.completed??[]).includes(item.id))??jobs[0]).id);
- const [hints,setHints]=useState<Record<string,number>>({});
  const remembered=props.workSelections?.[track],selected=remembered?.kind==='ops'?remembered.id:picked;
  const job=jobs.find(item=>item.id===selected)??jobs[0];
+ const lab=useRef<HTMLDivElement>(null);
  const pick=(id:string)=>{setPicked(id);props.onWorkContext?.({kind:'ops',id});};
  const folder=opsFolder(job),mainPath=folder+'/'+job.main,source=m.files[mainPath];
  const run=ops.runs[job.id],hasRun=!!run,accepted=ops.accepted.includes(job.id),completed=ops.completed.includes(job.id),jobOpen=opsJobUnlocked(state,job);
@@ -250,6 +292,18 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
  const start=useMemo(()=>outcome(job,job.files[job.main]??''),[job]);
  const current=useMemo(()=>hasRun&&source!==undefined?outcome(job,source):null,[job,source,hasRun]);
  const stale=!!run&&(source===undefined||opsHash(source)!==run.hash),missing=accepted&&source===undefined;
+ const scene=useRef<HTMLDivElement>(null);
+ const shown=useRef('');
+ const section=job.id+(!accepted?':brief':!run?':start':stale?':edited':':run:'+run.hash);
+ useLayoutEffect(()=>{
+  const scroller=lab.current,panel=scene.current;
+  if(!active||!scroller||!panel||shown.current===section)return;
+  // Reveal each new brief or result once. Merely switching windows must not
+  // make a player who is reading hints lose their place.
+  shown.current=section;
+  const panelTop=panel.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
+  scroller.scrollTop=accepted?Math.max(0,panelTop-8):0;
+ },[active,accepted,section]);
  const tool=job.track==='python'?'python3':'sqlite3',hasTool=m.tools.includes(tool),local=state.machine==='local',here=local&&m.cwd===folder;
  const dataName=opsDataFiles(job)[0],table=/FROM\s+(\w+)/i.exec(job.reference)?.[1]??'';
  const cdCommand=`cd ${home(folder)}`,runCommand=job.track==='python'?`python3 ${job.main}`:`sqlite3 ${job.db} < ${job.main}`;
@@ -267,7 +321,7 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
   {label:tr(`${tool} 설치`,`Install ${tool}`,`${tool}をインストール`,`安装${tool}`),commands:[`sudo apt install ${tool}`],done:hasTool},
  ];
  const files=[job.main,...opsDataFiles(job)].map(name=>({name,path:folder+'/'+name,exists:m.files[folder+'/'+name]!==undefined,data:name!==job.main}));
- const level=hints[job.id]??0,nextJob=jobs.slice(jobs.indexOf(job)+1).find(item=>!ops.completed.includes(item.id));
+ const nextJob=jobs.slice(jobs.indexOf(job)+1).find(item=>!ops.completed.includes(item.id));
  const status=(item:OpsJob)=>ops.completed.includes(item.id)?'done':!opsJobUnlocked(state,item)?'locked':ops.accepted.includes(item.id)?'active':'new';
  const statusText={done:tr('완료','Done','完了'),locked:tr('잠김','Locked','ロック中'),active:tr('진행 중','In progress','進行中'),new:tr('새 의뢰','New','新着')};
  const pythonDone=opsDone(state,'python'),sqlOpen=opsTrackUnlocked(state,'sql'),trackDone=doneCount===jobs.length;
@@ -279,7 +333,11 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
 
  const header=<header className="ops-header">
   <div className="ops-stage-badge"><span>STAGE {track==='python'?3:4}</span><b>{track==='python'?tr('Python 자동화','Python automation','Python自動化'):tr('SQL 데이터베이스','SQL database','SQLデータベース')}</b></div>
-  <p className="ops-pitch">{track==='python'?tr('손으로 하던 지겨운 반복 작업을 파이썬 스크립트 한 번으로 끝내 드려요.','Turn tedious chores people do by hand into one Python script.','手作業の面倒な繰り返しをPythonスクリプト一発で片付けます。'):tr('데이터베이스에 정확한 질문(쿼리)을 던져 가게에 꼭 필요한 답만 꺼내 드려요.','Ask the database the right question (a query) and pull out exactly what each shop needs.','データベースに正しい質問（クエリ）をして、お店に必要な答えだけを取り出します。')}</p>
+  <p className="ops-pitch">{track==='python'&&!sqlOpen
+   ?tr(`의뢰 ${SQL_UNLOCK_PYTHON}개를 끝내면 SQL 의뢰도 열려요.`,`Finish ${SQL_UNLOCK_PYTHON} Python jobs to unlock SQL work.`,`Pythonの依頼を${SQL_UNLOCK_PYTHON}件クリアするとSQLの依頼も開放されます。`,`完成 ${SQL_UNLOCK_PYTHON} 个 Python 委托后即可解锁 SQL 委托。`)
+   :track==='python'
+    ?tr('파일이 바뀌어도 같은 코드로 해결해 보세요.','Can one script handle every file?','データが変わっても同じコードで解決できるかな？','换一份文件，同一段代码还能处理吗？')
+    :tr('가게에 필요한 자료만 뽑아 손님 화면을 고쳐 주세요.','Find just the data each shop needs to fix its customer display.','お店に必要なデータだけを取り出して画面を直そう。','只取出店铺需要的数据，修好顾客看到的画面。')}</p>
   {track==='python'&&sqlOpen&&<button type="button" className="ops-next-stage" onClick={()=>props.onOpen('sql')}>{tr('STAGE 4 · SQL 열림','STAGE 4 · SQL unlocked','STAGE 4 · SQL解放')}<ChevronRight size={14} aria-hidden="true"/></button>}
   <div className="ops-progress" role="progressbar" aria-valuemin={0} aria-valuemax={jobs.length} aria-valuenow={doneCount} aria-label={tr('완료한 의뢰','Jobs completed','完了した依頼')}><span><i style={{width:`${doneCount/jobs.length*100}%`}}/></span><b>{doneCount}/{jobs.length}</b></div>
  </header>;
@@ -292,7 +350,7 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
   </section>
  </div>;
 
- return <div className="ops-lab" data-no-translate data-track={track} data-testid={'ops-lab-'+track}>{header}
+ return <div ref={lab} className="ops-lab" data-no-translate data-track={track} data-testid={'ops-lab-'+track}>{header}
   <div className="ops-layout">
    <nav className="ops-jobs" aria-label={tr('의뢰 목록','Jobs','依頼一覧')}><ol>{jobs.map((item,index)=>{const phase=status(item);return <li key={item.id}><button type="button" data-testid={'ops-job-'+item.id} aria-current={item.id===job.id?'true':undefined} className={'ops-job is-'+phase} onClick={()=>pick(item.id)}>
     <span className="ops-job-mark" aria-hidden="true">{phase==='done'?<Check size={13}/>:phase==='locked'?<Lock size={12}/>:index+1}</span>
@@ -304,11 +362,18 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
      <header>{avatar(job.client[lang])}<div><small>{job.client[lang]}</small><h2 id={titleId}>{job.title[lang]}</h2></div><span className="ops-pay">+{job.credits} cr · +{job.xp} XP</span></header>
      <p className="ops-brief">{job.brief[lang]}</p>
      <div className="ops-goal"><Target size={16} aria-hidden="true"/><p><b>{tr('목표','GOAL','目標')}</b>{job.goal[lang]}</p></div>
+     {!accepted&&<section className="ops-accept">
+      {jobOpen?<button type="button" className="primary-button ops-accept-button" data-testid="ops-accept"
+       onClick={()=>{props.onWorkContext?.({kind:'ops',id:job.id});onAction({type:'ops-accept',id:job.id});}}>
+       <FolderDown size={18} aria-hidden="true"/>{tr('의뢰 수락 · 작업 폴더 받기','Accept job · get the work folder','依頼を受ける · 作業フォルダーを受け取る')}
+      </button>
+       :<p className="ops-muted"><Lock size={15} aria-hidden="true"/>{tr('바로 앞 의뢰를 끝내면 열려요.','Finish the previous job to unlock this one.','直前の依頼を終えると開きます。')}</p>}
+     </section>}
      <ul className="ops-concepts" aria-label={tr('배우는 개념','Concepts you will use','学ぶ概念')}>{job.concepts[lang].split(' · ').map(concept=><li key={concept}>{concept}</li>)}</ul>
     </article>
 
-    <div className="ops-world-col">
-     <World key={job.id} job={job} accepted={accepted} completed={completed} passed={!!run?.passed} stale={stale} missing={missing} current={current} goal={goal} start={start} nextCommand={nextCommand} onQueue={queueCommand} tr={tr} lang={lang}/>
+    <div ref={scene} className="ops-world-col">
+     <World key={job.id+':'+(completed&&run?.passed&&!stale?'passed':'open')} job={job} source={source} accepted={accepted} completed={completed} passed={!!run?.passed} stale={stale} missing={missing} current={current} goal={goal} start={start} nextCommand={nextCommand} onQueue={queueCommand} tr={tr} lang={lang}/>
      {completed&&<section className="ops-complete" aria-label={tr('고객의 답장','Client reply','お客さんの返事')}>
       <header>{avatar(job.client[lang])}<div><small>{tr('고객의 답장','Client reply','お客さんの返事')}</small><strong>{job.client[lang]}</strong></div></header>
       <blockquote>{job.thanks[lang]}</blockquote>
@@ -318,11 +383,7 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
      </section>}
     </div>
 
-    <div className="ops-work">
-     {!accepted?<section className="ops-accept">
-      {jobOpen?<><p>{tr(`수락하면 내 PC의 ${home(folder)} 폴더에 작업 파일이 생겨요. 그다음부터는 터미널에서 일해요.`,`Accept to get the work files in ${home(folder)} on your PC. From there, you work in the terminal.`,`受けるとPCの${home(folder)}フォルダーに作業ファイルが届きます。そこからはターミナルで作業します。`,`接受后，工作文件会放入你的电脑${home(folder)}文件夹，之后请在终端操作。`)}</p><button type="button" className="primary-button ops-accept-button" data-testid="ops-accept" onClick={()=>{props.onWorkContext?.({kind:'ops',id:job.id});onAction({type:'ops-accept',id:job.id});}}><FolderDown size={18} aria-hidden="true"/>{tr('의뢰 수락 · 작업 폴더 받기','Accept job · get the work folder','依頼を受ける · 作業フォルダーを受け取る')}</button></>
-       :<p className="ops-muted"><Lock size={15} aria-hidden="true"/>{tr('바로 앞 의뢰를 끝내면 열려요.','Finish the previous job to unlock this one.','直前の依頼を終えると開きます。')}</p>}
-     </section>:<>
+    {accepted&&<div className="ops-work">
       {!hasTool&&<section className="ops-panel ops-tools" aria-label={tr('도구 확인','Tool check','ツール確認')}><h3><Wrench size={16} aria-hidden="true"/>{tr(`도구 확인 · ${tool}이(가) 아직 없어요`,`Tool check · ${tool} is not installed yet`,`ツール確認 · ${tool}がまだありません`,`工具检查 · 尚未安装${tool}`)}</h3><p className="ops-muted">{tr('가상 PC에만 설치돼요. 실제 컴퓨터에는 아무것도 설치되지 않아요.','It installs on the virtual PC only. Nothing is installed on your real computer.','仮想PCにだけインストールされます。実際のPCには何も入りません。')}</p>{stepList(toolSteps)}</section>}
       <section className="ops-panel">
        <h3><SquareTerminal size={16} aria-hidden="true"/>{tr('터미널 작업 순서','Terminal steps','ターミナルの作業手順')}{hasTool&&<span className="ops-tool-ok"><Check size={12} aria-hidden="true"/>{tool}</span>}</h3>
@@ -342,13 +403,7 @@ export function OpsLabView({props,track}:{props:GameProps;track:'python'|'sql'})
        <ul>{files.map(file=><li key={file.name}><button type="button" disabled={!file.exists} onClick={()=>openFile(file.path)}><FileText size={15} aria-hidden="true"/><code>{file.name}</code><small>{!file.exists?tr('없음','missing','なし'):file.data?tr('데이터 · 읽기 전용','data · read-only','データ · 読み取り専用'):tr('내가 고칠 파일','the file you fix','自分で直すファイル')}</small></button></li>)}</ul>
        <button type="button" className={'outline-button ops-restore'+(files.some(file=>!file.exists)?' is-needed':'')} onClick={()=>onAction({type:'ops-restore',id:job.id})}><RotateCcw size={15} aria-hidden="true"/>{tr('빠진 파일 · 원본 데이터 복구','Restore missing files and original data','消えたファイル・元データを復元')}</button>
       </section>
-      <section className="ops-panel ops-hints">
-       <h3><Lightbulb size={16} aria-hidden="true"/>{tr('힌트','Hints','ヒント')}<small>{tr('힌트를 봐도 보상은 줄지 않아요.','Hints never reduce your reward.','ヒントを見ても報酬は減りません。')}</small></h3>
-       <div aria-live="polite">{job.hints.slice(0,level).map((hint,index)=><p key={index} className="ops-hint"><b>{index+1}</b><span>{hint[lang]}</span></p>)}</div>
-       {level<job.hints.length&&<button type="button" className="ops-hint-button" onClick={()=>setHints(previous=>({...previous,[job.id]:level+1}))}>{tr(`힌트 ${level+1} 보기`,`Show hint ${level+1}`,`ヒント${level+1}を見る`,`查看提示${level+1}`)}</button>}
-      </section>
-     </>}
-    </div>
+    </div>}
    </main>
   </div>
  </div>;

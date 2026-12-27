@@ -18,6 +18,12 @@
 .quest-compact .quest-priority .quest-goal{margin:5px 0;font-size:12px;line-height:1.5}
 .quest-target{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:11px/1.5 var(--mono);color:#bfcfca;margin:5px 0!important}
 .quest-compact .quest-target code,.quest-ribbon-compact .quest-target code{display:inline;padding:1px 5px;margin:0;font-size:11px}
+.pc-shell [data-work-kind] .task-instruction .quest-target{display:flex;gap:3px 7px;flex-wrap:wrap;align-items:baseline}
+[data-work-kind] .quest-target>span{flex:none;white-space:nowrap}
+.pc-shell [data-work-kind]>.primary-button{white-space:normal;max-width:100%;height:auto;padding:8px 10px;line-height:1.4;overflow-wrap:anywhere}
+.pc-shell [data-work-kind]>.primary-button>span{min-width:0}
+.pc-shell [data-work-kind]>.primary-button>svg{flex:none}
+[data-work-kind] .quest-target>code{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .quest-help,.quest-trail,.quest-campaign{font-size:12px;line-height:1.5;color:#bfcfca}
 .quest-help summary,.quest-trail summary,.quest-campaign summary{cursor:pointer;padding:6px 0;color:#cfe3da}
 .quest-help summary:focus-visible,.quest-trail summary:focus-visible,.quest-campaign summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}

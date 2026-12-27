@@ -23,6 +23,7 @@ This document describes the release branch. Confirm live availability against St
 
 * Café rush has three daytime cases and a combined 13-order shift. Once that passes, three single-courier night cases and a combined 12-order shift become available. Deadlines decide success. Lower total arrival time is a secondary target. Keep the last rule apart from the best passing rule. Reevaluate stored expressions before granting a stamp.
 * Code Lab has 12 optional JavaScript exercises. Five Python jobs open after the café celebration. Completing three of those unlocks five SQL jobs. These tracks do not replace district contracts.
+* Python and SQL jobs check three datasets in the simulated runtimes. If the visible case works and a later case fails, the customer view names the first missed case and shows its first discrepancy or error. It never fills the solution. Only a current, successful submission enables all three before/after views. A file edit invalidates these views until rechecked. Replaying or resubmitting a delivered job cannot award another payout.
 * The virtual terminal, Git, network, service requests and bounded interpreters operate on game state. Do not run player code through a host shell or a general-purpose interpreter. Dialogue is authored and music is rendered ahead of time.
 
 ## Projects and persistence

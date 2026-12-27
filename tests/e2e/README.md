@@ -1,5 +1,19 @@
 # Desktop browser checks
 
+## Python and SQL jobs
+
+After a desktop build, run `python tests/e2e/coach-renderer.py` and then
+`python tests/e2e/coach-renderer.py --ops-only`. The second run opens the actual
+café saves from the first. It accepts ten jobs in each language, uses the
+in-game terminal and editor, checks broken and independently written solutions,
+compares the two extra cases with the original code and verifies that repeating
+a delivery cannot pay twice. It also submits two partial fixes per language
+that pass the first dataset but miss a later case. Both must show the mismatch
+without unlocking replays or earning a reward. The notice must disappear as
+soon as a new edit invalidates it.
+The report is `output/coach-qa/ops-report.json`.
+Use `CODESHIFT_OPS_SIZE=1024x600` to reproduce the small-window CI run.
+
 From the repository root, run a local dev server and execute these Python Playwright scripts serially, never in parallel. They launch headless system Chrome with isolated profiles and close them in finally blocks. Install Python Playwright if your machine does not already provide it. No production/player storage is touched.
 
 ```
