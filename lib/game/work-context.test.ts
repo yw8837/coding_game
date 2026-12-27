@@ -5,7 +5,7 @@ import {PYTHON_JOBS,SQL_JOBS,opsFolder,opsDataFiles} from './ops-content.ts';
 import {opsPathReadOnly} from './ops.ts';
 import {LAB_JOBS} from './code-lab.ts';
 import {labSourcePath,labInputPath} from './code-lab-terminal.ts';
-import {defaultWorkContext,visibleWorkContext,workContextForFile,workGuide,workCommandSeen} from './work-context.ts';
+import {defaultWorkContext,visibleWorkContext,workContextForFile,workGuide,workCommandSeen,opsEditorPlan} from './work-context.ts';
 
 function opened():GameState{const s=createGame();s.completed=[0,1,2];s.mission=2;return act(s,{type:'celebrate-opening'});}
 function accepted(){const job=PYTHON_JOBS[0],s=act(opened(),{type:'ops-accept',id:job.id});return {s,job,folder:opsFolder(job),context:{kind:'ops' as const,id:job.id}};}
@@ -95,4 +95,44 @@ test('missing lab source sends the player to restore rather than offering a fals
  s.machines.local.files[labInputPath(job.id)]='{}';
  assert.deepEqual(workGuide(s,context)!.action,{kind:'app',app:'challenges'});
  assert.ok(workGuide(s,context)!.detail.en.includes('missing'));
+});
+
+test('editor suggestions stay on the accepted main file and never edit a save or run anything',()=>{
+ const {s,job,folder,context}=accepted(),path=folder+'/'+job.main;
+ const before=JSON.stringify(s);
+ for(const name of opsDataFiles(job))assert.equal(opsEditorPlan(s,folder+'/'+name),null);
+ assert.equal(opsEditorPlan(s,'/home/dev/'+job.main),null);
+ assert.equal(opsEditorPlan(s,path+'.bak'),null);
+ assert.equal(opsEditorPlan(s,path)!.nextCommand,'sudo apt update');
+ assert.equal(JSON.stringify(s),before);
+ const step=(command:string)=>{
+  assert.equal(opsEditorPlan(s,path)!.nextCommand,command);
+  assert.deepEqual(workGuide(s,context)!.action,{kind:'queue',command});
+ };
+ s.machine='server';step('exit');
+ s.machine='local';s.machines.local.updated=true;step('sudo apt install python3');
+ s.machines.local.tools.push('python3');step('cd '+folder);
+ s.machines.local.cwd=folder;
+ assert.equal(opsEditorPlan(s,path)!.nextCommand,'python3 '+job.main);
+ const changed=act(s,{type:'genericfile-edit',path,content:''});
+ assert.equal(opsEditorPlan(changed,path)!.nextCommand,'python3 '+job.main);
+ delete changed.machines.local.files[path];
+ assert.equal(opsEditorPlan(changed,path),null);
+});
+test('SQL commands belong to the actual database and folder, even with several query.sql files',()=>{
+ const s=opened(),first=SQL_JOBS[0],second=SQL_JOBS[1];
+ const path=opsFolder(first)+'/'+first.main,other=opsFolder(second)+'/'+second.main;
+ s.machines.local.files[path]=first.reference;
+ s.machines.local.tools.push('sqlite3');
+ assert.equal(opsEditorPlan(s,path),null);
+ s.gameplay.ops!.completed=PYTHON_JOBS.map(job=>job.id);
+ assert.equal(opsEditorPlan(s,path),null);
+ const current=act(s,{type:'ops-accept',id:first.id});
+ current.machines.local.cwd=opsFolder(second);
+ current.machines.local.files[other]=second.reference;
+ assert.equal(opsEditorPlan(current,path)!.nextCommand,'cd '+opsFolder(first));
+ assert.equal(opsEditorPlan(current,other),null);
+ current.machines.local.cwd=opsFolder(first);
+ assert.equal(opsEditorPlan(current,path)!.nextCommand,'sqlite3 '+first.db+' < '+first.main);
+ assert.equal(opsEditorPlan(current,opsFolder(first)+'/'+first.db),null);
 });

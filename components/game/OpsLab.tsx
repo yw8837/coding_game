@@ -7,8 +7,8 @@ import {useLanguage,type Language} from '@/lib/game/i18n';
 import {opsJobs,opsFolder,opsDataFiles,type OpsJob,type OpsScene} from '@/lib/game/ops-content';
 import {createOps,opsDone,opsHash,opsJobUnlocked,opsTrackUnlocked,SQL_UNLOCK_PYTHON} from '@/lib/game/ops';
 import {OPS_REPLAYS,opsSceneJob,outcome,sameResult,column,firstDifference,firstMissedCase,menuFitsBoard,type Outcome} from '@/lib/game/ops-preview';
-import {workCommandSeen} from '@/lib/game/work-context';
-import type {GameProps} from './types';
+import {workCommandSeen,opsTerminalPlan} from '@/lib/game/work-context';
+import type {GameProps,JobCheckNote} from './types';
 
 /** Curriculum stages 3–4. The terminal does the work; this app shows the job,
  * the next commands and the client's world reacting to the player's real output. */
@@ -190,9 +190,10 @@ const sceneTitle=(scene:OpsScene,tr:Tr)=>({
  dashboard:tr('축제 부스 회의 자료','Booth meeting dashboard','ブース選定会議の資料'),
 })[scene];
 
-function World({job,accepted,completed,passed,stale,missing,current,goal,start,nextCommand,onQueue,tr,lang,source}:{
+function World({job,accepted,completed,passed,stale,missing,current,goal,start,nextCommand,onQueue,onRepair,tr,lang,source}:{
  job:OpsJob;accepted:boolean;completed:boolean;passed:boolean;stale:boolean;missing:boolean;
  current:Outcome|null;goal:Outcome;start:Outcome;source?:string;nextCommand:string;onQueue:(command:string)=>void;tr:Tr;lang:Language;
+ onRepair:(gap:Pick<JobCheckNote,'received'|'expected'>)=>void;
 }){
  const [compare,setCompare]=useState(false);
  const [example,setExample]=useState(0);
@@ -215,7 +216,7 @@ function World({job,accepted,completed,passed,stale,missing,current,goal,start,n
  const gap=!compare&&current&&!match&&!stale?firstDifference(job,current,goal):null;
  const detail=missed?.gap??gap;
  const status=corrected?'done':before?'before':current?'live':'idle';
- const chip=before?tr('수정 전','Before','修正前','修复前')
+ const chip=missed?tr('일부 실패','Partial','一部失敗','部分失败'):before?tr('수정 전','Before','修正前','修复前')
   :status==='done'?tr('완료','Delivered','納品済み')
   :status==='live'?tr('실시간','Live','ライブ'):tr('실행 전','Not run yet','未実行');
  const message=before?tr('같은 데이터에 처음 코드를 돌린 모습이에요. 내 코드와 비교해 보세요.','The original code, using the same data. Switch back to your code to compare.','同じデータを最初のコードで処理した結果です。自分のコードと見比べてみよう。','这是原始代码处理同一份数据的结果。切回自己的代码，看看变化。')
@@ -231,10 +232,15 @@ function World({job,accepted,completed,passed,stale,missing,current,goal,start,n
   :match&&!passed?tr('공개 데이터는 맞지만 숨은 데이터에서 달라요. 터미널의 ✘ 줄을 확인하세요.','The visible data matches, but a hidden dataset differs. Check the ✘ line in the terminal.','公開データは合っていますが、隠しデータで違います。ターミナルの✘行を確認しましょう。')
   :tr('아래 차이를 찾아 파일을 고친 뒤 한 번 더 실행해 보세요.','Find the difference below, edit the file and run it again.','下の違いを手がかりに、ファイルを直してもう一度実行してみよう。','对照下方差异，修改文件后再运行一次。');
  const empty=tr('출력 없음','No output','出力なし','无输出');
- const difference=detail&&<dl className="ops-difference">
-  <div><dt>{tr('내 결과','My result','自分の結果','我的结果')}</dt><dd>{detail.received??empty}</dd></div>
-  <div><dt>{tr('손님의 기대','Expected','期待する結果','顾客期望')}</dt><dd>{detail.expected??empty}</dd></div>
- </dl>;
+ const difference=detail&&<div className="ops-repair-row">
+  <dl className="ops-difference">
+   <div><dt>{tr('내 결과','My result','自分の結果','我的结果')}</dt><dd>{detail.received??empty}</dd></div>
+   <div><dt>{tr('손님의 기대','Expected','期待する結果','顾客期望')}</dt><dd>{detail.expected??empty}</dd></div>
+  </dl>
+  {!passed&&accepted&&!missing&&!stale&&<button type="button" className="ops-fix-file" data-testid="ops-fix-source" onClick={()=>onRepair(detail)}>
+   <FileCode2 size={15} aria-hidden="true"/>{tr('고치기','Fix in','修正する','去修改')} <code>{job.main}</code>
+  </button>}
+ </div>;
  return <section className={'ops-world is-'+status} aria-label={sceneTitle(job.scene,tr)}>
   <header className="ops-world-head"><h3><Sparkles size={15} aria-hidden="true"/>{sceneTitle(job.scene,tr)}</h3><span className="ops-live"><i aria-hidden="true"/>{chip}</span></header>
   {verified&&<div className="ops-replay" role="group" aria-label={tr('검사를 통과한 사례','Verified cases','確認済みの事例','已通过的案例')}>
@@ -264,6 +270,7 @@ function World({job,accepted,completed,passed,stale,missing,current,goal,start,n
    <h4>{tr('놓친 사례','Missed case','見落としたケース','遗漏的情况')} · {OPS_REPLAYS[job.scene][missed.index-1][lang]}</h4>
    {missed.error?<p className="ops-scene-error">{missed.error}</p>:difference}
   </section>}
+  {missed&&<p className="ops-original-label" data-testid="ops-original-label"><Check size={14} aria-hidden="true"/>{tr('첫 주문은 통과했어요','First case passed','最初のケースは合格','首组数据已通过')}</p>}
   <div className="ops-stage" aria-live="polite">
    <div className="ops-scene" key={example}><SceneView job={sample} out={out} goal={target} start={original} mode={mode} done={corrected} tr={tr} lang={lang}/></div>
    {out.error&&job.scene!=='notices'&&<p className="ops-scene-error">{out.error}</p>}
@@ -304,10 +311,8 @@ export function OpsLabView({props,track,active}:{props:GameProps;track:'python'|
   const panelTop=panel.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
   scroller.scrollTop=accepted?Math.max(0,panelTop-8):0;
  },[active,accepted,section]);
- const tool=job.track==='python'?'python3':'sqlite3',hasTool=m.tools.includes(tool),local=state.machine==='local',here=local&&m.cwd===folder;
+ const {tool,hasTool,local,here,cdCommand,runCommand,nextCommand}=opsTerminalPlan(state,job);
  const dataName=opsDataFiles(job)[0],table=/FROM\s+(\w+)/i.exec(job.reference)?.[1]??'';
- const cdCommand=`cd ${home(folder)}`,runCommand=job.track==='python'?`python3 ${job.main}`:`sqlite3 ${job.db} < ${job.main}`;
- const nextCommand=!local?'exit':!hasTool?(m.updated?`sudo apt install ${tool}`:'sudo apt update'):!here?cdCommand:runCommand;
  const ran=(test:(command:string)=>boolean)=>workCommandSeen(state,folder,test);
  const steps:Step[]=[
   {label:tr('작업 폴더로 이동','Go to the job folder','作業フォルダーへ移動'),commands:[cdCommand],done:here},
@@ -373,7 +378,8 @@ export function OpsLabView({props,track,active}:{props:GameProps;track:'python'|
     </article>
 
     <div ref={scene} className="ops-world-col">
-     <World key={job.id+':'+(completed&&run?.passed&&!stale?'passed':'open')} job={job} source={source} accepted={accepted} completed={completed} passed={!!run?.passed} stale={stale} missing={missing} current={current} goal={goal} start={start} nextCommand={nextCommand} onQueue={queueCommand} tr={tr} lang={lang}/>
+     <World key={job.id+':'+(completed&&run?.passed&&!stale?'passed':'open')} job={job} source={source} accepted={accepted} completed={completed} passed={!!run?.passed} stale={stale} missing={missing} current={current} goal={goal} start={start} nextCommand={nextCommand} onQueue={queueCommand}
+      onRepair={gap=>{if(run)openFile(mainPath,{jobId:job.id,hash:run.hash,...gap});}} tr={tr} lang={lang}/>
      {completed&&<section className="ops-complete" aria-label={tr('고객의 답장','Client reply','お客さんの返事')}>
       <header>{avatar(job.client[lang])}<div><small>{tr('고객의 답장','Client reply','お客さんの返事')}</small><strong>{job.client[lang]}</strong></div></header>
       <blockquote>{job.thanks[lang]}</blockquote>
@@ -396,7 +402,7 @@ export function OpsLabView({props,track,active}:{props:GameProps;track:'python'|
        <h3><span className="ops-badge">{stale?tr('재검사 필요','Not checked','要再検査'):run.passed?tr('통과','Passed','合格'):tr('다시 확인','Needs a fix','要修正')}</span>{stale?tr('아래는 변경 전 코드의 실행 기록이에요','The output below is from the previous code','以下は変更前のコードの実行記録です'):run.passed?tr('3개 데이터 검사를 모두 통과했어요','All 3 dataset checks passed','3つのデータ検査にすべて合格'):tr('검사에서 다른 결과가 나왔어요','A check found a different result','検査で違う結果が出ました')}</h3>
        <pre>{run.output||tr('(출력 없음)','(no output)','(出力なし)')}</pre>
        {!run.passed&&<p className="ops-muted">{tr('어떤 데이터에서 무엇이 달랐는지는 터미널의 ✘ 줄에 나와요.','The ✘ line in the terminal shows which dataset differed and how.','どのデータで何が違ったかはターミナルの✘行に出ます。')}</p>}
-       {stale&&<p className="ops-stale"><RotateCcw size={14} aria-hidden="true"/>{tr('파일이 바뀌었어요 · 다시 실행해 보세요','The file changed · run it again','ファイルが変わりました · もう一度実行しましょう')}<button type="button" className="ops-cmd" onClick={()=>queueCommand(runCommand)}><span aria-hidden="true">$</span><code>{runCommand}</code></button></p>}
+       {stale&&<p className="ops-stale"><RotateCcw size={14} aria-hidden="true"/>{tr('파일이 바뀌었어요 · 다시 실행해 보세요','The file changed · run it again','ファイルが変わりました · もう一度実行しましょう')}<button type="button" className="ops-cmd" onClick={()=>queueCommand(nextCommand)}><span aria-hidden="true">$</span><code>{nextCommand}</code></button></p>}
       </section>}
       <section className="ops-panel ops-files">
        <h3><FileCode2 size={16} aria-hidden="true"/>{tr('작업 폴더','Job folder','作業フォルダー')}<code>{home(folder)}</code></h3>

@@ -116,9 +116,23 @@ const lines:Record<string,readonly [string,string]>={
  * Data-producing commands are deliberately opaque, including git log/diff and
  * curl JSON. Commit text and clone destination names are also preserved.
  */
+/** Translate the editor's own status only. Keep the stored history and every path byte intact. */
+function fileStatus(out:string,lang:Language):string{
+ if(lang==='en')return out;
+ if(out.startsWith('Opening /')){
+  const path=out.slice('Opening '.length);
+  return (lang==='ko'?'파일 열기 · ':lang==='ja'?'ファイルを開きました · ':'已打开文件 · ')+path;
+ }
+ const missing='code: file not found: ';
+ if(out.startsWith(missing))return (lang==='ko'?'code: 파일을 찾지 못했어요 · ':lang==='ja'?'code: ファイルが見つかりません · ':'code: 找不到文件 · ')+out.slice(missing.length);
+ if(out==='Usage: code <existing-file>')return lang==='ko'?'사용법: code <기존 파일>':lang==='ja'?'使い方: code <既存のファイル>':'用法：code <已有文件>';
+ if(out==='code: local workstation files only. exit to return to your local files.')return lang==='ko'?'code: 내 PC의 파일만 열 수 있어요. exit로 돌아오세요.':lang==='ja'?'code: 自分のPCのファイルだけ開けます。exitで戻ってください。':'code: 只能打开本机文件。输入 exit 返回本机。';
+ return out;
+}
 export function translateTerminalOutput(command:string,output:string,language:Language,notice?:TerminalNotice):string{
  if(notice)return terminalNotice(output,notice,language);
  if(output===DEMO_LOCKED_MESSAGE)return demoLockedMessage(language);
+ if(/^\s*code(?:\s|$)/.test(command))return fileStatus(output,language);
  if(language==='ko'||!output)return output;
  const translate=(line:string)=>language==='zh'?(Object.hasOwn(zhLines,line)?zhLines[line]:translateOpsLine(line,'zh')??line):lines[line]?.[language==='en'?0:1]??translateOpsLine(line,language)??line;
  let args:string[];

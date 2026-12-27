@@ -118,10 +118,13 @@ def open_app(page, lang, app):
         expect(page.get_by_test_id('ops-lab-' + app)).to_be_visible()
 
 
-def command(page, text, error=False):
+def command(page, text, error=False, *, queued=False):
     terminal = page.locator('.pc-window[data-active=true]')
     field = terminal.locator('.terminal-form input')
-    field.fill(text)
+    if queued:
+        expect(field).to_have_value(text)
+    else:
+        field.fill(text)
     field.press('Enter')
     page.wait_for_function("([k,s]) => JSON.parse(localStorage.getItem(k)).history.at(-1)?.command === s",
                            arg=[key, text])
@@ -241,6 +244,23 @@ def check_missed_case(page, track, lang, folder, source, solution, run, prefix, 
         checks = 1
     assert partial != solution
     open_app(page, lang, 'terminal')
+    # Completion inserts one identifier, never the entire solution or a delivery.
+    command(page,'code '+source)
+    editor = page.get_by_test_id('virtual-file-source').locator('textarea')
+    original = editor.input_value()
+    fragment,token = ('csv.Di','csv.DictReader') if track=='python' else ('sel','SELECT')
+    editor.fill(fragment)
+    editor.press('Control+Space')
+    choice = page.get_by_test_id('virtual-file-editor').locator('.editor-completions .selected')
+    expect(choice).to_have_text(token)
+    editor.press('Tab')
+    expect(editor).to_have_value(token)
+    editor.press('Control+z')
+    expect(editor).to_have_value(fragment)
+    editor.press('Control+z')
+    expect(editor).to_have_value(original)
+    assert payment(state(page)) == payment(before)
+    page.get_by_test_id('virtual-file-terminal').click()
     edit(page,folder,source,partial)
     result = command(page,run,error=True)
     assert result.count('✔') == checks and '✘' in result, result
@@ -256,14 +276,90 @@ def check_missed_case(page, track, lang, folder, source, solution, run, prefix, 
     assert state(page)['gameplay']['ops']['completed'] == before['gameplay']['ops']['completed']
     assert payment(state(page)) == payment(before)
     capture(page,prefix+'-missed')
-    # A changed but untested file cannot take credit for the previous check.
-    open_app(page, lang, 'terminal')
-    edit(page,folder,source,solution)
+    # The failing row opens the exact file with a reminder. The reminder is
+    # about the previous run and must not award credit for an untested edit.
+    expect(lab.get_by_test_id('ops-original-label')).to_be_visible()
+    previous = state(page)
+    feedback.get_by_test_id('ops-fix-source').click()
+    expect(page.get_by_test_id('virtual-file-path')).to_have_text(folder+'/'+source)
+    reminder = page.get_by_test_id('virtual-editor-last-check')
+    expect(reminder).to_be_in_viewport(ratio=.98)
+    expect(reminder.locator('code')).to_have_text(lost)
+    ensure_localized(reminder.inner_text(),lang)
+    editor = page.get_by_test_id('virtual-file-source').locator('textarea')
+    expect(editor).to_have_value(partial)
+    expect(editor).to_be_in_viewport(ratio=.35)
+    capture(page,prefix+'-reminder')
+    assert state(page)['history'] == previous['history']
+    editor.fill(solution)
+    page.wait_for_function("([k,path,body])=>JSON.parse(localStorage.getItem(k)).machines.local.files[path]===body",
+                           arg=[key,folder+'/'+source,solution])
+    expect(reminder.locator('code')).to_have_text(lost)
     lab = open_job(page, lang, track, job)
     expect(lab.locator('.ops-missed')).to_have_count(0)
     expect(lab.locator('.ops-replay')).to_have_count(0)
     assert payment(state(page)) == payment(before)
     open_app(page, lang, 'terminal')
+
+
+def queue_from_editor(page, lang, track, job, index, source, data, run):
+    """Use only visible controls. A draft survives an offer until the player explicitly replaces it."""
+    terminal = page.locator('.pc-window[data-active=true] .terminal-form input')
+    before = state(page)
+    draft = 'ls -l ./unfinished'
+    if index == 0:
+        terminal.fill(draft)
+    for attempt in range(2 if index == 0 else 1):
+        lab = open_job(page, lang, track, job)
+        lab.locator('.ops-files button').filter(has_text=source).click()
+        editor = page.get_by_test_id('virtual-file-editor')
+        expect(editor).to_be_visible()
+        expect(editor.locator('.virtual-editor-test-note')).to_have_count(0)
+        bar = editor.get_by_test_id('virtual-editor-command')
+        button = bar.get_by_test_id('virtual-queue-command')
+        expect(button.locator('code')).to_have_text(run)
+        expect(button).to_be_in_viewport(ratio=.98)
+        expect(editor.locator('textarea')).to_be_in_viewport(ratio=.35)
+        ensure_localized(bar.inner_text(), lang)
+        assert editor.evaluate('e=>e.scrollWidth<=e.clientWidth+1 && [...e.querySelectorAll(".virtual-editor-command *")].every(x=>x.scrollWidth<=x.clientWidth+1 || !x.clientWidth)')
+        if index == 0 and attempt == 0:
+            capture(page, f'{lang}-ops-{job}-editor')
+            editor.get_by_test_id('virtual-file-'+data).click()
+            expect(bar).to_have_count(0)
+            expect(editor.locator('textarea')).to_have_count(0)
+            expect(editor.locator('pre')).to_be_visible()
+            editor.get_by_test_id('virtual-file-'+source).click()
+            expect(button.locator('code')).to_have_text(run)
+        if (index+attempt) % 2 == 0:
+            editor.locator('textarea').press('Control+Enter')
+        else:
+            button.click()
+        if index == 0:
+            offer = page.get_by_test_id('terminal-command-offer')
+            expect(terminal).to_have_value(draft)
+            output = page.locator('.pc-window[data-active=true] .terminal-output')
+            expect(output.locator('.terminal-entry').last).to_be_in_viewport()
+            opened = {'ko':'파일 열기 · ', 'en':'Opening ', 'ja':'ファイルを開きました · ', 'zh':'已打开文件 · '}[lang]
+            last_code = next(h for h in reversed(before['history']) if h['command']=='code '+source)
+            assert last_code['output'].startswith('Opening /')
+            expect(output.locator('.terminal-entry pre').filter(has_text=opened+last_code['output'][8:]).last).to_have_count(1)
+            assert output.evaluate('e=>e.scrollHeight-e.scrollTop-e.clientHeight<=2')
+            expect(offer.locator('code')).to_have_text(run)
+            ensure_localized(offer.inner_text(), lang)
+            assert offer.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            if attempt == 0:
+                capture(page, f'{lang}-ops-{job}-draft')
+                offer.get_by_test_id('terminal-keep-command').click()
+                expect(offer).to_have_count(0)
+                expect(terminal).to_have_value(draft)
+                continue
+            offer.get_by_test_id('terminal-replace-command').click()
+            expect(offer).to_have_count(0)
+        expect(terminal).to_have_value(run)
+        expect(terminal).to_be_focused()
+    after = state(page)
+    for name in ['history','gameplay','credits','xp','machines']:
+        assert before[name] == after[name], (lang,job,name)
 
 
 def play_job(page, lang, track, index, entry):
@@ -366,8 +462,10 @@ def play_job(page, lang, track, index, entry):
     else:
         open_app(page, lang, 'terminal')
         edit(page, folder, source, solution)
-    text = command(page, run)
+    queue_from_editor(page, lang, track, job, index, source, data, run)
+    text = command(page, run, queued=True)
     assert text.count('✔') == 3, (job, text)
+    expect(page.get_by_test_id('virtual-editor-last-check')).to_have_count(0)
     dismiss_level(page)
     delivered = state(page)
     assert payment(delivered) == (before['credits'] + credits, before['xp'] + xp)
@@ -414,6 +512,8 @@ def play_job(page, lang, track, index, entry):
     assert payment(state(page)) == payment(delivered)
     assert state(page)['gameplay']['ops'] == delivered['gameplay']['ops']
     return dict(job=job, lang=lang, datasets=3, replays=2, starterRejected=True, rewardOnce=True,
+                editorQueued=True, draftPreserved=index == 0, readOnlyChecked=index == 0,
+                mismatchToEditor=index == 0, completedAndUndone=index == 0,
                 staleAndRechecked=index == 0, missedCaseSeen=index == 0, gain=[credits,xp], firstError=failure_text[-480:])
 
 

@@ -11,7 +11,46 @@ export function commandCompletions(s:GameState,input:string):string[]{
  return [...new Set(candidates)].slice(0,12);
 }
 export type Completion={label:string;text:string;start:number;end:number};
+const pythonWords=['print','import','csv','csv.DictReader','csv.reader','with','open','as','for','in','if','else','elif','return','continue','break','and','or','not','def','True','False','None','int','str','float','range','len','enumerate','sorted','sum','min','max','list','dict','set','round','abs'];
+const sqlWords=['SELECT','FROM','WHERE','ORDER','BY','ASC','DESC','AS','AND','OR','NOT','IS','NULL','DISTINCT','GROUP','HAVING','COUNT','SUM','MIN','MAX','AVG','LIMIT','OFFSET','JOIN','ON','LIKE','IN','BETWEEN','CASE','WHEN','THEN','ELSE','END'];
+
+/** Offer single tokens from the player's own file and the supported vocabulary.
+ * Do not pull an answer, column name or value from the job's reference data. */
+function scriptCompletions(text:string,position:number,sql:boolean):Completion[]{
+ if(position<0||position>text.length||/[\w.]/.test(text[position]??''))return [];
+ const before=text.slice(0,position),line=before.slice(before.lastIndexOf('\n')+1);
+ let quote='';
+ for(let i=0;i<line.length;i++){
+  const c=line[i];
+  if(quote){
+   if(!sql&&c==='\\')i++;
+   else if(c===quote)quote='';
+  }else if(c==="'"||c==='"')quote=c;
+  else if(sql?c==='-'&&line[i+1]==='-':c==='#')return [];
+ }
+ if(quote)return [];
+ const prefix=before.match(/[\w.]+$/)?.[0]??'';
+ if(!prefix&&!/\s$/.test(before)&&before)return [];
+ if(prefix&&!/^[A-Za-z_]/.test(prefix))return [];
+ const canonical=(name:string)=>sql?name.toUpperCase():name;
+ const lookup=canonical(prefix),matches=new Map<string,Completion>();
+ function offer(name:string){
+  const key=canonical(name);
+  if(key===lookup||!key.startsWith(lookup)||matches.has(key))return;
+  matches.set(key,{label:name,text:name,start:position-prefix.length,end:position});
+ }
+ for(const name of sql?sqlWords:pythonWords)offer(name);
+ if(prefix&&matches.size<12){
+  for(const word of text.matchAll(/\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/g)){
+   offer(word[0]);
+   if(matches.size>=12)break;
+  }
+ }
+ return [...matches.values()].slice(0,12);
+}
 export function codeCompletions(file:string,text:string,position:number):Completion[]{
+ if(file.endsWith('.sql'))return scriptCompletions(text,position,true);
+ if(file.endsWith('.py')&&!/(?:^|\/)server\.py$/.test(file))return scriptCompletions(text,position,false);
  const prefix=text.slice(0,position).match(/[\w.-]+$/)?.[0]??'';
  if(!prefix)return [];
  if(file.endsWith('.json')){
@@ -26,7 +65,7 @@ export function codeCompletions(file:string,text:string,position:number):Complet
   const candidates=[...new Set([...words,...(receiver?methods.map(name=>receiver+name):['function','solve','input','calculateTotal','price','quantity','return','const','let','if','else','for','while','true','false','null'])])];
   return candidates.filter(name=>name.startsWith(prefix)&&name!==prefix).slice(0,12).map(name=>({label:name,text:name,start:position-prefix.length,end:position}));
  }
- const list=file.endsWith('.css')?['width: 100%;','background: #3678a8;','display: grid;','grid-template-columns: repeat(3, minmax(0, 1fr));','padding: 24px;','margin: 0;','color: #273b31;','border-radius: 12px;']:file.endsWith('.js')?['function','calculateTotal','price','quantity','return','const','let']:file.endsWith('.py')?['MENU_PATH','SAVE_ORDERS','True','False','return','request','jsonify']:file.endsWith('.html')?['h1','class','section','button','article','footer']:[];
+ const list=file.endsWith('.css')?['width: 100%;','background: #3678a8;','display: grid;','grid-template-columns: repeat(3, minmax(0, 1fr));','padding: 24px;','margin: 0;','color: #273b31;','border-radius: 12px;']:file.endsWith('.py')?['MENU_PATH','SAVE_ORDERS','True','False','return','request','jsonify']:file.endsWith('.html')?['h1','class','section','button','article','footer']:[];
  return list.filter(x=>x.startsWith(prefix)&&x!==prefix).map(x=>({label:x,text:x,start:position-prefix.length,end:position}));
 }
 export function indentSelection(text:string,start:number,end:number,outdent=false):{text:string;start:number;end:number}{

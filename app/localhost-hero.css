@@ -1,4 +1,9 @@
 /* Integration styles for the curriculum/progression features (typo helper, first-file badge). */
+.terminal-command-offer{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;flex:none;padding:7px 12px;margin:0 14px 8px;border-left:3px solid #f4cb81;background:#142830;color:#f2deb3;font-size:12px;line-height:1.45}
+.terminal-command-offer button{min-height:34px;max-width:100%;padding:5px 9px;border:1px solid #61847e;background:#113e37;color:#d9f7ef;font:inherit;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
+.terminal-command-offer button:last-child{background:transparent}
+.terminal-command-offer button:focus-visible,.terminal-command-offer button:hover{outline:2px solid #a2edcf;outline-offset:1px}
+.terminal-command-offer code{color:#fcf0c3;white-space:pre-wrap}
 .terminal-fix{display:flex;align-items:center;gap:10px;margin:0 16px 8px;padding:7px 12px;border:1px dashed #3d7a63;border-radius:8px;background:#11261f;color:#a9dcc6;font:12px/1.4 var(--mono);text-align:left;cursor:pointer;flex-shrink:0}
 .terminal-fix:hover,.terminal-fix:focus-visible{border-style:solid;border-color:#72e4bf;background:#14302a;outline:none;box-shadow:0 0 0 2px #72e4bf33}
 .terminal-fix>span{color:#7fb3a0;font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}

@@ -108,3 +108,22 @@ test('grep finds lines in project files without touching state',()=>{
  assert.match(runCommand(s,'grep h1 missing.html').output,/No such file/);
  assert.ok(terminalCompletions(s,'grep -n h1 ind').includes('grep -n h1 index.html'));
 });
+
+test('editor statuses change language without translating paths, shell output or stored history',()=>{
+ const s=createGame(),path='/home/dev/한국어 Opening 友達.py',cmd='code "'+path+'"';
+ s.machines.local.files[path]='print(1)';
+ const r=runCommand(s,cmd);
+ assert.equal(r.output,'Opening '+path);
+ for(const [lang,label] of Object.entries({ko:'파일 열기 · ',en:'Opening ',ja:'ファイルを開きました · ',zh:'已打开文件 · '}) as [Parameters<typeof translateTerminalOutput>[2],string][]){
+  assert.equal(translateTerminalOutput(cmd,r.output,lang),label+path);
+  assert.equal(translateTerminalOutput('echo Opening '+path,r.output,lang),r.output);
+  assert.ok(translateTerminalOutput(cmd,'code: file not found: '+path,lang).endsWith(path));
+  if(lang!=='en'){
+   assert.ok(!translateTerminalOutput('code','Usage: code <existing-file>',lang).includes('Usage:'));
+   const msg='code: local workstation files only. exit to return to your local files.';
+   assert.match(translateTerminalOutput(cmd,msg,lang),/exit/);
+   assert.notEqual(translateTerminalOutput(cmd,msg,lang),msg);
+  }
+ }
+ assert.equal(r.state.history.at(-1)!.output,'Opening '+path);
+});

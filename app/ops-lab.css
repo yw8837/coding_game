@@ -147,6 +147,13 @@
 .ops-teaser code{min-width:0;overflow-wrap:anywhere;color:var(--ops-accent);font-size:12px}
 .ops-missed{margin:8px 10px 3px;border:1px solid #765936;background:#0c1825;border-radius:8px;overflow:hidden}
 .ops-missed h4{margin:0;padding:7px 12px;color:var(--ops-amber);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.ops-repair-row{display:flex;align-items:center;gap:0 10px;flex-wrap:wrap;background:#0c1825}
+.ops-repair-row .ops-difference{flex:1 1 270px;min-width:0}
+.ops-fix-file{display:inline-flex;align-items:center;gap:7px;min-height:36px;max-width:calc(100% - 24px);padding:6px 10px;margin:0 12px 10px;border:1px solid #b88d55;border-radius:6px;background:#382d23;color:#ffdea6;font-size:12px;overflow-wrap:anywhere}
+.ops-fix-file svg{flex-shrink:0}
+.ops-fix-file:hover{background:#523d27;border-color:var(--ops-amber)}
+.ops-original-label{display:flex;gap:6px;align-items:center;margin:10px 12px 4px;font-size:12px;line-height:1.4;color:var(--ops-mint)}
+.ops-original-label+.ops-stage{margin-top:4px}
 .ops-missed .ops-scene-error{margin:0 12px 10px;overflow-wrap:anywhere}
 .ops-difference{display:grid;gap:7px;margin:0;padding:0 12px 12px;background:#0c1825}
 .ops-difference>div{display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap;color:var(--ops-amber)}

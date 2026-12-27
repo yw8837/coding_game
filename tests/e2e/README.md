@@ -11,6 +11,11 @@ a delivery cannot pay twice. It also submits two partial fixes per language
 that pass the first dataset but miss a later case. Both must show the mismatch
 without unlocking replays or earning a reward. The notice must disappear as
 soon as a new edit invalidates it.
+The same route queues all ten runs from the editor with the button and
+Ctrl+Enter. It checks that a draft can be kept or explicitly replaced,
+read-only source data cannot run, Tab completion can be undone and
+insertion alone leaves history, payment and game state unchanged. A missed
+case opens the correct file with both values pinned until the next run.
 The report is `output/coach-qa/ops-report.json`.
 Use `CODESHIFT_OPS_SIZE=1024x600` to reproduce the small-window CI run.
 
