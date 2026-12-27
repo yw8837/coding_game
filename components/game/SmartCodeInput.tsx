@@ -8,7 +8,7 @@ import {EditorHistory,previousSelection,type Edit,type EditStatus} from '@/lib/g
 import {isKeystrokeKey} from '@/lib/game/audio-feedback';
 import {playGameFeedback} from './useGameFeedback';
 
-type SmartCodeHandle={complete:()=>void;select:(start:number,end:number,preventScroll?:boolean)=>void;replace:(text:string)=>void;undo:()=>void;redo:()=>void};
+type SmartCodeHandle={complete:()=>void;select:(start:number,end:number,options?:{preventScroll?:boolean;linesAbove?:number})=>void;replace:(text:string)=>void;undo:()=>void;redo:()=>void};
 
 export function useCodeControls(){
  const ref=useRef<SmartCodeHandle>(null);
@@ -105,7 +105,7 @@ export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScr
  const accept=(c:Completion)=>edit({text:value.slice(0,c.start)+c.text+value.slice(c.end),start:c.start+c.text.length,end:c.start+c.text.length});
  useImperativeHandle(controls.ref,()=>({
   undo,redo,complete,replace:text=>edit({text,start:0,end:0}),
-  select:(start,end,preventScroll=false)=>{
+  select:(start,end,{preventScroll=false,linesAbove=4}={})=>{
    setOptions([]);
    const el=field.current;
    if(!el)return;
@@ -116,7 +116,7 @@ export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScr
    const height=parseFloat(style.lineHeight)||24;
    const padding=parseFloat(style.paddingTop)||0;
    const line=value.slice(0,start).split('\n').length-1;
-   const above=Math.max(0,Math.min(4,Math.floor((el.clientHeight-height)*0.63/height)));
+   const above=Math.max(0,Math.min(linesAbove,Math.floor((el.clientHeight-height)*0.63/height)));
    el.scrollTop=Math.max(0,padding+(line-above)*height-2);
    el.dispatchEvent(new Event("scroll",{bubbles:true}));
   },

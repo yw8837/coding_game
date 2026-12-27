@@ -628,10 +628,11 @@ def fresh_game(browser, locale):
     return c, p, errors
 
 
-def check_short_window(p, lang):
+def check_short_window(p, lang, *, laptop=False):
     """Check visibility before Playwright's click can scroll a missing action into view."""
     wide = lang in ('ja', 'en')
-    p.set_viewport_size({'width': 844 if wide else 320, 'height': 390 if wide else 568})
+    p.set_viewport_size({'width':1024,'height':600} if laptop else
+                        {'width':844 if wide else 320,'height':390 if wide else 568})
     get = p.get_by_test_id
     click(p, 'title-settings')
     p.get_by_role('combobox', name='Language').select_option(lang)
@@ -654,8 +655,32 @@ def check_short_window(p, lang):
     visible('coach-inspect-menu')
     click(p, 'coach-inspect-menu')
     target = p.locator('.coach-code-lines [data-target="true"]')
+    expect(get('menu-fit')).to_have_attribute('aria-busy', 'false')
     expect(target).to_be_in_viewport(ratio=.98)
     visible('coach-hint-toggle')
+    if laptop:
+        # No scroll_into_view before measuring: the whole point is that the
+        # phone, saved-file error and editable line appear together on arrival.
+        expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=.98)
+        visible('coach-goal')
+        visible('coach-phone-fit')
+        expect(source(p)).to_be_focused()
+        p.keyboard.insert_text('360px')
+        source(p).press('Control+s')
+        click(p,'coach-source-test')
+        feedback = get('coach-check-feedback')
+        expect(feedback.locator('li').first).to_be_in_viewport(ratio=.98)
+        expect(get('menu-fit-edge')).to_contain_text('24 + 360 = 384px')
+        expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=.98)
+        visible('coach-goal')
+        visible('coach-phone-fit')
+        visible('coach-revisit-1')
+        expect(target).to_be_in_viewport(ratio=.98)
+        click(p,'coach-revisit-1')
+        expect(source(p)).to_be_focused()
+        assert source(p).evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)')=='360px'
+        assert not state(p)['completed']
+        return
     click(p, 'coach-hint-toggle')
     visible('coach-hint-toggle')
     expect(get('coach-hint')).to_be_visible()
@@ -864,6 +889,10 @@ with sync_playwright() as pw:
             c, p, errors = fresh_game(b, locale)
             check_short_window(p, lang)
             assert not errors, (lang, 'short window', errors)
+            c.close()
+            c, p, errors = fresh_game(b, locale)
+            check_short_window(p, lang, laptop=True)
+            assert not errors, (lang, 'small laptop', errors)
             c.close()
             c, p, errors = fresh_game(b, locale)
             check_terminal_setup(p, lang)

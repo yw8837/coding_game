@@ -81,7 +81,14 @@
 .cafe-coach:has(.coach-source-editor) .coach-heading h1 { font-size:20px; margin-top:3px; }
 .cafe-coach:has(.coach-source-editor) .coach-goal { margin:0 auto 10px; padding:8px 12px; line-height:1.5; }
 .cafe-coach:has(.coach-source-editor) .coach-client-brief { margin-bottom:9px; }
-.cafe-coach .coach-action:has(.coach-source-editor) .coach-check-feedback { margin:0 0 8px; padding:8px 10px; background:#322e2c; border:1px solid #966e48; border-radius:5px; list-style:none; line-height:1.45; }
+.cafe-coach .coach-layout:has(.coach-source-editor) .coach-check-feedback { margin:0 0 8px; padding:8px 10px; background:#322e2c; border:1px solid #966e48; border-radius:5px; list-style:none; line-height:1.45; }
+.coach-layout > .coach-check-feedback { order:-2; min-width:0; }
+@container (min-width:660px) {
+  .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(> .coach-check-feedback) { grid-template-rows:auto 1fr; row-gap:0; }
+  .coach-layout > .coach-check-feedback { grid-area:1 / 1; }
+  .coach-layout > .coach-check-feedback ~ .coach-play { grid-area:2 / 1; }
+  .coach-layout > .coach-check-feedback ~ .coach-action { grid-area:1 / 2 / 3; }
+}
 .cafe-coach .coach-ship-summary summary { cursor:pointer; color:#b5dafd; margin-top:8px; }
 .cafe-coach .coach-action .coach-retry { color:#ffcc93; }
 .coach-source-editor .coach-file-state[data-dirty="true"] { color:#ffe1a9; }
@@ -99,7 +106,7 @@
  line-height:1.4;
  margin-bottom:3px;
 }
-.cafe-coach .coach-action:has(.coach-source-editor) .coach-check-feedback[data-drafting=true] {
+.cafe-coach .coach-layout:has(.coach-source-editor) .coach-check-feedback[data-drafting=true] {
  background:#192d40;
  border-color:#4b6984;
 }
@@ -124,6 +131,8 @@
 }
 .cafe-coach .coach-order-pages button:is(:hover,:focus-visible) { background:#ffffff21; border-color:currentColor; }
 .cafe-coach .coach-check-feedback li+li { margin-top:8px; }
+.cafe-coach .coach-layout > .coach-check-feedback li+li { margin-top:4px; }
+.coach-layout > .coach-check-feedback ~ .coach-play .coach-character p { line-height:1.5; }
 .cafe-coach .coach-check-feedback summary { cursor:pointer; }
 .cafe-coach .coach-revisit {
   display:inline-flex; align-items:center; gap:4px; vertical-align:middle; min-height:26px; padding:2px 7px;
