@@ -42,24 +42,79 @@
 .toolbar :global(.editor-utility) { padding-block: 4px; background: #172735; border-color: #2a3e4d; }
 .workspace:global(.editor-main) > :global(.check-panel) { min-height: 110px; max-height: 142px; flex: 0 1 142px; }
 .workspace > :global(.check-panel) > header { padding-block: 9px; }
+.workspace > :global(.check-panel) > header:has(.repair) { padding-block: 4px; }
+.repair {
+ display: inline-flex;
+ align-items: center;
+ min-height: 28px;
+ padding: 2px 8px;
+ border: 1px solid #846b43;
+ border-radius: 4px;
+ background: #362d20;
+ color: #ffdf9d;
+ font: 600 12px/1.35 var(--mono);
+ white-space: nowrap;
+}
+.repair:hover { background: #4a3923; }
+.repair:focus-visible { outline: 2px solid #ffda89; outline-offset: 1px; }
+.workspace :global(.check-result:not(.passed) small) { color: #adc4d2; }
+.workspace :global(.check-result) > div > span { text-wrap: balance; }
+.workspace :global(.check-result) > div > span:lang(ko) { word-break: keep-all; }
 @container project-editor (max-width: 870px) {
  .toolbar :global(.editor-utility) > span { display: none; }
-}
-@container project-editor (max-height: 525px) {
- .workspace > :global(.editor-breadcrumb) { display: none; }
- .workspace:global(.editor-main) > :global(.editor-actions) { padding-block: 5px; }
- .workspace > :global(.check-panel) > header { padding-block: 5px; }
 }
 @container project-editor (max-width: 575px) {
  .workspace:global(.editor-main) > :global(.editor-actions) > span { display: none; }
  .toolbar :global(.editor-utility) { flex: 1 1 auto; }
 }
+@container project-editor (max-width: 440px) {
+ .workspace > :global(.check-panel) > header:has(.repair) {
+  padding: 3px 8px;
+  gap: 5px;
+ }
+ .workspace > :global(.check-panel) > header:has(.repair) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+ }
+ .repair { margin-inline-start: auto; }
+ .workspace :global(.check-result) { padding: 5px 8px; }
+ .workspace :global(.check-result) > div { gap: 2px; }
+ .workspace :global(.check-result span), .workspace :global(.check-result small) { line-height: 1.4; }
+}
+@container project-editor (max-width: 440px) and (min-height: 540px) {
+ .workspace:global(.editor-main) > :global(.check-panel) { flex-basis: 158px; max-height: 158px; }
+}
+/* Keep the current edit and first test diagnosis together when zoomed. */
+@container project-editor (max-height: 525px) {
+ .workspace > :global(.editor-breadcrumb) { display: none; }
+ .workspace:global(.editor-main) > :global(.code-surface) { min-height: 87px; }
+ .workspace:global(.editor-main) > :global(.editor-actions) { padding-block: 3px; }
+ .workspace > :global(.check-panel) > header { padding-block: 5px; }
+ .workspace :global(.check-result) { padding-block: 4px; }
+ .guide.guide { padding-block: 4px; gap: 5px; }
+ .note { min-height: 0; line-height: 16px; }
+}
 @container project-editor (max-height: 450px) {
- .workspace:global(.editor-main) > :global(.code-surface) { min-height: 125px; }
  .workspace:global(.editor-main) > :global(.check-panel) { min-height: 100px; }
- .workspace :global(.check-result) { padding-block: 5px; }
- .guide.guide { padding-block: 4px; }
- .note { min-height: 44px; }
+}
+@container project-editor (max-height: 350px) {
+ .guide.guide { padding-block: 3px; }
+ .guide.guide button { min-height: 32px; padding-block: 4px; }
+}
+@container project-editor (max-width: 440px) and (max-height: 525px) {
+ .toolbar :global(.editor-file-tab) { min-height: 28px; }
+ .toolbar :global(.editor-utility) { gap: 3px; padding: 3px 5px; }
+ .toolbar :global(.editor-utility) button { padding-inline: 5px; }
+ .guide.guide { padding-inline: 6px; }
+ .guide.guide button { min-height: 30px; padding-block: 3px; }
+ .workspace:global(.editor-main) > :global(.check-panel) { flex-basis: 139px; max-height: 139px; }
+ .workspace > :global(.check-panel) > header { padding: 3px 6px; }
+ .workspace :global(.check-panel) .repair { padding-inline: 4px; }
+ .workspace :global(.check-panel) svg { display: none; }
+ .workspace :global(.check-result) span { font-size: 12px; }
 }
 .workspace > :global(.editor-actions) > button:focus {
  outline: 2px solid #ffda89;
@@ -79,5 +134,10 @@
  .explorer > button:global(.selected) { padding-inline-start: 6px; }
 }
 @container editor-files (max-width: 128px) {
- .explorer > button > svg { display: none; }
+ .explorer > button > svg, .explorer > header .changes svg { display: none; }
+ .explorer > header { padding-inline: 6px; letter-spacing: 0; }
+ .explorer > header .changes { display: inline-flex; }
+ .explorer:global(.file-explorer) > button { padding-inline: 3px; gap: 3px; }
+ .explorer:global(.file-explorer) > button:global(.selected) { padding-inline-start: 1px; }
+ .explorer:global(.file-explorer) > button > span { white-space: normal; overflow-wrap: anywhere; }
 }

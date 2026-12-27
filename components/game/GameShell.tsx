@@ -208,7 +208,7 @@ export default function GameShell({edition='full',initialTitleLanguage}:{edition
  const onNavigate=useCallback((address:string)=>{setUrl(address);onOpen('browser');},[onOpen]);
  const queueCommand=useCallback((command:string)=>{setQueued(command);onOpen('terminal');},[onOpen]);
  const onRequest=useCallback((method:string,address:string,body:string)=>{const result=apiRequest(current.current,method,address,body);update(result.state);return {status:result.status,data:result.data};},[update]);
- const runTests=useCallback(async(s:GameState=current.current,source:'coach'|'workspace'='workspace')=>{
+ const runTests=useCallback(async(s:GameState=current.current,source:'coach'|'editor'|'workspace'='workspace')=>{
   if(checking.current)return;
   if(s.repo&&!editionAllowsProject(edition,s.repo.root)){toast(demoLockedMessage(getLanguage()));return;}
   if(!s.repo){toast('먼저 CatHub 저장소를 복제해 주세요.');return;}
@@ -223,8 +223,10 @@ export default function GameShell({edition='full',initialTitleLanguage}:{edition
    const before=current.current,next=act(before,{type:'test-result',hash,checks:s.mission===0?result.slice(0,3):result,designChoice:design?.id,designPassed:!!design&&!!layout?.every(c=>c.passed)},edition);
    const progress=showProgress(before,next),passed=result.every(c=>c.passed);
    feedback(passed?(progress?'success':'click'):'retry');
-   // Both workspaces show the passing result. A second toast can cover the delivery receipt.
-   const inline=!design&&next.tests?.hash===hash&&(source==='coach'||passed);
+   // Don't cover the editor's first failed check with a generic retry toast.
+   // Other entry points and bonus-only results still need their own feedback.
+   const failedInEditor=source==='editor'&&next.tests?.checks.some(check=>!check.passed);
+   const inline=next.tests?.hash===hash&&(failedInEditor||(!design&&(source==='coach'||passed)));
    update(next,inline?'inline':'toast');
    celebrate(before,next);
   }finally{checking.current=false;setTesting(false);}
@@ -258,7 +260,7 @@ export default function GameShell({edition='full',initialTitleLanguage}:{edition
  case 'server':return <ServerView {...props}/>;
  case 'api':return <ApiView {...props}/>;
  case 'browser':return <BrowserView {...props} url={url}/>;
- case 'editor':return <EditorView {...props}/>;
+ case 'editor':return <EditorView {...props} onTest={()=>void runTests(current.current,'editor')}/>;
  case 'terminal':return <TerminalView {...props} queued={queued} onQueued={()=>setQueued('')}/>;
  case 'missions':return <MissionsView {...props}/>;
  case 'messages':return <MessagesView {...props}/>;

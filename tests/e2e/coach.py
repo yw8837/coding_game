@@ -869,6 +869,41 @@ def check_terminal_setup(p, lang):
     assert not finish.get('tests')
 
 
+def assert_failed_edit_visible(field):
+    # Scroll position alone doesn't ensure the painted code or the gutter followed.
+    check = field.evaluate("""el => {
+        const box = el.getBoundingClientRect(), editor = el.closest('.code-surface');
+        const line = Array.from(editor.querySelectorAll('.code-line')).find(
+            row => row.textContent.includes('width: 360px'));
+        const value = line.querySelector('.syntax-number').getBoundingClientRect();
+        const offsets = [el, editor.querySelector('pre'), editor.querySelector('.line-numbers')]
+            .map(node => node.scrollTop);
+        return {
+            visible: value.top >= box.top - 1 && value.bottom <= box.bottom + 1 &&
+                document.elementFromPoint(value.x + value.width / 2, value.y + value.height / 2) === el,
+            aligned: Math.max(...offsets) - Math.min(...offsets) <= 1,
+            offsets
+        };
+    }""")
+    assert check['visible'] and check['aligned'], check
+
+
+def assert_readable_check(detail):
+    # In-viewport alone misses a toast over the line the player needs to read.
+    expect(detail).to_be_in_viewport(ratio=0.95)
+    exposed = detail.evaluate("""el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = Array.from(range.getClientRects()).filter(r => r.width && r.height);
+        const panel = el.closest('.check-panel').getBoundingClientRect();
+        return lines.length > 0 && lines.every(line =>
+            line.top >= panel.top - 1 && line.bottom <= panel.bottom + 1 &&
+            [.1, .5, .9].every(fraction => el.contains(document.elementFromPoint(
+                line.left + line.width * fraction, line.top + line.height / 2))));
+    }""")
+    assert exposed, ('First failure is covered or clipped', detail.inner_text())
+
+
 def check_direct_menu(p, lang):
     """Reproduce the 360px mistake in Direct Work, then fix it without accepting an answer."""
     initial = state(p)
@@ -949,6 +984,24 @@ def check_direct_menu(p, lang):
     expect(first.locator('small')).to_be_in_viewport(ratio=0.95)
     check_labels()
     p.screenshot(path=str(out / f'{lang}-direct-wrong.png'), animations='disabled')
+    assert_readable_check(first.locator('small'))
+    jump = app.get_by_test_id('editor-locate-failure')
+    expect(jump).to_contain_text('style.css')
+    expect(jump).to_be_in_viewport(ratio=.99)
+    desktop_size = p.viewport_size
+    p.set_viewport_size({'width':390, 'height':844})
+    expect(p.locator('.pc-compact-quest')).to_be_visible()
+    expect(jump).to_be_in_viewport(ratio=.99)
+    assert_readable_check(first.locator('small'))
+    p.screenshot(path=str(out / f'{lang}-direct-wrong-compact.png'), animations='disabled')
+    assert_failed_edit_visible(field)
+    assert sign_label.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), lang
+    p.set_viewport_size({'width':854, 'height':480})
+    p.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+    assert_failed_edit_visible(field)
+    assert_readable_check(first.locator('small'))
+    p.set_viewport_size(desktop_size)
+    expect(go).to_be_visible()
     assert state(p)['credits'] == initial['credits'] and not state(p)['completed']
     assert abs(field.bounding_box()['y'] - top) <= 1
     tabs.filter(has_text='index.html').click()
@@ -959,7 +1012,16 @@ def check_direct_menu(p, lang):
     assert selected() == '360px'
     assert state(p)['tests'] == failed and not state(p)['completed']
     assert 'width: 360px' in field.input_value()
+    # The inline route and the quest work independently and preserve the edit.
+    tabs.filter(has_text='index.html').click()
+    expect(field).to_have_value(re.compile(heading))
+    jump.focus()
+    jump.press('Enter')
+    expect(app.locator('.editor-file-tab')).to_contain_text('style.css')
+    assert selected() == '360px'
+    assert state(p)['tests'] == failed and not state(p)['completed']
     assert save_replacement('min(100%, 1000px)') == '360px'
+    expect(jump).to_have_count(0)
     expect(panel).not_to_contain_text('384px')
     expect(panel).to_have_attribute('data-fit', 'ready')
     # Our working CSS is different from the starter solution. Focus only, never auto-test.
@@ -973,6 +1035,7 @@ def check_direct_menu(p, lang):
     run.press('Enter')
     p.wait_for_function("() => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).tests?.checks.every(c => c.passed)")
     expect(app.locator('.check-result.passed')).to_have_count(len(checks))
+    expect(jump).to_have_count(0)
     expect(panel).to_have_attribute('data-fit', 'passed')
     assert abs(field.bounding_box()['y'] - top) <= 1
     check_labels()

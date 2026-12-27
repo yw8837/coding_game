@@ -55,13 +55,14 @@ export function HistoryButtons({controls,className,disabled=false}:{controls:Con
 
 type Props={
  controls:Controls;file:string;value:string;onChange:(value:string)=>void;
+ keepLineOnResize?:boolean;
  onSave?:()=>void;onTest:()=>void;onScroll:(event:UIEvent<HTMLTextAreaElement>)=>void;
 };
 function selectionOf(el:HTMLTextAreaElement):Edit{
  return {text:el.value,start:el.selectionStart,end:el.selectionEnd};
 }
 
-export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScroll}:Props){
+export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScroll,keepLineOnResize}:Props){
  const field=useRef<HTMLTextAreaElement>(null),history=useRef(new EditorHistory());
  const composing=useRef(false),compositionId=useRef(0);
  const before=useRef<Edit|null>(null),caret=useRef<Edit|null>(null);
@@ -78,6 +79,31 @@ export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScr
   el.addEventListener('beforeinput',capture);
   return ()=>{el.removeEventListener('beforeinput',capture);before.current=null;composing.current=false;};
  },[file]);
+
+ // The desktop editor shows one file line per row. When the window shrinks,
+ // keep a visible caret in view without undoing a player's manual scroll.
+ useLayoutEffect(()=>{
+  const el=field.current;
+  if(!el||!keepLineOnResize)return;
+  let previous=el.clientHeight;
+  const observer=new ResizeObserver(()=>{
+   const height=el.clientHeight,was=previous;
+   previous=height;
+   if(!height||height>=was)return;
+   const style=getComputedStyle(el);
+   if(style.whiteSpace!=='pre')return;
+   const rowHeight=parseFloat(style.lineHeight);
+   const offset=el.selectionDirection==='backward'?el.selectionStart:el.selectionEnd;
+   const row=selectionRow(el,offset,style,rowHeight);
+   const top=parseFloat(style.paddingTop)+row*rowHeight-el.scrollTop;
+   const bottom=top+rowHeight;
+   if(top>=-1&&bottom<=was+1&&bottom>height){
+    el.scrollTop+=bottom-height+Math.min(8,Math.max(0,height-rowHeight));
+   }
+  });
+  observer.observe(el);
+  return ()=>observer.disconnect();
+ },[file,keepLineOnResize]);
 
  // Commit after the controlled textarea reflects the accepted file. A rejected
  // paste or a tab change must never move the caret into a different draft.

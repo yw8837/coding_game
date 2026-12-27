@@ -10,6 +10,7 @@ import {projectFiles,dirtyFiles,sourceHash,missionStarter} from '@/lib/game/engi
 import {HistoryButtons,SmartCodeInput,useCodeControls} from './SmartCodeInput';
 import {displayMissionCheck} from '@/lib/game/check-feedback';
 import {currentTask,taskSelection} from '@/lib/game/workflow';
+import {editorDestination} from '@/lib/game/quest-guidance';
 import {MISSIONS,DEMO_FILE_NAMES} from '@/lib/game/content';
 import type {GameProps} from './types';
 import {VirtualFileEditor} from './VirtualFileEditor';
@@ -70,6 +71,12 @@ function ProjectEditorView(props:GameProps){
   .map((check,index)=>({...displayMissionCheck(check,state.mission,index),index}))
   .sort((a,b)=>Number(a.passed)-Number(b.passed)):[];
  const passed=!stale&&checks.length===MISSIONS[state.mission].checkNames.length&&checks.every(c=>c.passed);
+ // Match the quest's current destination. Don't expose later discovery tasks
+ // or point a player back to a failure after their code has changed.
+ const target=props.menuQuest??task;
+ const repairFile=!props.guided&&!stale&&checks.some(check=>!check.passed)
+  &&editorDestination(target)==='source'?target.file:undefined;
+ const repairLabel=localizedCopy('수정할 위치로 이동','Go to the line to edit','修正箇所へ移動','前往需要修改的位置')[lang];
  return localizeUI(<div className="editor-app">
   <aside className={'file-explorer '+styles.explorer}>
    <header>EXPLORER {count>0&&<span className={styles.changes} title={modified} aria-label={modified} data-no-translate>
@@ -112,7 +119,7 @@ function ProjectEditorView(props:GameProps){
     <div className="line-numbers" ref={numbers} aria-hidden="true">{lines.map((_,i)=><div key={i}>{i+1}</div>)}</div>
     <div className="code-input-wrap">
      <pre ref={pre} aria-hidden="true">{lines.map((l,i)=><span className="code-line" key={i}>{highlighted(l)}{'\n'}</span>)}</pre>
-     <SmartCodeInput controls={smart} file={file} value={content} onChange={value=>onAction({type:'edit',path:file,content:value})}
+     <SmartCodeInput keepLineOnResize controls={smart} file={file} value={content} onChange={value=>onAction({type:'edit',path:file,content:value})}
       onTest={onTest} onScroll={e=>{
        if(pre.current){pre.current.scrollTop=e.currentTarget.scrollTop;pre.current.scrollLeft=e.currentTarget.scrollLeft;}
        if(numbers.current)numbers.current.scrollTop=e.currentTarget.scrollTop;
@@ -128,7 +135,12 @@ function ProjectEditorView(props:GameProps){
    </div>
    <div className="check-panel" ref={checkPanel}>
     <header><Braces size={16}/><b>의뢰 검사</b>
-     {checks.length>0&&<span className={passed?'mint-text':'amber-text'}>{stale?'수정됨 · 다시 검사 필요':passed?'모든 항목 통과':'수정할 항목 있음'}</span>}
+     <span role="status" className={passed?'mint-text':'amber-text'}>
+      {checks.length>0&&(stale?'수정됨 · 다시 검사 필요':passed?'모든 항목 통과':'수정할 항목 있음')}
+     </span>
+     {repairFile&&<button type="button" className={styles.repair} data-testid="editor-locate-failure"
+      data-no-translate aria-label={repairFile+' · '+repairLabel} title={repairLabel}
+      onClick={props.onFollow}>{repairFile} ↗</button>}
     </header>
     {checks.length?checks.map(c=>
      <div className={'check-result '+(c.passed&&!stale?'passed':'')} key={c.index} data-check-index={c.index}>
