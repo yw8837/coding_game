@@ -107,6 +107,18 @@
 @media(prefers-reduced-motion:reduce){.pc-flyout{animation:none}.pc-snap-preview{transition:none}}
 @media(prefers-reduced-transparency:reduce){.pc-flyout{background:#172737;backdrop-filter:none}}
 
+/* Fit whole icons between Start and the tray. Keep native horizontal
+   scrolling for an overflow of open windows, including keyboard navigation. */
+@media (max-width: 759px) {
+ .pc-shell .pc-task-apps {
+  padding-inline: 0;
+  max-width: max(35px, calc(round(down, 100% + 2px, 37px) - 2px));
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+ }
+ .pc-shell .pc-task-apps > button { scroll-snap-align: start; }
+}
+
 /* A short desktop still needs room to work. Keep the task, destination and
    help together. A long, expanded instruction scrolls within the ribbon. */
 @media (max-width: 1000px) {
@@ -117,6 +129,9 @@
  .pc-shell .pc-compact-quest .quest-current[data-guided=false] > small,
  .pc-shell .pc-compact-quest .task-instruction > small { display: none; }
  .pc-shell .pc-compact-quest .quest-current strong { min-width: 0; overflow-wrap: anywhere; }
+ .pc-shell .pc-compact-quest .quest-current .quest-goal {
+  flex-basis: 100%; margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere;
+ }
  .pc-shell .pc-compact-quest .quest-target { margin: 0 !important; max-width: 100%; overflow-wrap: anywhere; }
  .pc-shell .pc-compact-quest .quest-help { min-width: 0; overflow-wrap: anywhere; }
  .pc-shell .pc-compact-quest .quest-current .quest-help:not([open]) { margin-left: auto; }

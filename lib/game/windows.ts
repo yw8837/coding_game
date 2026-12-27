@@ -42,8 +42,8 @@ export function windowRect(w:WindowState,b:Bounds):Rect{
 export function openWindow(list:WindowState[],id:string,b:Bounds):WindowState[]{
  const existing=list.find(w=>w.id===id),offset=(list.length%5)*25;
  // Leave the taskbar and pinned quest available. Only the first open chooses
- // a layout, so restoring or tiling the repair desk stays under player control.
- const useStage=id==='repair'&&(b.height<740||b.width<900);
+ // a layout, so restoring or tiling either workspace stays under player control.
+ const useStage=(id==='repair'||id==='career')&&(b.height<740||b.width<900);
  const fresh:WindowState={id,minimized:false,mode:useStage?'maximized':'normal',...fitWindow({x:90+offset,y:26+offset,width:Math.max(700,b.width*.84),height:Math.max(520,b.height*.88)},b)};
  return [...list.filter(w=>w.id!==id),existing?{...existing,minimized:false,closed:false}:fresh];
 }

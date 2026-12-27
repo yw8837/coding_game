@@ -1,6 +1,7 @@
 import {resolvePath,tokenize,type GameState} from './engine.ts';
 import {commandCompletions} from './input-tools.ts';
 import {KNOWN_COMMANDS} from './terminal-suggest.ts';
+import {terminalPathArgument} from './terminal-shell.ts';
 
 export function visibleTerminalHistory(history:GameState['history']):GameState['history']{
  const clear=history.findLastIndex(h=>{if(h.error)return false;try{const args=tokenize(h.command);return args.length===1&&args[0]==='clear';}catch{return false;}});
@@ -28,8 +29,7 @@ export function terminalCompletions(state:GameState,input:string):string[]{
   if(!path.startsWith(root)||path===folder)continue;
   const rest=path.slice(root.length);if(rest.includes('/')||!rest.startsWith(fragment))continue;
   const value=base+rest+(machine.dirs.includes(path)?'/':'');
-  const quoted=/[\s'"\\<>|&;$`]/.test(value)?"'"+value.replace(/'/g,"'\\''")+"'":value;
-  const suggestion=prefix+quoted;if(suggestion!==input)candidates.push(suggestion);
+  const suggestion=prefix+terminalPathArgument(value);if(suggestion!==input)candidates.push(suggestion);
  }
  return [...new Set(candidates)].slice(0,12);
 }

@@ -1,7 +1,8 @@
 import {localizedCopy} from './zh.ts';
 import {HOME} from './content.ts';
-import {guidedSetupCommand,setupReadiness} from './setup.ts';
-import type {GameState} from './engine.ts';
+import {changeDirectory,guidedSetupCommand,setupReadiness} from './setup.ts';
+import {tokenize,type GameState} from './engine.ts';
+import {terminalPathArgument} from './terminal-shell.ts';
 import type {CoachStage} from './coach.ts';
 import type {Localized} from './career-content.ts';
 
@@ -11,7 +12,7 @@ export type CoachCommand={command:string;concept:CoachConcept;lesson:Localized};
 
 export const SETUP_GOALS:Record<CoachConcept,Localized>={
  exit:localizedCopy('카페 파일은 내 PC에서 준비해야 해요. 접속 중인 서버에서 내 작업공간으로 돌아오세요.','The café files belong on your PC. Return there from the connected server.','カフェの準備は自分のPCで行います。接続先のサーバーから戻りましょう。','咖啡馆的文件需要放在自己的电脑上。从服务器返回本机。'),
- cd:localizedCopy('작업 위치를 옮기세요. 터미널 프롬프트에서 현재 폴더를 확인할 수 있어요.','Change your working folder. The prompt shows where you are now.','作業フォルダーを移りましょう。プロンプトで現在地を確認できます。','切换工作目录。提示符会显示你当前所在的位置。'),
+ cd:localizedCopy('cd로 작업 폴더를 바꿔요. 폴더 이름을 몇 글자 쓰고 Tab으로 완성해 보세요.','Use cd to change folders. Type the first few letters of the folder name, then press Tab.','cd で作業フォルダーを移動します。フォルダー名を数文字入力し、Tab で補完できます。','用 cd 切换工作目录。输入文件夹名称的前几个字母，按 Tab 补全。'),
  clone:localizedCopy('지우가 CatHub에 올린 menu-site를 내 PC로 가져오세요. 복사되면 새 폴더가 보여요.','Bring Jiwoo’s menu-site project from CatHub onto your PC. Look for a new folder afterwards.','ジウがCatHubに置いたmenu-siteを自分のPCに取り込みましょう。終わると新しいフォルダーが見えます。','把智友的 menu-site 项目从 CatHub 复制到自己的电脑上，再检查新出现的文件夹。'),
  'apt-update':localizedCopy('설치 관리자가 최신 프로그램 목록을 갖도록 새로 받아 오세요.','Refresh the package manager’s list of available software.','パッケージ管理ツールで入手できるソフトの一覧を更新しましょう。','刷新软件包管理器的可用软件列表。'),
  'apt-install':localizedCopy('이 PC에서 카페 사이트를 실행하려면 Node.js와 npm이 필요해요. 빠진 도구를 설치하세요.','The café site needs Node.js and npm on this PC. Install the missing tools.','カフェのサイトにはNode.jsとnpmが必要です。足りないツールをインストールしましょう。','咖啡馆网站需要 Node.js 和 npm。安装缺少的工具。'),
@@ -44,11 +45,15 @@ export function coachConcept(command:string):CoachConcept{
 
 /** 사람이 실제로 칠 만한 짧은 경로로 바꾼다: 홈에서는 `cd menu-site`, 그 밖에서는 `cd ~/menu-site`. */
 export function friendlyCommand(state:GameState,command:string):string{
- const match=/^cd "(.+)"$/.exec(command);if(!match)return command;
- const target=match[1],cwd=state.machines[state.machine].cwd;
+ if(!command.startsWith('cd "'))return command;
+ const target=tokenize(command)[1],cwd=state.machines[state.machine].cwd;
  if(target===HOME)return 'cd ~';
- if(/\s/.test(target))return command;
- if(target.startsWith(cwd+'/'))return 'cd '+target.slice(cwd==='/'?1:cwd.length+1);
+ if(terminalPathArgument(target)!==target)return command;
+ const prefix=cwd==='/'?'/':cwd+'/';
+ if(target.startsWith(prefix)){
+  const relative=target.slice(prefix.length);
+  return 'cd '+(relative==='~'||relative.startsWith('~/')?'./'+relative:terminalPathArgument(relative));
+ }
  if(target.startsWith(HOME+'/'))return 'cd ~/'+target.slice(HOME.length+1);
  return 'cd '+target;
 }
@@ -89,6 +94,6 @@ export function exploreCommands(state:GameState,stage:CoachStage):string[]{
  const list=stage==='inspect'?(state.mission===0?['ls','cat index.html']:['cat app.js']):[...(EXPLORE[stage]??[])];
  if(!list.length)return [];
  const local=stage==='menu'?[]:state.machine==='local'?[]:['exit'];
- const home=state.machine==='local'&&stage!=='menu'&&state.machines.local.cwd!==state.repo.root?[friendlyCommand(state,'cd "'+state.repo.root+'"')]:[];
+ const home=state.machine==='local'&&stage!=='menu'&&state.machines.local.cwd!==state.repo.root?[friendlyCommand(state,changeDirectory(state.repo.root))]:[];
  return [...local,...home,...list];
 }

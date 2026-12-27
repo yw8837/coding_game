@@ -1,5 +1,8 @@
 import {runCommand,isProjectServerRunning,type GameState} from './engine.ts';
 import {HOME,REPO_URL} from './content.ts';
+import {terminalPathArgument} from './terminal-shell.ts';
+
+export const changeDirectory=(path:string)=>'cd '+terminalPathArgument(path,true);
 
 export type SetupStep='copy'|'prepare'|'preview';
 
@@ -21,11 +24,11 @@ function nextSetupCommand(state:GameState,step:SetupStep):string|null{
  if(state.machine!=='local')return 'exit';
  if(step==='copy'){
   if(!local.tools.includes('git'))return local.updated?'sudo apt install git':'sudo apt update';
-  if(local.cwd!==HOME)return 'cd "'+HOME+'"';
+  if(local.cwd!==HOME)return changeDirectory(HOME);
   return 'git clone '+REPO_URL;
  }
  // Follow the folder printed by git clone, including a custom destination.
- if(local.cwd!==state.repo!.root)return 'cd "'+state.repo!.root+'"';
+ if(local.cwd!==state.repo!.root)return changeDirectory(state.repo!.root);
  if(step==='prepare'&&!ready.tools)return local.updated?'sudo apt install nodejs npm':'sudo apt update';
  if(step==='prepare')return 'npm install';
  // A different project may own port 5173. Stop that process before starting ours.

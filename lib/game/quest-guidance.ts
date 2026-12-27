@@ -1,7 +1,7 @@
 import {windowRect,type Bounds,type Rect,type WindowState} from './windows.ts';
 import {menuRepairTask,testFiles,type Task} from './workflow.ts';
 import type {MenuInspection} from './preview.ts';
-import type {GameState} from './engine.ts';
+import {tokenize,type GameState} from './engine.ts';
 import {localizedCopy as copy} from './zh.ts';
 import {nextCoachCommand,SETUP_GOALS} from './terminal-coach.ts';
 import type {Language} from './translations.ts';
@@ -29,7 +29,7 @@ export function terminalSetupTask(state:GameState,task:Task,visibleApps:readonly
  if(task.id!=='setup'||visibleApps.at(-1)!=='terminal')return task;
  const next=nextCoachCommand(state);
  if(!next)return task;
- const folder=next.concept==='cd'?next.command.slice(3).replace(/^"|"$/g,''):'';
+ const folder=next.concept==='cd'?tokenize(next.command)[1]:'';
  const tools=next.command.endsWith(' git')?'Git':'Node.js · npm';
  const titles={
   exit:copy('내 PC로 돌아가기','Return to your PC','自分のPCに戻る','返回本机'),

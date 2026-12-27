@@ -150,6 +150,11 @@
 
 .coach-play { min-width: 0; }
 .coach-character p { min-width: 0; overflow-wrap: anywhere; }
+.coach-heading h1 { text-wrap: balance; overflow-wrap: anywhere; }
+.cafe-coach :is(.coach-heading h1,.coach-goal,.coach-character p):lang(ko) {
+ word-break: keep-all;
+ overflow-wrap: anywhere;
+}
 .coach-character p:lang(ja), .coach-character p:lang(zh) { word-break: normal; }
 .coach-play .coach-phone { width: 372px; box-sizing: border-box; }
 .cafe-coach[data-opening=true] .coach-client-brief { margin-bottom: 16px; }

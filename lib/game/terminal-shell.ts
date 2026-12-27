@@ -2,6 +2,13 @@ import {removalArguments} from './terminal-remove.ts';
 
 export type TerminalInput={command:string;redirect:null|{append:boolean;target:string};stdin:null|string};
 
+/** Keep a game path in a single argument for both the lexer and redirection parser. */
+export function terminalPathArgument(path:string,alwaysQuote=false):string{
+ const operand=path.startsWith('-')?'./'+path:path;
+ if(!alwaysQuote&&!/[\s'"\\<>|&;$`]/.test(operand))return operand;
+ return '"'+operand.replace(/["\\$`]/g,character=>'\\'+character)+'"';
+}
+
 /** Recognize stdout file redirection and `sqlite3 db < file.sql`. Quoted/escaped operators stay data.
  * Reject the entire input before any simulated command can mutate state. */
 export function parseTerminalInput(input:string,tokenize:(input:string)=>string[]):TerminalInput{

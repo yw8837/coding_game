@@ -22,11 +22,17 @@ type QuestProps=GameProps&{visibleApps?:readonly string[];guide?:WorkGuide|null}
 type QuestTask=WindowTask&{cue?:string};
 function WorkDetails({task,detail}:{task:QuestTask;detail:string}){
  const lang=useLanguage();
+ if(task.exampleCommand)return <>
+  <p className="quest-goal" data-testid="setup-intent">{detail}</p>
+  <details key={task.exampleCommand} className="quest-help">
+   <summary>{localizedCopy('명령 예시 보기','Show an example command','コマンド例を見る','查看命令示例')[lang]}</summary>
+   <code data-no-translate data-testid="setup-example">{task.exampleCommand}</code>
+  </details>
+ </>;
  if(!detail)return null;
  return <details className="quest-help">
   <summary>{localizedCopy('작업 설명 보기','View task instructions','作業の説明を見る')[lang]}</summary>
   <p>{detail}</p>
-  {task.exampleCommand&&<code data-no-translate data-testid="setup-example">{task.exampleCommand}</code>}
   {task.command&&<><code>{task.command}</code><small>{localizedCopy('명령을 넣은 뒤 Enter로 실행하세요.','Insert the command, then press Enter to run.','コマンドを入れた後、Enterで実行してください。')[lang]}</small></>}
  </details>;
 }
@@ -181,7 +187,7 @@ export function QuestTracker(props:QuestProps&{onClose:()=>void}){
    <strong>{title}</strong>
    <TaskTarget task={task} target={target}/>
    {showAction&&<button className="primary-button" data-testid={task.localized?'quest-open-app':'quest-task-action'} onClick={onFollow}>{action}<ArrowRight size={16}/></button>}
-   <p className="quest-goal" data-testid={handoff?'quest-handoff':task.cue?'quest-cue':undefined}>{goal}</p>
+   {!task.exampleCommand&&<p className="quest-goal" data-testid={handoff?'quest-handoff':task.cue?'quest-cue':undefined}>{goal}</p>}
    <WorkDetails task={task} detail={detail}/>
   </section>
   <div className="quest-chapter">{chapter} · {chapterCount}</div>

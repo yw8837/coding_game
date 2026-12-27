@@ -42,6 +42,6 @@ export const COACH_COPY:Record<CoachStage,[string,string,string]>={
  menu:['손님에게 메뉴 보내기','Send the menu to a customer','お客さんにメニューを届けよう'],
  order:['주문 한 장 받아 보기','Receive an order slip','注文票を1枚受け取ろう'],
  trial:['손님처럼 직접 써 보기','Try it as a customer','お客さんとして試そう'],
- deliver:['지우에게 고친 카페 보내기','Send your repairs to Jiwoo','直したカフェをジウに届けよう'],
+ deliver:['수정한 코드 전달','Send your fix to Jiwoo','修正したコードをジウに届けよう'],
  complete:['카페의 다음 이야기','The cafe’s next chapter','カフェの次のお話'],
 };

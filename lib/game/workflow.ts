@@ -4,7 +4,7 @@ import {inlineBackendTarget} from './cafe-backend.ts';
 import {cafeChecksPassed,dirtyFiles,projectFiles,sourceHash,type GameState} from './engine.ts';
 import {lessonFacts} from './lesson.ts';
 import {PROJECT,REPO_URL,MISSIONS} from './content.ts';
-import {setupReadiness} from './setup.ts';
+import {changeDirectory,setupReadiness} from './setup.ts';
 import {careerCurrent,careerFresh,careerNext,careerFiles} from './career.ts';
 import {careerCodeModeSafe,careerCodeSpec,CAREER_CODE_FILE} from './career-code.ts';
 import {careerRouteReady,careerActCount,CAREER_ACT_TARGET} from './career-progress.ts';
@@ -44,7 +44,7 @@ function upload(s:GameState,phase:number):Task|null{
  const r=s.repo!,fs=projectFiles(s),dirty=dirtyFiles(s);
  if(!dirty.length&&r.remote.id===r.commits.at(-1)!.id)return null;
  if(s.machine!=='local')return shell('exit',phase,'내 PC로 돌아오기','exit는 서버 접속을 끝내요. 수정한 파일은 내 PC에 있어요.','exit');
- if(s.machines.local.cwd!==r.root)return shell('cd',phase,'프로젝트 폴더로 이동','cd는 폴더를 여는 명령이에요. 아래 명령을 넣고 Enter를 누르세요.','cd "'+r.root+'"');
+ if(s.machines.local.cwd!==r.root)return shell('cd',phase,'프로젝트 폴더로 이동','cd는 폴더를 여는 명령이에요. 아래 명령을 넣고 Enter를 누르세요.',changeDirectory(r.root));
  if(dirty.length){
   if(dirty.some(k=>r.staged[k]!==(fs[k]??null))||Object.keys(r.staged).some(k=>r.staged[k]!==(fs[k]??null)))return shell('stage',phase,'수정한 파일을 기록에 담기','git add .은 바꾼 파일을 다음 기록에 담아요. 아직 다른 사람에게 전달되지는 않아요.','git add .');
   return shell('commit',phase,'수정 내용을 기록하기','commit은 지금의 파일을 한 묶음으로 기록해요. 따옴표 안에는 수정한 내용을 적을 수 있어요.','git commit -m "Fix cafe chapter '+(s.mission+1)+'"');

@@ -1,11 +1,12 @@
 import {resolvePath,type GameState} from './engine.ts';
+import {terminalPathArgument} from './terminal-shell.ts';
 export function commandCompletions(s:GameState,input:string):string[]{
  const fixed=['help','pwd','ls','cd ~','cd ~/menu-site','cat README.md','sudo apt update','sudo apt install nodejs npm','sudo apt install git python3 python3-pip','npm install','npm run dev','npm test','npm run build','git clone https://cathub.dev/mono/menu-site.git','git status','git diff','git add .','git commit -m "Fix cafe"','git push','git pull','git log','ssh dev@mono-server','exit','pip install -r requirements.txt','python3 server.py','curl http://mono-server:8000/api/menu','ps','pkill node','pkill python3','clear'];
  const candidates=fixed.filter(c=>c.startsWith(input)&&c!==input);
  const match=input.match(/^(cd|cat|ls|git add|python3|pip install -r)\s+([^\n]*)$/);
  if(match){const [,cmd,partial]=match,token=partial.replace(/^"/,''),slash=token.lastIndexOf('/'),base=slash<0?'':token.slice(0,slash+1),fragment=token.slice(slash+1),machine=s.machines[s.machine],folder=resolvePath(machine.cwd,base||'.'),prefix=folder==='/'?'/':folder+'/';
   const paths=[...machine.dirs,...(cmd==='cd'?[]:Object.keys(machine.files))];
-  for(const path of paths){if(!path.startsWith(prefix)||path===folder)continue;const rest=path.slice(prefix.length);if(rest.includes('/')||!rest.startsWith(fragment))continue;const value=base+rest+(machine.dirs.includes(path)?'/':'');candidates.push(cmd+' '+(/\s/.test(value)?'"'+value+'"':value));}
+  for(const path of paths){if(!path.startsWith(prefix)||path===folder)continue;const rest=path.slice(prefix.length);if(rest.includes('/')||!rest.startsWith(fragment))continue;const value=base+rest+(machine.dirs.includes(path)?'/':'');candidates.push(cmd+' '+terminalPathArgument(value));}
  }
  return [...new Set(candidates)].slice(0,12);
 }

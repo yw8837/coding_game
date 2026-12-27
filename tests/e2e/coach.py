@@ -650,6 +650,16 @@ def check_short_window(p, lang, *, laptop=False):
         assert get('cafe-coach').evaluate('el=>el.scrollWidth<=el.clientWidth+1'), (lang, key)
 
     visible('coach-prepare')
+    # A guided workspace is a real window. Restore it without losing the
+    # draft, even if every pinned icon will not fit on the taskbar.
+    repair_button = p.locator('[data-task-app="repair"]')
+    expect(repair_button).to_have_attribute('aria-pressed','true')
+    expect(repair_button).to_be_in_viewport(ratio=.98)
+    repair_button.click()
+    expect(get('cafe-coach')).to_be_hidden()
+    expect(repair_button).to_have_attribute('aria-pressed','false')
+    repair_button.click()
+    visible('coach-prepare')
     click(p, 'coach-prepare')
     visible('coach-inspect')
     visible('coach-inspect-menu')
@@ -666,6 +676,15 @@ def check_short_window(p, lang, *, laptop=False):
         visible('coach-phone-fit')
         expect(source(p)).to_be_focused()
         p.keyboard.insert_text('360px')
+        draft = source(p).input_value()
+        caret = source(p).evaluate('el=>[el.selectionStart,el.selectionEnd]')
+        p.keyboard.press('F6')
+        expect(repair_button).to_have_attribute('aria-pressed','false')
+        p.keyboard.press('Shift+F6')
+        expect(repair_button).to_have_attribute('aria-pressed','true')
+        expect(source(p)).to_have_value(draft)
+        expect(source(p)).to_be_focused()
+        assert source(p).evaluate('el=>[el.selectionStart,el.selectionEnd]') == caret
         source(p).press('Control+s')
         click(p,'coach-source-test')
         feedback = get('coach-check-feedback')
@@ -720,6 +739,7 @@ def check_terminal_setup(p, lang):
     field = p.locator('.pc-window[data-active=true] .terminal-form input')
     side = p.locator('#mission-sidebar')
     advice = side.get_by_test_id('setup-example')
+    intent = side.get_by_test_id('setup-intent')
     expect(field).to_be_visible()
     start = state(p)
     field.fill('cat welcome.txt')
@@ -733,31 +753,54 @@ def check_terminal_setup(p, lang):
     assert state(p)['machines']['local']['files']['/home/dev/welcome.txt'].strip() == text.inner_text().strip()
     commands = ['git clone https://cathub.dev/mono/menu-site.git', 'cd menu-site', 'sudo apt update',
                 'sudo apt install nodejs npm', 'npm install', 'npm run dev']
-    goals = []
+    goals, reasons = [], []
     for i, command in enumerate(commands):
         expect(advice).to_have_text(command)
         expect(advice).to_be_hidden()
+        expect(intent).to_be_in_viewport(ratio=.98)
         expect(field).to_have_value('')
         expect(side.get_by_test_id('quest-task-action')).to_have_count(0)
         goal = side.locator('.quest-next>strong').inner_text()
-        assert command not in goal
+        reason = intent.inner_text()
+        assert reason.strip() and command not in goal + reason
+        assert command not in side.inner_text()
         goals.append(goal)
+        reasons.append(reason)
         if lang != 'ko':
-            assert not re.search('[가-힣]', goal), goal
+            assert not re.search('[가-힣]', goal + reason), (goal, reason)
         if i == 1:
+            assert 'cd' in reason and 'Tab' in reason
+            assert command not in text.inner_text()
             field.fill('ls')
             field.press('Enter')
             expect(advice).to_have_text(command)
             p.screenshot(path=str(out / f'{lang}-direct-folder.png'))
+            p.set_viewport_size({'width':390, 'height':844})
+            compact = p.locator('.pc-compact-quest')
+            expect(p.locator('[data-task-app="terminal"]')).to_be_in_viewport(ratio=.98)
+            expect(compact.get_by_test_id('setup-intent')).to_have_text(reason)
+            expect(compact.get_by_test_id('setup-intent')).to_be_in_viewport(ratio=.98)
+            expect(compact.get_by_test_id('setup-example')).to_be_hidden()
+            compact.locator('.quest-help summary').click()
+            expect(compact.get_by_test_id('setup-example')).to_be_visible()
+            expect(field).to_have_value('')
+            p.screenshot(path=str(out / f'{lang}-direct-folder-compact.png'), animations='disabled')
+            p.set_viewport_size({'width':1366, 'height':768})
             side.locator('.quest-help summary').click()
             expect(advice).to_be_visible()
             expect(field).to_have_value('')
+            field.fill('cd me')
+            field.press('Tab')
+            expect(field).to_be_focused()
+            assert field.input_value().rstrip('/') == command
+            assert state(p)['history'][-1]['command'] == 'ls'
         field.fill(command)
         field.press('Enter')
         p.wait_for_function("cmd => JSON.parse(localStorage.getItem('codeshift-intro-demo-v1')).history.at(-1)?.command===cmd", arg=command)
         assert not state(p)['history'][-1]['error']
-    assert len(set(goals)) == 6
+    assert len(set(goals)) == len(set(reasons)) == 6
     expect(advice).to_have_count(0)
+    expect(intent).to_have_count(0)
     expect(side.get_by_test_id('quest-task-action')).to_be_visible()
     finish = state(p)
     assert finish['machines']['local']['processes']['frontend']

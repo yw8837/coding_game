@@ -7,23 +7,25 @@ test('windows open independently, restore one instance and keep focus bounded',(
  assert.equal(list.length,2);assert.equal(focusedWindow(list),'messages');assert.equal(list.at(-1)!.minimized,false);
  assert.equal(focusedWindow(list.map(w=>({...w,minimized:true}))),'desktop');
 });
-test('short desktops give a new coaching window room without replacing a player’s arrangement',()=>{
+test('short desktops give coaching and contracts room without replacing a player’s arrangement',()=>{
  for(const bounds of [{width:768,height:524},{width:998,height:623},{width:1084,height:671}]){
-  const initial=openWindow([],'repair',bounds)[0];
-  assert.equal(initial.mode,'maximized');
-  assert.deepEqual(windowRect(initial,bounds),{x:0,y:0,...bounds});
-  const restored={...initial,mode:'normal' as const};
-  assert.ok(windowRect(restored,bounds).width<bounds.width);
-  for(const mode of ['normal','left','right'] as const){
-   const arranged={...restored,mode,width:600,height:450,x:4,y:6};
-   const next=openWindow([{...arranged,closed:true,minimized:true}],arranged.id,bounds);
-   assert.deepEqual(next,[{...arranged,closed:false}]);
+  for(const id of ['repair','career']){
+   const initial=openWindow([],id,bounds)[0];
+   assert.equal(initial.mode,'maximized');
+   assert.deepEqual(windowRect(initial,bounds),{x:0,y:0,...bounds});
+   const restored={...initial,mode:'normal' as const};
+   assert.ok(windowRect(restored,bounds).width<bounds.width);
+   for(const mode of ['normal','left','right'] as const){
+    const arranged={...restored,mode,width:600,height:450,x:4,y:6};
+    const next=openWindow([{...arranged,closed:true,minimized:true}],arranged.id,bounds);
+    assert.deepEqual(next,[{...arranged,closed:false}]);
+   }
+   assert.equal(openWindow([],id,{width:1638,height:984})[0].mode,'normal');
   }
   assert.equal(openWindow([],'messages',bounds)[0].mode,'normal');
   assert.equal(openWindow([],'terminal',bounds)[0].mode,'normal');
   assert.equal(openWindow([],'challenges',bounds)[0].mode,'normal');
  }
- assert.equal(openWindow([],'repair',{width:1638,height:984})[0].mode,'normal');
 });
 test('viewport shrink keeps complete titlebar and bottom controls on desktop',()=>{
  assert.deepEqual(fitWindow({x:900,y:600,width:1000,height:800},{width:390,height:500}),{x:0,y:0,width:390,height:500});

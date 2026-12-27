@@ -1,8 +1,8 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
-import {useCallback,useEffect,useRef,useState,type ReactNode,type RefObject,type KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {editionAllowsApp,editionAllowsPath} from '@/lib/game/edition';
-import {Monitor,Code2,TerminalSquare,MessageCircle,FolderOpen,FileText,Settings2,Trophy,Palette,Server,Send,LayoutGrid,Search,Power,Volume2,VolumeX,Wifi,Check,Flag,Puzzle,Expand,ChevronLeft,ChevronRight,CalendarDays,Columns2,Sparkles,FileCode2,Database} from 'lucide-react';
+import {Monitor,Wrench,ClipboardList,Code2,TerminalSquare,MessageCircle,FolderOpen,FileText,Settings2,Trophy,Palette,Server,Send,LayoutGrid,Search,Power,Volume2,VolumeX,Wifi,Check,Flag,Puzzle,Expand,ChevronLeft,ChevronRight,CalendarDays,Columns2,Sparkles,FileCode2,Database} from 'lucide-react';
 import {opsTrackUnlocked} from '@/lib/game/ops';
 import {LevelChip} from './LevelChip';
 import {LastLight} from './LastLight';
@@ -39,6 +39,15 @@ export const DESKTOP_APPS=[
  {id:'python',ko:'파이썬 자동화',en:'Python Automation',ja:'Python自動化',icon:FileCode2,color:'blue'},
  {id:'sql',ko:'SQL 데이터베이스',en:'SQL Database',ja:'SQLデータベース',icon:Database,color:'green'},
 ] as const;
+
+// These windows are opened by a request. They need a way back after
+// minimization without adding an out-of-sequence shortcut to the Start menu.
+const DESKTOP_WINDOWS=[
+ ...DESKTOP_APPS,
+ {id:'repair',ko:'수리 작업',en:'Repair workspace',ja:'修理作業',icon:Wrench,color:'orange'},
+ {id:'missions',ko:'의뢰함',en:'Requests',ja:'依頼一覧',icon:ClipboardList,color:'green'},
+] as const;
+const pinnedApps=new Set<string>(['messages','browser','computer','editor','terminal']);
 
 export function useDesktopManager(){
  const [windows,setWindows]=useState<WindowState[]>([]),[bounds,setBounds]=useState<Bounds>({width:1100,height:750}),[compact,setCompact]=useState(false);
@@ -78,6 +87,15 @@ export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,
  const open=(id:AppId)=>{closePanel(false);props.onOpen(id);};
  const available=DESKTOP_APPS.filter(a=>editionAllowsApp(props.edition,a.id)&&(a.id!=='career'||props.state.gameplay.openingCelebrated)&&(a.id!=='python'||opsTrackUnlocked(props.state,'python'))&&(a.id!=='sql'||opsTrackUnlocked(props.state,'sql'))&&(advanced||!['server','api'].includes(a.id)||props.state.mission===2));
  const {windows,app,focus:focusWindow}=manager;
+ const activeApps=new Set(windows.filter(w=>!w.closed).map(w=>w.id));
+ const switcher=DESKTOP_WINDOWS.filter(a=>activeApps.has(a.id)||pinnedApps.has(a.id)&&editionAllowsApp(props.edition,a.id));
+ const selectedTask=useRef<HTMLButtonElement>(null);
+ useLayoutEffect(()=>{
+  const button=selectedTask.current,strip=button?.parentElement;
+  if(button&&strip&&strip.scrollWidth>strip.clientWidth){
+   button.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+ },[app,manager.bounds.width,switcher.length,lang]);
  const {workContext,workSelections,onWorkContext,editorTarget,guided,state}=props;
  // The first mail leads the guided desktop. Practice stays available in Start.
  const showPracticeShortcut=!guided||state.completed.includes(0)||!!state.gameplay.lab?.completed.length;
@@ -91,14 +109,14 @@ export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
    if(e.key!=='F6'||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented||panel||document.querySelector('[aria-modal="true"]'))return;
-   const id=cycleWindow(windows,app,available.map(a=>a.id),e.shiftKey);
+   const id=cycleWindow(windows,app,switcher.map(a=>a.id),e.shiftKey);
    if(!id)return;
    e.preventDefault();
    focus(id);
   };
   document.addEventListener('keydown',key);
   return()=>document.removeEventListener('keydown',key);
- },[windows,app,focus,available,panel]);
+ },[windows,app,focus,switcher,panel]);
  const taskbarKey=(e:ReactKeyboardEvent<HTMLDivElement>)=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
   const buttons=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
@@ -109,8 +127,7 @@ export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,
   buttons[next]?.focus({preventScroll:true});
   buttons[next]?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
- const label=(a:typeof DESKTOP_APPS[number])=>localizedCopy(a.ko,a.en,a.ja)[lang];
- const activeApps=manager.windows.filter(w=>!w.closed);
+ const label=(a:typeof DESKTOP_WINDOWS[number])=>localizedCopy(a.ko,a.en,a.ja)[lang];
  const visibleApps=visibleQuestApps(manager.windows,manager.bounds,manager.compact);
  const guide=buildWorkGuide(props.state,visibleWorkContext(props.workSelections?.[manager.app]??props.workContext??null,manager.app,props.editorTarget?.file));
  const toggleTask=(id:AppId)=>{const w=manager.windows.find(w=>w.id===id);if(w&&manager.app===id)manager.change({...w,minimized:true});else open(id);};
@@ -124,7 +141,7 @@ export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,
     </nav>
     <div className="pc-desktop-caption"><span>{props.edition!=='demo'&&props.state.gameplay.career.upgrades.includes('studio-sign')?tr('나의 독립 작업실','Independent studio','自分の作業場'):'SHIFT OS'}</span><small>{tr('개인용 컴퓨터','Personal computer','パーソナルコンピューター')}</small></div>
     {manager.app==='desktop'&&welcomeUnread&&<button className="pc-mail-toast" onClick={()=>open('messages')}><CharacterPortrait name="지우"/><span><small>{tr('지우 · 새 메시지','Jiwoo · New message','ジウ · 新着メッセージ')}</small><strong>{tr('메뉴판이 이상해요. 한번 봐줄래요?','The menu is broken. Can you take a look?','メニューがおかしいんです。見てもらえますか？')}</strong><em>{tr('눌러서 읽기','Click to read','クリックして読む')} →</em></span></button>}
-    {manager.windows.map(w=>{const a=DESKTOP_APPS.find(a=>a.id===w.id);return <DesktopWindow key={w.id} window={w} bounds={manager.bounds} compact={manager.compact} active={manager.app===w.id} title={a?label(a):t('의뢰함')} icon={a?<a.icon size={16}/>:<Monitor size={16}/>} onFocus={()=>focus(w.id)} onChange={manager.change} onClose={()=>{manager.close(w.id);onWindowClose();}}>{renderApp(w.id as AppId)}</DesktopWindow>;})}
+    {manager.windows.map(w=>{const a=DESKTOP_WINDOWS.find(a=>a.id===w.id);return <DesktopWindow key={w.id} window={w} bounds={manager.bounds} compact={manager.compact} active={manager.app===w.id} title={a?label(a):t('의뢰함')} icon={a?<a.icon size={16}/>:<Monitor size={16}/>} onFocus={()=>focus(w.id)} onChange={manager.change} onClose={()=>{manager.close(w.id);onWindowClose();}}>{renderApp(w.id as AppId)}</DesktopWindow>;})}
    </div></div>
    {!focusShift&&sidebarOpen&&<><button className="pc-quest-backdrop" onClick={onSidebar} aria-label={tr('퀘스트 접기','Close quest','クエストを閉じる')}/><QuestTracker {...props} visibleApps={visibleApps} guide={guide} onClose={onSidebar}/></>}
   </div>
@@ -146,7 +163,17 @@ export function DesktopOS({manager,theme,achievement,focusShift,props,renderApp,
   {languageOpen&&<LanguageFlyout ref={languagePanel} onPicked={()=>closePanel()}/>}
   <nav className="pc-taskbar" title={tr('F6 다음 창 · Shift+F6 이전 창 · 앱 아이콘에서 ← → 이동, Enter 선택','F6 next window · Shift+F6 previous window · App icons: ← → to move, Enter to select','F6 次のウィンドウ · Shift+F6 前のウィンドウ · アプリアイコン: ← → で移動、Enter で選択')} aria-label={tr('작업 표시줄','Taskbar','タスクバー')}>
    <div className="pc-task-start"><button type="button" ref={startRef} data-testid="taskbar-start" className={'pc-start-button '+(start?'selected':'')} onClick={()=>toggleStart(startRef.current)} aria-expanded={start} aria-controls="workspace-start" aria-haspopup="dialog" aria-label={tr('시작 메뉴','Start menu','スタートメニュー')}><LayoutGrid size={23}/><span>{tr('작업실','Workspace','デスク')}</span></button><button type="button" ref={searchRef} data-testid="taskbar-search" className="pc-task-search" onClick={()=>toggleStart(searchRef.current)} aria-expanded={start} aria-controls="workspace-start" aria-haspopup="dialog" aria-label={tr('앱 검색','Search apps','アプリを検索')}><Search size={18}/></button>{!manager.compact&&<button type="button" data-testid="taskbar-tile" className="pc-task-tile" onClick={()=>{closePanel(false);onTile();}} title={tr('터미널과 작업 창 나란히 정렬','Tile terminal beside your work','ターミナルと作業ウィンドウを並べる')} aria-label={tr('창 나란히 정렬','Tile windows','ウィンドウを並べる')}><Columns2 size={18}/></button>}</div>
-   <div className="pc-task-center"><div className="pc-task-apps" role="group" onKeyDown={taskbarKey} aria-label={tr('앱 전환 · F6 다음 창 · Shift+F6 이전 창','Switch apps · F6 next window · Shift+F6 previous window','アプリ切り替え · F6 次のウィンドウ · Shift+F6 前のウィンドウ')}>{available.filter(a=>['messages','browser','computer','editor','terminal'].includes(a.id)||activeApps.some(w=>w.id===a.id)).map(a=><button type="button" key={a.id} className={(manager.app===a.id?'selected ':'')+(activeApps.some(w=>w.id===a.id)?'running':'')} data-task-app={a.id} onClick={()=>toggleTask(a.id)} title={label(a)+' · '+tr('F6 창 전환','F6 switch windows','F6 ウィンドウ切り替え')} aria-label={label(a)} aria-pressed={manager.app===a.id}><span className={'pc-app-icon '+a.color}><a.icon size={21}/>{a.id==='messages'&&unread>0&&<i>{unread}</i>}</span></button>)}</div></div>
+   <div className="pc-task-center">
+    <div className="pc-task-apps" role="group" onKeyDown={taskbarKey}
+     aria-label={tr('앱 전환 · F6 다음 창 · Shift+F6 이전 창','Switch apps · F6 next window · Shift+F6 previous window','アプリ切り替え · F6 次のウィンドウ · Shift+F6 前のウィンドウ')}>
+     {switcher.map(a=><button type="button" key={a.id} ref={app===a.id?selectedTask:undefined}
+      className={(app===a.id?'selected ':'')+(activeApps.has(a.id)?'running':'')} data-task-app={a.id}
+      onClick={()=>toggleTask(a.id)} title={label(a)+' · '+tr('F6 창 전환','F6 switch windows','F6 ウィンドウ切り替え')}
+      aria-label={label(a)} aria-pressed={app===a.id}>
+      <span className={'pc-app-icon '+a.color}><a.icon size={21}/>{a.id==='messages'&&unread>0&&<i>{unread}</i>}</span>
+     </button>)}
+    </div>
+   </div>
    <div className="pc-tray"><button className="pc-fullscreen" onClick={()=>{void toggleFullscreen().catch(()=>{});}} title={tr('전체 화면','Fullscreen','全画面')} aria-label={tr('전체 화면','Fullscreen','全画面')}><Expand size={16}/></button><button type="button" ref={soundRef} data-testid="tray-sound" className={'pc-tray-sound '+(soundOpen?'selected':'')} onClick={()=>toggleTray('sound',soundRef.current)} aria-expanded={soundOpen} aria-controls="workspace-sound" aria-haspopup="dialog" aria-label={tr('소리 조절','Sound controls','サウンド調整')+' · '+(sound?mix.master+'%':tr('음소거','Muted','ミュート'))} title={tr('소리 조절','Sound controls','サウンド調整')}>{sound&&mix.master>0?<Volume2 size={17}/>:<VolumeX size={17}/>}</button><button type="button" ref={languageRef} data-testid="tray-language" className={'pc-language '+(languageOpen?'selected':'')} onClick={()=>toggleTray('language',languageRef.current)} aria-expanded={languageOpen} aria-controls="workspace-language" aria-haspopup="dialog" aria-label={tr('언어 바꾸기','Change language','言語を切り替え')} title={tr('언어 바꾸기','Change language','言語を切り替え')}>{lang.toUpperCase()}</button><button type="button" data-testid="tray-settings" className="pc-tray-settings" onClick={()=>{closePanel(false);onSettings();}} aria-label={tr('작업실 설정','Workspace settings','作業場の設定')} title={tr('작업실 설정','Workspace settings','作業場の設定')}><Settings2 size={16}/></button><span className="pc-network" title={tr('게임 속 가상 네트워크','Simulated game network','ゲーム内の仮想ネットワーク')}><Wifi size={16}/></span><button type="button" ref={clockRef} data-testid="taskbar-clock" className={'pc-clock '+(calendar?'selected':'')} onClick={toggleCalendar} aria-expanded={calendar} aria-controls="workspace-calendar" aria-haspopup="dialog" aria-label={tr('시계와 달력 열기','Open clock and calendar','時計とカレンダーを開く')+' · '+time+' · '+(now?.toLocaleDateString(locale)??'')}><span>{time}</span><small>{date}</small></button></div>
    <button type="button" data-testid="show-desktop" className="pc-show-desktop" onClick={()=>{closePanel(false);manager.setApp('desktop');}} title={tr('바탕화면 보기','Show desktop','デスクトップを表示')} aria-label={tr('바탕화면 보기','Show desktop','デスクトップを表示')}/>
   </nav>

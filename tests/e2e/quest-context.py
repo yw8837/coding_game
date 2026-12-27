@@ -4,21 +4,23 @@ import json, os
 from playwright.sync_api import sync_playwright, expect
 
 OUT=Path(os.environ.get('CODESHIFT_QA_DIR','output/0.11-qa'))/'quest-context';OUT.mkdir(parents=True,exist_ok=True)
+BASE=os.environ.get('CODESHIFT_QA_URL','http://127.0.0.1:5173/')
 reports=[]
 labels={
  'ko':{'messages':'메시지','editor':'에디터','min':'창 최소화','max':'창 최대화 또는 복원','quest':'퀘스트 열기 또는 접기','work':'현재 작업'},
  'en':{'messages':'Messages','editor':'Editor','min':'Minimize window','max':'Maximize or restore window','quest':'Toggle quest','work':'Current task'},
- 'ja':{'messages':'メッセージ','editor':'エディター','min':'ウィンドウを最小化','max':'ウィンドウを最大化または復元','quest':'クエストを開閉','work':'現在の作業'},
+ 'ja':{'messages':'メッセージ','editor':'エディター','min':'ウィンドウを最小化','max':'ウィンドウを最大化または元に戻す','quest':'クエストを開閉','work':'現在の作業'},
+ 'zh':{'messages':'消息','editor':'编辑器','min':'最小化窗口','max':'最大化或还原窗口','quest':'切换委托面板','work':'当前任务'},
 }
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  try:
-  for lang,locale in [('ko','ko-KR'),('en','en-US'),('ja','ja-JP')]:
+  for lang,locale in [('ko','ko-KR'),('en','en-US'),('ja','ja-JP'),('zh','zh-CN')]:
    for width in [1280,1366,390]:
     context=browser.new_context(viewport={'width':width,'height':720 if width==1280 else 768 if width==1366 else 844},locale=locale)
     page=context.new_page();page.set_default_timeout(10000);errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
     try:
-     page.goto('http://127.0.0.1:5173/',wait_until='networkidle',timeout=20000);page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option(lang);page.keyboard.press('Escape');page.locator('.pc-play').click()
+     page.goto(BASE,wait_until='networkidle',timeout=20000);page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option(lang);page.keyboard.press('Escape');page.locator('.pc-play').click()
      area=page.locator('#mission-sidebar') if width>1000 else page.locator('.pc-compact-quest')
      cta=area.locator('button').filter(has=page.locator('svg.lucide-arrow-right'))
      current=area.get_by_test_id('quest-current-work')
