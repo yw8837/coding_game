@@ -13,6 +13,34 @@ reports=[]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  try:
+  # Hold the title at first paint. Links already work, but buttons without
+  # attached handlers must never advertise that they are ready for input.
+  for device,query,lang,store in [
+   ('ja-JP','','ja','japanese'),('ko-KR','','ko','koreana'),
+   ('en-US','','en','english'),('zh-CN','','zh','schinese'),
+   ('ko-KR','/?lang=zh','zh','schinese'),('zh-CN','/?lang=ja&lang=ko','ja','japanese')]:
+   context=browser.new_context(locale=device,java_script_enabled=False)
+   page=context.new_page()
+   page.goto(base+query,wait_until='domcontentloaded')
+   title=page.locator('.pc-title-screen')
+   expect(title).to_have_attribute('lang',lang)
+   expect(title).to_have_attribute('aria-busy','true')
+   headline,start,preparing={
+    'ko':('카페가 곧 문을 열어요','새로 시작','게임 준비 중…'),
+    'en':('The café opens soon','New game','Preparing the game…'),
+    'ja':('もうすぐカフェが開店','はじめから','ゲームを準備中…'),
+    'zh':('咖啡馆快开门了','新游戏','正在准备游戏…'),
+   }[lang]
+   expect(title.locator('.title-home-description')).to_contain_text(headline)
+   expect(page.get_by_test_id('title-new')).to_have_text(start)
+   expect(title.get_by_role('status')).to_have_text(preparing)
+   for control in ['title-new','title-continue','title-settings']:
+    expect(page.get_by_test_id(control)).to_be_disabled()
+   preview='/about' if lang=='ko' else '/about/'+lang
+   assert page.get_by_test_id('title-trailer').get_attribute('href')==preview+'#trailer-title'
+   assert '?l='+store+'&' in page.get_by_test_id('title-steam').get_attribute('href')
+   reports.append({'firstPaint':lang,'browser':device,'url':query,'controlsWaiting':True,'linksLocalized':True})
+   context.close()
   # A supported device language wins, even when traveling. Only unsupported
   # locales fall back to regional hints. A manual choice wins on the next visit.
   for region, edge_country, browser_locale, expected in [
@@ -70,6 +98,8 @@ with sync_playwright() as pw:
    })()""".replace('MANUAL',json.dumps(manual)))
    page.goto(base,wait_until='domcontentloaded')
    page.wait_for_function('window.edgeStarted===true')
+   expect(page.locator('.pc-title-screen')).to_have_attribute('aria-busy','false')
+   expect(page.get_by_test_id('title-settings')).to_be_enabled()
    if manual:
     page.get_by_test_id('title-settings').click()
     page.get_by_role('combobox',name='Language').select_option('ja')

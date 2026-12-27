@@ -35,8 +35,9 @@ export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNe
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
   event.preventDefault();buttons[next]?.focus();
  };
- const blocked=!ready||loading||unavailable;
- return <section suppressHydrationWarning className="pc-title-screen title-home" data-no-translate data-paused={paused} data-motion={animate?'animated':'still'} aria-label={tr('타이틀 화면','Title screen','タイトル画面')} onPointerMove={event=>{
+ const preparing=!ready||loading;
+ const blocked=preparing||unavailable;
+ return <section suppressHydrationWarning className="pc-title-screen title-home" lang={language} aria-busy={preparing} data-no-translate data-paused={paused} data-motion={animate?'animated':'still'} aria-label={tr('타이틀 화면','Title screen','タイトル画面')} onPointerMove={event=>{
   if(!animate||paused||event.pointerType!=='mouse'||window.matchMedia('(pointer: coarse)').matches)return;
   const bounds=event.currentTarget.getBoundingClientRect();
   moveRoom((event.clientX/bounds.width-.5)*-16,(event.clientY/bounds.height-.5)*-10);
@@ -53,7 +54,7 @@ export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNe
    <nav className="title-home-menu" aria-label={tr('메인 메뉴','Main menu','メインメニュー')} onKeyDown={navigate}>
     <button type="button" ref={start} data-testid="title-new" className={!hasSave?'pc-play':undefined} disabled={blocked} onClick={onNew}><Play aria-hidden="true"/><span>{tr('새로 시작','New game','はじめから')}</span>{!hasSave&&<ArrowRight aria-hidden="true"/>}</button>
     <button type="button" ref={resume} data-testid="title-continue" className={hasSave?'pc-play':undefined} disabled={blocked||!hasSave} onClick={onStart}><RotateCcw aria-hidden="true"/><span>{tr('이어하기','Continue','つづきから')}</span>{hasSave?<ArrowRight aria-hidden="true"/>:<small>{tr('저장 없음','No save','セーブなし')}</small>}</button>
-    <button type="button" data-testid="title-settings" onClick={onSettings}><Settings2 aria-hidden="true"/><span>{tr('설정','Settings','設定')}</span></button>
+    <button type="button" data-testid="title-settings" disabled={preparing} onClick={onSettings}><Settings2 aria-hidden="true"/><span>{tr('설정','Settings','設定')}</span></button>
    </nav>
    {demo&&<div className="title-demo-links">
     <a data-testid="title-trailer" href={`${language==='ko'?'/about':'/about/'+language}#trailer-title`}>
@@ -61,7 +62,7 @@ export function TitleScreen({demo=false,hasSave,language,onStart,onSettings,onNe
     </a>
     <DemoStoreLink language={language} campaign="demo_title" className="title-steam-link"/>
    </div>}
-   <p className="title-home-status" role="status">{loading?tr('저장 기록 불러오는 중…','Loading your save…','セーブを読み込み中…'):hasSave&&!unavailable?tr('진행 상황은 자동으로 저장됩니다.','Your progress saves automatically.','進行状況は自動で保存されます。'):''}</p>
+   <p className="title-home-status" role="status">{!ready?tr('게임 준비 중…','Preparing the game…','ゲームを準備中…','正在准备游戏…'):loading?tr('저장 기록 불러오는 중…','Loading your save…','セーブを読み込み中…'):hasSave&&!unavailable?tr('진행 상황은 자동으로 저장됩니다.','Your progress saves automatically.','進行状況は自動で保存されます。'):''}</p>
   </div>
  </section>;
 }

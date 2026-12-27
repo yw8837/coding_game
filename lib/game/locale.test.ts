@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createLocaleStore,parseLanguagePreference,normalizeLanguage,resolveLanguage,type LanguagePlatformInfo,type LanguagePreference} from './locale.ts';
+import {createLocaleStore,demoTitleLanguage,parseLanguagePreference,normalizeLanguage,resolveLanguage,type LanguagePlatformInfo,type LanguagePreference} from './locale.ts';
+
+test('the first demo title and its links use a supported visit or browser language before startup',()=>{
+ assert.equal(demoTitleLanguage('zh','ko-KR, en;q=0.5'),'zh');
+ assert.equal(demoTitleLanguage('auto','fr-FR, en-US;q=0.3, ja-JP;q=0.9'),'ja');
+ assert.equal(demoTitleLanguage(undefined,'zh-Hans-CN,ja;q=1.0'),'zh');
+ assert.equal(demoTitleLanguage('bad','ko-KR;q=0, ja;q=1.2, en-US;q=0.7'),'en');
+ assert.equal(demoTitleLanguage('ja',null),'ja');
+ assert.equal(demoTitleLanguage(null,'*;q=0.9,zh-Hans;q=bad, KO;q=0.75'),'ko');
+ assert.equal(demoTitleLanguage(undefined,'fr-FR, de, *'),'en');
+ assert.equal(demoTitleLanguage(undefined,null),'en');
+});
 
 test('manual preference wins, and legacy values stay manual',()=>{
  for(const language of ['ko','en','ja','zh'] as const){assert.equal(parseLanguagePreference(language),language);assert.equal(resolveLanguage(language,{steamLanguage:'koreana',osLanguages:['ja-JP']}),language);}

@@ -15,6 +15,20 @@ export function normalizeLanguage(value:unknown):Language|null{
  return base==='ko'||base==='en'||base==='ja'||base==='zh'?base:null;
 }
 
+/** Only for the first web render. Restore still owns the saved choice and regional fallback. */
+export function demoTitleLanguage(entry:unknown,acceptLanguage:string|null):Language{
+ const hint=parseLanguagePreference(entry);
+ if(hint!=='auto')return hint;
+ let best:Language='en',priority=0;
+ for(const item of acceptLanguage?.split(',')??[]){
+  const match=/^([a-z]{2}(?:-[a-z0-9]{1,8})*)(?:\s*;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(item.trim());
+  if(!match)continue;
+  const language=normalizeLanguage(match[1]),weight=Number(match[2]??1);
+  if(language&&weight>priority){best=language;priority=weight;}
+ }
+ return best;
+}
+
 export function steamLanguage(value:unknown):Language|null{
  if(typeof value!=='string')return null;
  const codes:Record<string,Language>={koreana:'ko',english:'en',japanese:'ja',schinese:'zh'};
