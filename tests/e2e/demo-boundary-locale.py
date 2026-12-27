@@ -54,8 +54,22 @@ with sync_playwright() as pw:
         assert p.locator('[data-testid^="career-job-"]').count() == 1
         for id in ['career-release-button','career-tools-button','career-map-button','studio-start','studio-editor']:
             assert p.get_by_test_id(id).count() == 0, id
-        p.locator('.pc-shortcuts').get_by_role('button',name='Terminal',exact=True).click()
+        # A maximized job desk covers desktop shortcuts. Switch through the
+        # visible taskbar, and make sure neither window loses its context.
+        taskbar = p.locator('.pc-task-apps')
+        contracts = taskbar.get_by_role('button',name='Contracts',exact=True)
+        terminal = taskbar.get_by_role('button',name='Terminal',exact=True)
+        expect(contracts).to_have_attribute('aria-pressed','true')
+        terminal.click()
         field=p.locator('.pc-window[data-active=true] .terminal-form input')
+        expect(field).to_be_focused()
+        field.fill('cd /home/dev')
+        contracts.click()
+        expect(p.locator('.pc-window[data-active=true]')).to_have_attribute('data-window','career')
+        expect(p.get_by_test_id('career-job-bakery-price')).to_be_attached()
+        terminal.click()
+        expect(field).to_be_focused()
+        expect(field).to_have_value('cd /home/dev')
         for command in ['cd /home/dev','cat /home/dev/studio/index.html','cd /home/dev/database','code /home/dev/jobs/library-loans/rules.json']:
             field.fill(command); field.press('Enter')
             p.wait_for_function('(command)=>JSON.parse(localStorage.getItem("codeshift-intro-demo-v1")).history.at(-1)?.command===command',arg=command)
@@ -66,7 +80,7 @@ with sync_playwright() as pw:
         assert current['gameplay']['career']['completed']==seed['gameplay']['career']['completed']
         assert not errors,errors
         p.screenshot(path=str(out/'imported-save-boundary.png'))
-        report['importedFullSave']={'hiddenPaidApps':True,'onlyBakeryContract':True,'privateTerminalPathsBlocked':True,'progressAndRewardsPreserved':True,'errors':errors}
+        report['importedFullSave']={'hiddenPaidApps':True,'onlyBakeryContract':True,'taskbarRoundtripAndDraft':True,'privateTerminalPathsBlocked':True,'progressAndRewardsPreserved':True,'errors':errors}
         c.close(); report['passed']=True
     except Exception as error:
         report['error']=str(error)

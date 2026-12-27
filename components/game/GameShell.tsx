@@ -156,7 +156,9 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
  const onAction=useCallback((action:Action)=>{
   const before=current.current,next=act(before,action,edition);
   const finishingDemo=edition==='demo'&&!isDemoComplete(before)&&isDemoComplete(next);
-  const delivered=recordAction(before,next,finishingDemo);
+  // The lit storefront already shows the badge, receipt and next customer.
+  const opening=next.gameplay.openingCelebrated&&!before.gameplay.openingCelebrated;
+  const delivered=recordAction(before,next,finishingDemo||opening);
   // The completed case has one receipt. A second banner would cover the next customer's order.
   if(finishingDemo){
    setMoment(null);
@@ -276,6 +278,7 @@ export default function GameShell({edition='full'}:{edition?:GameEdition}){
   {!titleOpen&&!reward&&!demoFinish&&levelUp&&<LevelUpOverlay level={levelUp} onClose={()=>setLevelUp(null)} onEquip={()=>{setLevelUp(null);onOpen('profile');}}/>}
   <AlertDialog open={reset} onOpenChange={setReset}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>새 작업실에서 다시 시작할까요?</AlertDialogTitle><AlertDialogDescription>{ui("저장된 코드, 의뢰 진행, 크레딧과 배지가 초기화됩니다.","Saved code, jobs, credits and badges will be reset.","保存されたコード、依頼、クレジット、バッジがリセットされます。")}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>취소</AlertDialogCancel><AlertDialogAction onClick={()=>{saveBlocked.current=false;setLoadFailed(false);setEntryMode('new');update(createGame(language));setLevelUp(null);setTrophies([]);setDemoFinish(null);manager.clear();setCoachFirstRepair('sign');workSelectionRef.current={};setWorkSelections({});setWorkContext(null);setMoment(null);setCareerFocus(0);setToolsFocus(0);setCareerTarget(null);setTitleOpen(false);setUrl(START_URL);setQueued('');setTerminalOpen(false);resetSidebar();setEditorTarget(null);setReward(null);toast('새 이야기가 준비됐어요.');}}>초기화하고 다시 시작</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   {edition==='demo'&&demoFinish&&<DemoComplete state={state} onAction={onAction} finish={demoFinish} onClose={()=>{setDemoFinish(null);onOpen('achievements');}} onBackup={()=>{setDemoFinish(null);setSettings(true);}}/>}
-  <Toaster theme="dark" position="bottom-center" richColors closeButton visibleToasts={1} duration={2200}/>
+  <Toaster theme="dark" position="bottom-center" offset={{bottom:70}} mobileOffset={{bottom:68}}
+   richColors closeButton visibleToasts={1} duration={2200}/>
  </div>);
 }

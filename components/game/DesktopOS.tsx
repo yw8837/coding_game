@@ -2,7 +2,7 @@
 import {localizedCopy} from '@/lib/game/zh';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {editionAllowsApp,editionAllowsPath} from '@/lib/game/edition';
-import {Monitor,Wrench,ClipboardList,Code2,TerminalSquare,MessageCircle,FolderOpen,FileText,Settings2,Trophy,Palette,Server,Send,LayoutGrid,Search,Power,Volume2,VolumeX,Wifi,Check,Flag,Puzzle,Expand,ChevronLeft,ChevronRight,CalendarDays,Columns2,Sparkles,FileCode2,Database} from 'lucide-react';
+import {Monitor,Wrench,ClipboardList,Code2,TerminalSquare,MessageCircle,FolderOpen,Store,FileText,Settings2,Trophy,Palette,Server,Send,LayoutGrid,Search,Power,Volume2,VolumeX,Wifi,Check,Flag,Puzzle,Expand,ChevronLeft,ChevronRight,CalendarDays,Columns2,Sparkles,FileCode2,Database} from 'lucide-react';
 import {opsTrackUnlocked} from '@/lib/game/ops';
 import {LevelChip} from './LevelChip';
 import {LastLight} from './LastLight';
@@ -29,7 +29,7 @@ export const DESKTOP_APPS=[
  {id:'editor',ko:'에디터',en:'Editor',ja:'エディター',icon:Code2,color:'blue'},
  {id:'terminal',ko:'터미널',en:'Terminal',ja:'ターミナル',icon:TerminalSquare,color:'dark'},
  {id:'notes',ko:'메모장',en:'Notepad',ja:'メモ帳',icon:FileText,color:'paper'},
- {id:'career',ko:'의뢰 센터',en:'Contracts',ja:'依頼センター',icon:FolderOpen,color:'gold'},
+ {id:'career',ko:'의뢰 센터',en:'Contracts',ja:'依頼センター',icon:Store,color:'purple'},
  {id:'challenges',ko:'연습 의뢰',en:'Practice jobs',ja:'練習の依頼',icon:Puzzle,color:'orange'},
  {id:'server',ko:'서버',en:'Server',ja:'サーバー',icon:Server,color:'slate'},
  {id:'api',ko:'요청 실험실',en:'API lab',ja:'APIラボ',icon:Send,color:'orange'},

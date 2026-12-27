@@ -1590,6 +1590,11 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('opening-receipt')).to_contain_text(drink+' × 2')
             expect(p.get_by_test_id('opening-receipt')).to_contain_text('₩9,000')
             expect(p.get_by_test_id('opening-receipt')).to_be_in_viewport(ratio=0.99)
+            # The in-window celebration contains everything we need. Keep the
+            # transition clear for players switching back to a different app.
+            notices = p.locator('[data-sonner-toast]').all_text_contents()
+            duplicate = ('모노 카페, 정식 오픈!', 'Mono Cafe is open!', 'モノカフェオープン！', '莫诺咖啡馆开门啦！')
+            assert not any(text in note for text in duplicate for note in notices), notices
             assert state(p)['orders'] == initial
             expect(p.locator('.opening-ending [data-testid=campaign-goal]')).to_have_count(0 if demo else 1)
             for width, height in [(960, 640), (1280, 720), (1536, 864), (1366, 768)]:
