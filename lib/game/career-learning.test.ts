@@ -8,7 +8,7 @@ for(const job of CAREER_JOBS)test(`${job.id}: incremental learning edits solve t
  let files={...job.files};const starter=JSON.stringify(job.files),steps=careerLearningSteps(job.id);
  assert.ok(steps.length);assert.equal(learningProgress(job.id,files).done,0);
  for(const step of steps){
-  for(const language of ['ko','en','ja'] as const){assert.ok(step.title[language]);assert.ok(step.why[language]);}
+  for(const language of ['ko','en','ja','zh'] as const){assert.ok(step.title[language]);assert.ok(step.why[language]);}
   const before={...files},result=applyLearningStep(job.id,step.id,files,learningInput(step,step.correct,job.act));
   assert.equal(result.ok,true);if(!result.ok)throw Error('edit failed');
   assert.equal(result.correct,true);assert.deepEqual(files,before);
@@ -63,6 +63,46 @@ test('the bakery gives receipt evidence before the repair and confirms its numer
  const receipt=evaluateCareer(job.id,solved);
  assert.ok(receipt.passed);
  assert.equal(receipt.checks.find(c=>c.name.en==='6 rolls total')?.expected,'10000');
+});
+
+test('the last repair is inferred from business hours and the whole working week must pass',()=>{
+ const job=CAREER_JOBS.find(job=>job.id==='bike-hours')!;
+ const [time,days]=careerLearningSteps(job.id);
+ for(const lang of ['ko','en','ja','zh'] as const){
+  assert.match(job.request[lang],/09:00.18:00/);
+  assert.match(time.title[lang],/18:00/);
+  assert.doesNotMatch([job.request[lang],time.title[lang],days.title[lang]].join(' '),/17|\bsun\b/i);
+ }
+ const closed=applyLearningStep(job.id,days.id,job.files,'["sun"]');
+ assert.ok(closed.ok);
+ const sundayOff={...job.files,[closed.file]:closed.content};
+ for(const hour of [16,17,18]){
+  const edit=applyLearningStep(job.id,time.id,sundayOff,String(hour));
+  assert.ok(edit.ok);
+  const result=evaluateCareer(job.id,{...sundayOff,[edit.file]:edit.content});
+  assert.equal(result.passed,hour===17);
+  assert.equal(result.checks.find(c=>c.name.en==='Monday 17:00')?.passed,hour>=17);
+  assert.equal(result.checks.find(c=>c.name.en==='Monday 18:00')?.passed,hour<18);
+ }
+ const timeOnly=applyLearningStep(job.id,time.id,job.files,'17');
+ assert.ok(timeOnly.ok);
+ assert.equal(evaluateCareer(job.id,{...job.files,[timeOnly.file]:timeOnly.content}).passed,false);
+});
+
+test('the clinic guides players to inspect the input id and accepts a different linked pair',()=>{
+ const job=CAREER_JOBS.find(job=>job.id==='clinic-form')!;
+ const [label]=careerLearningSteps(job.id);
+ for(const lang of ['ko','en','ja','zh'] as const){
+  assert.doesNotMatch(job.request[lang],/\b(?:for|id)\s*=|\brequired\b|\bsubmit\b/);
+  assert.match(label.title[lang],/id/);
+ }
+ const form=job.files['booking.html'];
+ assert.match(form,/<label for="guest">/);
+ assert.match(form,/<input id="name"/);
+ const other=form.replace('id="name"','id="visitor" required').replace('type="button"','type="submit"');
+ const check=(source:string)=>evaluateCareer(job.id,{'booking.html':source});
+ assert.equal(check(other).passed,false);
+ assert.equal(check(other.replace('for="guest"','for="visitor"')).passed,true);
 });
 
 test('the florist checks the stall and stock ledger without revealing the reserved quantities',()=>{

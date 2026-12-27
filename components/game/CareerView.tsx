@@ -19,6 +19,7 @@ import {cafeReturns} from '@/lib/game/neighborhood-followthrough';
 import {ReleaseProject} from './ReleaseProject';
 import {CareerConclusion} from './CareerConclusion';
 import {CareerLearning} from './CareerLearning';
+import {focusCareerField} from './career-focus';
 import {CareerPlayground,type CustomerFocus} from './CareerPlayground';
 import {careerDisplayValue} from '@/lib/game/career-display';
 import {CareerCode} from './CareerCode';
@@ -190,14 +191,7 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
  const focusWork=(target:string)=>{
   requestAnimationFrame(()=>{
    const field=main.current?.querySelector<HTMLElement>(target);
-   if(!field)return;
-   field.focus({preventScroll:true});
-   // Keep the receipt and the first input together whenever the current window fits both.
-   const receipt=main.current?.querySelector<HTMLElement>('[data-testid="career-playground"]');
-   const end=field.getBoundingClientRect().bottom;
-   if(receipt&&main.current&&end-receipt.getBoundingClientRect().top<=main.current.clientHeight-20){
-    receipt.scrollIntoView({block:'start',behavior:'instant'});
-   }else field.scrollIntoView({block:'center',behavior:'instant'});
+   if(field)focusCareerField(field);
   });
  };
  const chooseReply=()=>{

@@ -153,6 +153,7 @@ jobs:
             output/coach-qa/coach-failure.*
             output/coach-qa/learning-report.json
             output/coach-qa/learning-failure.*
+            output/coach-qa/*-first-failure.png
             output/coach-qa/*-first-counter.png
             output/coach-qa/*-first-edit.png
             output/coach-qa/code-lab-report.json

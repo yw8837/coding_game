@@ -52,6 +52,85 @@ def open_contracts(p, lang):
     return p.locator('.pc-window[data-active=true]')
 
 
+def check_first_choice(browser, lang):
+    """A first-time player can start at any open pin, including on a short desktop."""
+    opened=[]
+    for name, width, height in [
+        ('bike-hours',960,640), ('library-loans',1024,600), ('contacts-clean',1152,648),
+        ('florist-stock',1024,600), ('clinic-form',960,640), ('bakery-price',1152,648),
+    ]:
+        case=browser.new_context(viewport={'width':width,'height':height},locale=locales[lang][0])
+        p=case.new_page()
+        errors=[]
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.set_default_timeout(12000)
+        p.set_default_navigation_timeout(45000)
+        try:
+            w=open_contracts(p,lang)
+            get=w.get_by_test_id
+            before=state(p)
+            pin=get('map-pin-'+name)
+            pin.click()
+            expect(pin).to_have_attribute('aria-pressed','true')
+            get('map-open-request').click()
+            expect(get('career-accept')).to_be_enabled()
+            assert state(p)==before
+            get('career-accept').click()
+            wait_saved(p,'accepted.length',1)
+            expect(get('career-scenario-select')).to_be_focused()
+            expect(get('career-inspect')).to_be_disabled()
+            get('career-scenario-run').click()
+            expect(get('career-scenario-result')).to_have_class('career-scenario-ticket mismatched')
+            get('career-inspect').click()
+            wait_saved(p,'inspected.length',1)
+            field=get('career-learning-input')
+            pinned=get('career-pinned')
+            for i in range(2):
+                expect(field).to_be_focused()
+                expect(field).to_be_in_viewport(ratio=0.99)
+                expect(pinned).to_be_in_viewport(ratio=0.99)
+                expect(get('career-learning-apply')).to_be_in_viewport(ratio=0.99)
+                expect(get('career-learning').get_by_role('heading',level=4)).to_be_in_viewport(ratio=0.99)
+                source=get('career-step-source')
+                summary=source.locator('summary')
+                expect(summary).to_be_in_viewport(ratio=0.99)
+                expect(source).not_to_have_attribute('open','')
+                if (name,i) in [('clinic-form',0),('florist-stock',1)]:
+                    # The source is real evidence. Reading it must keep any draft and pay nothing.
+                    baseline=state(p)
+                    field.fill('draft')
+                    summary.click()
+                    code=source.locator('pre')
+                    expect(code).to_be_in_viewport(ratio=0.99)
+                    expect(code).to_contain_text('<input id="name"' if i==0 else 'lily,3,0')
+                    if name=='florist-stock':
+                        expect(code).to_contain_text('rose,12,5')
+                    expect(field).to_be_in_viewport(ratio=0.99)
+                    expect(field).to_have_value('draft')
+                    summary.press('Enter')
+                    expect(code).to_be_hidden()
+                    expect(field).to_have_value('draft')
+                    assert state(p)==baseline
+                if i==0:
+                    if name=='bike-hours':
+                        expect(get('career-learning').get_by_role('heading',level=4)).to_contain_text('18:00')
+                    field.fill(values[name][0])
+                    field.press('Enter')
+                    expect(get('career-learning-next')).to_be_focused()
+                    get('career-learning-next').press('Enter')
+            assert not state(p)['gameplay']['career']['completed']
+            assert state(p)['credits']==before['credits'] and state(p)['xp']==before['xp']
+            assert not errors,errors
+            opened.append(name)
+            print('first job',lang,name,width,height,flush=True)
+        except Exception:
+            p.screenshot(path=str(out/f'{lang}-{name}-first-failure.png'),animations='disabled')
+            raise
+        finally:
+            case.close()
+    return opened
+
+
 def visit_repair(p,w,lang,name):
     """Serve all guests with the delivered files. No default solution or extra credits."""
     previous=state(p)
@@ -761,13 +840,14 @@ with sync_playwright() as pw:
                     visit_repair(p,w,lang,name)
                 if index in (0,1):
                     expect(w.get_by_test_id('map-pin-florist-stock')).to_have_attribute('aria-pressed','true')
+            first_pins=check_first_choice(b,lang)
             before_release=state(p)
             (out/f'{lang}-before-release.json').write_text(json.dumps(before_release,ensure_ascii=False),encoding='utf-8')
             publish(p,w,lang)
             for kind in ('website','webapp'):
                 exercise_list_tools(b,before_release,lang,kind)
             assert not errors,errors
-            reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,
+            reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,firstJobPins=first_pins,
                 savedCounterRules=['bakery-price','library-loans'],regularAndSpecial=True,
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
