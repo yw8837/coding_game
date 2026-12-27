@@ -763,8 +763,11 @@ def check_project_workspace(page, field, lang, authored):
         selection:el.value.slice(el.selectionStart,el.selectionEnd),
         bottom:el.scrollHeight-el.scrollTop-el.clientHeight,
         extra:el.scrollWidth-el.clientWidth,
-        scroll:el.scrollTop,line:parseFloat(getComputedStyle(el).lineHeight)
+        scroll:el.scrollTop,line:parseFloat(getComputedStyle(el).lineHeight),
+        inset:parseFloat(getComputedStyle(el).paddingTop)
     })""")
+    offset=(measurement['scroll']-measurement['inset'])%measurement['line']
+    assert min(offset,measurement['line']-offset)<=2,measurement
     assert measurement['selection']==marker and measurement['extra']<=1,measurement
     message=page.frame_locator('[data-testid="project-preview"]').get_by_role('status')
     expect(message).to_be_in_viewport(ratio=.98)
@@ -788,14 +791,44 @@ def check_project_workspace(page, field, lang, authored):
     preview=page.frame_locator('[data-testid="project-preview"]')
     preview.get_by_role('link',name='Last stop',exact=True).click()
     target=preview.locator('#afterword')
-    expect(target).to_be_in_viewport(ratio=.95)
-    assert target.evaluate("e=>location.hash==='#afterword' && scrollY>0")
+    try:
+        expect(target).to_be_in_viewport(ratio=.95)
+        assert target.evaluate("e=>location.hash==='#afterword' && scrollY>0")
+    except AssertionError:
+        # Capture the two scroll positions without slowing down the first click.
+        detail=preview.locator('body').evaluate("""e=>({
+            hash:location.hash,top:scrollY,focus:document.activeElement?.localName,
+            link:e.querySelector('a')?.getBoundingClientRect().toJSON(),
+            destination:e.querySelector('#afterword')?.getBoundingClientRect().toJSON()
+        })""")
+        detail.update(frame=frame.bounding_box(),editor=field.bounding_box(),
+                      jobs=page.locator('.career-main').evaluate('e=>e.scrollTop'))
+        (out/f'{lang}-jump-failure.json').write_text(json.dumps(detail),encoding='utf-8')
+        raise
     target.locator('summary').focus()
     page.keyboard.press('Enter')
     answer=target.locator('details p')
     expect(answer).to_have_text('21:30')
     expect(answer).to_be_in_viewport(ratio=.95)
     expect(field).to_have_value(linked)
+
+    # A locator click can auto-scroll a hidden link into view. Also exercise
+    # keyboard replacement separately, with no click to move the outer window.
+    field.fill(broken)
+    field.press('Control+Enter')
+    get('project-repair-html').click()
+    expect(field).to_be_focused()
+    expect(field).to_be_in_viewport(ratio=.98)
+    expect(get('project-file-index.html')).to_be_in_viewport(ratio=.98)
+    jobs=page.locator('.career-main')
+    top=jobs.evaluate('e=>e.scrollTop')
+    page.keyboard.press('Control+a')
+    page.keyboard.insert_text(linked)
+    expect(field).to_have_value(linked)
+    expect(preview.get_by_role('link',name='Last stop',exact=True)).to_be_in_viewport(ratio=.98)
+    expect(field).to_be_in_viewport(ratio=.98)
+    expect(get('project-file-index.html')).to_be_in_viewport(ratio=.98)
+    assert abs(jobs.evaluate('e=>e.scrollTop')-top)<=1
     field.fill(before)
     print(lang,'preview, wrapped repair and jump link',measurement,flush=True)
 

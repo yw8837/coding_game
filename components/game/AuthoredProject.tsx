@@ -2,7 +2,7 @@
 import {authoredDiagnostic} from '@/lib/game/authored-diagnostic';
 import {authoredRepairTarget} from '@/lib/game/release-guidance';
 import {localizedCopy} from '@/lib/game/zh';
-import {useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ProjectViewport,type PreviewWidth} from './ProjectViewport';
 import {useLanguage} from '@/lib/game/i18n';
 import {desktopBridge} from '@/lib/game/platform';
@@ -52,6 +52,29 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
  const [width,setWidth]=useState<PreviewWidth>(360),[expanded,setExpanded]=useState(false);
  const editorPane=useRef<HTMLElement>(null);
  const previewToggle=useRef<HTMLButtonElement>(null);
+ // Chromium can scroll both the textarea and the whole job window when
+ // replacing a long selection. Keep an already visible editor in place.
+ // The textarea still follows the caret. A player scrolling between edits wins.
+ useLayoutEffect(()=>{
+  const input=editorPane.current?.querySelector<HTMLTextAreaElement>('.career-code-input textarea');
+  const jobs=input?.closest<HTMLElement>('.career-main');
+  if(!input||!jobs)return;
+  let top:number|undefined;
+  const remember=()=>{
+   const pane=jobs.getBoundingClientRect(),field=input.getBoundingClientRect();
+   top=field.height>0&&field.top>=pane.top-1&&field.bottom<=pane.bottom+1?jobs.scrollTop:undefined;
+  };
+  const preserve=()=>{
+   if(top!==undefined&&jobs.scrollTop!==top)jobs.scrollTop=top;
+   top=undefined;
+  };
+  input.addEventListener('beforeinput',remember);
+  input.addEventListener('input',preserve);
+  return ()=>{
+   input.removeEventListener('beforeinput',remember);
+   input.removeEventListener('input',preserve);
+  };
+ },[file,started,published]);
  // The code and preview stack in a small job window. Keep the editor mounted
  // so switching views preserves both its selection and its undo history.
  const focusPreview=(show:boolean)=>{
@@ -157,8 +180,11 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     pane.querySelector('.project-images')?.scrollIntoView({block:'nearest'});
     return;
    }
-   smart.ref.current?.select(target.start,target.end);
-   pane.querySelector('textarea')?.scrollIntoView({block:'nearest'});
+   smart.ref.current?.select(target.start,target.end,{preventScroll:true});
+   // Include the file tabs and tools when they fit. In a short window the
+   // selected code takes priority over the top of the panel.
+   pane.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+   pane.querySelector('textarea')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
   });
  };
  const repairLabel=({file,line}:ReturnType<typeof authoredRepairTarget>)=>{
