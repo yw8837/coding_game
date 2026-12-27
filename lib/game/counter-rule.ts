@@ -18,11 +18,26 @@ export type CounterRun={orders:CounterOrder[];problem:CounterIssue|null;passed:b
 const rolls=(budget:number,fee=0):CounterRequest=>({kind:'rolls',budget,fee});
 const seats=(taken:number,reserved=0):CounterRequest=>({kind:'seats',taken,reserved});
 
-// An exact fit, a near miss and a changing constraint. No timers or fake orders.
+// The first three tickets teach the rule. Keep the whole queue open to inspection:
+// even a one-won shortage matters, wrapping prices vary and a table can be full.
 export function counterRequests(id:CounterJob,mode:CounterMode):CounterRequest[]{
- if(id==='bakery-price')return mode==='regular'?[rolls(13600),rolls(10900),rolls(9600)]:
-  [rolls(10000,500),rolls(10500,500),rolls(11800)];
- return mode==='regular'?[seats(2),seats(0),seats(1)]:[seats(0,1),seats(2),seats(2,1)];
+ if(id==='bakery-price')return mode==='regular'?[
+  rolls(13600),rolls(10900),rolls(9600),
+  rolls(1799),rolls(1800),rolls(3599),
+  rolls(3600),rolls(5400),rolls(7200),
+  rolls(9999),rolls(10000),rolls(11800),
+ ]:[
+  rolls(10000,500),rolls(10500,500),rolls(11800),
+  rolls(2300,700),rolls(2100,300),rolls(4599,1000),
+  rolls(4300,700),rolls(5700,300),rolls(8200,1000),
+  rolls(10699,700),rolls(12500,700),rolls(14600,1000),
+ ];
+ // Exhaust every legal occupancy of the three-seat table.
+ return mode==='regular'?[seats(2),seats(0),seats(1),seats(3)]:[
+  seats(0,1),seats(2),seats(2,1),
+  seats(0,2),seats(1,1),seats(1,2),
+  seats(0),seats(1),seats(3),seats(0,3),
+ ];
 }
 
 export function isCounterJob(id:string):id is CounterJob{

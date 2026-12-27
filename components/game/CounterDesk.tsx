@@ -40,7 +40,7 @@ function task(bakery:boolean,special:boolean,tr:Translate){
   :tr('세 자리에 다 같이 앉을 수 있으면 true. 들어갈 수 있는 가장 큰 팀을 안내해요.','Return true for every group that fits at a three-seat table. The largest one gets seated.','3人席に全員座れるなら true。座れる中で一番大きいグループを案内します。','三人桌能坐下全组就返回 true。系统会安排坐得下的最大一组。');
 }
 
-function comparison(order:CounterOrder,tr:Translate){
+function comparison(order:CounterOrder,position:number,tr:Translate){
  const {request,miss}=order;
  if(!miss)return null;
  const available=request.kind==='rolls'?request.budget:3;
@@ -60,24 +60,35 @@ function comparison(order:CounterOrder,tr:Translate){
  const amount=request.kind==='rolls'?
   tr(`빵 ${miss.amount}개`,`${miss.amount} ${miss.amount===1?'roll':'rolls'}`,`パン${miss.amount}個`,`${miss.amount} 个面包`):
   tr(`추가 ${miss.amount}명`,`Group of ${miss.amount}`,`追加${miss.amount}人`,`新增 ${miss.amount} 人`);
- return <><b>{amount} · {math}</b> {decision} {reason}</>;
+ return <><b>#{ticketNumber(position)} · {amount} · {math}</b> {decision} {reason}</>;
 }
 
-function Ticket({request,row,position,tr}:{request:CounterRequest;row?:CounterOrder;position:number;tr:Translate}){
+const batchSize=3;
+const ticketNumber=(n:number)=>String(n).padStart(2,'0');
+
+type TicketProps={
+ request:CounterRequest;row?:CounterOrder;position:number;special:boolean;tr:Translate;
+ selected:boolean;onInspect:()=>void;
+};
+function Ticket({request,row,position,special,tr,selected,onInspect}:TicketProps){
  const bakery=request.kind==='rolls',amount=row?.miss?.amount??row?.amount;
  const value=bakery?won(request.budget):tr(`착석 ${request.taken}명`,`${request.taken} seated`,`着席${request.taken}人`,`已坐 ${request.taken} 人`);
- const detail=bakery?request.fee>0?tr('포장비','Wrap','包装料','包装费')+' '+won(request.fee):null:
-  request.reserved>0?tr('예약 1석','1 reserved','予約1席','预留 1 座'):null;
- return <div className={styles.ticket} data-testid="counter-ticket" data-status={!row?'ready':row.miss?'retry':'ok'}>
-  <span className={styles.ticketTop}><small>0{position}</small>{row&&(row.miss?<X size={16}/>:<Check size={16}/>)}</span>
-  <strong>{value}</strong>{detail&&<small>{detail}</small>}
+ const detail=bakery?tr('포장비','Wrap','包装料','包装费')+' '+won(request.fee):
+  tr(`예약 ${request.reserved}석`,`${request.reserved} reserved`,`予約${request.reserved}席`,`预留 ${request.reserved} 座`);
+ const inspect=tr('판정 확인','Check rule','判定を確認','检查条件');
+ return <div className={styles.ticket} data-testid="counter-ticket" data-status={!row?'ready':row.miss?'retry':'ok'} data-selected={selected}>
+  <span className={styles.ticketTop}><small>{ticketNumber(position)}</small>{row&&(row.miss?<X size={16}/>:<Check size={16}/>)}</span>
+  <strong>{value}</strong>{special&&<small data-testid="counter-extra">{detail}</small>}
   {amount!==undefined&&<>
    <span aria-hidden="true" className={styles.pack}>
     {Array.from({length:amount},(_,i)=>bakery?<i className="bakery-roll" key={i}/>:<Coffee key={i} size={16}/>)}
    </span>
-   <small>{row?.miss?tr('판정 확인','Check rule','判定を確認','检查条件'):bakery?
-    tr(`${amount}개`,`${amount} rolls`,`${amount}個`,`${amount} 个`)+' · '+won(row?.total??0):
-    amount===0?tr('만석','Full','満席','满座'):tr(`+${amount}명`,`+${amount} ${amount===1?'guest':'guests'}`,`+${amount}人`,`+${amount} 人`)}</small>
+   {row?.miss?<button type="button" className={styles.inspect} onClick={onInspect} aria-pressed={selected}
+    aria-label={inspect+' '+ticketNumber(position)} data-testid={'counter-inspect-'+position}>{inspect}</button>
+    :<small>{bakery?
+    amount===0?tr('예산 부족','Not enough','予算不足','预算不足'):
+    tr(`${amount}개`,`${amount} ${amount===1?'roll':'rolls'}`,`${amount}個`,`${amount} 个`)+' · '+won(row?.total??0):
+    amount===0?tr('만석','Full','満席','满座'):tr(`+${amount}명`,`+${amount} ${amount===1?'guest':'guests'}`,`+${amount}人`,`+${amount} 人`)}</small>}
   </>}
  </div>;
 }
@@ -88,11 +99,20 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
  const [mode,setMode]=useState<CounterMode>('regular');
  const [drafts,setDrafts]=useState<CounterDrafts>(()=>({...saved,...initial}));
  const [run,setRun]=useState<CounterRun|null>(null),[hint,setHint]=useState(false);
+ const [selected,selectTicket]=useState(0);
+ const first=selected-selected%batchSize;
  const field=useRef<HTMLTextAreaElement>(null),notice=useRef<HTMLDivElement>(null);
  const bakery=id==='bakery-price',special=mode==='special';
  const text=drafts[mode]??'',tickets=counterRequests(id,mode);
- const bad=run?.orders.find(row=>row.miss);
+ const firstMiss=run?.orders.findIndex(row=>row.miss)??-1;
+ const shown=run?.orders[selected]?.miss?selected:firstMiss;
+ const bad=run?.orders[shown];
  const passed=run?.orders.filter(row=>!row.miss).length??0;
+ const units=run?.orders.reduce((sum,row)=>sum+row.amount,0)??0;
+ const browse=(start:number)=>{
+  const error=run?.orders.slice(start,start+batchSize).findIndex(row=>row.miss)??-1;
+  selectTicket(start+Math.max(0,error));
+ };
  const kept=saved?.[mode]===text&&!!text;
  const restore=()=>{
   const previous=saved?.[mode];
@@ -104,24 +124,28 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
  const switchMode=(next:CounterMode)=>{
   if(next===mode)return;
   if(next==='special'&&drafts.special===undefined)setDrafts({...drafts,special:text});
-  setMode(next);setRun(null);setHint(false);
+  setMode(next);selectTicket(0);setRun(null);setHint(false);
  };
  const test=()=>{
   const outcome=runCounter(work,mode,text);
+  const missed=outcome.orders.findIndex(row=>row.miss);
+  if(missed>=0)selectTicket(missed);
   setRun(outcome);
   playGameFeedback(outcome.passed?'success':'retry');
  };
  useLayoutEffect(()=>{field.current?.focus({preventScroll:true});field.current?.scrollIntoView({block:'nearest'});},[mode]);
- useLayoutEffect(()=>{if(run)notice.current?.scrollIntoView({block:'nearest'});},[run]);
- const sample=last?.request;
+ useLayoutEffect(()=>{if(run)notice.current?.scrollIntoView({block:'nearest'});},[run,shown]);
+ // An example from manual service must not be mistaken for the failed order.
+ const example=bad?.miss?{request:bad.request,...bad.miss}:first===0&&!special&&!run?last:undefined;
+ const sample=example?.request;
  const labels=bakery?
-  [['total',tr('빵값','Rolls','パン代','面包总价'),last?.total?won(last.total):''],['budget',tr('예산','Budget','予算','预算'),sample?.kind==='rolls'?won(sample.budget):''],['fee',tr('포장비','Wrap fee','包装料','包装费'),'']]:
-  [['taken',tr('착석','Seated','着席','已坐'),sample?.kind==='seats'?String(sample.taken):''],['party',tr('추가 인원','New group','追加人数','新增人数'),last?String(last.amount):''],['reserved',tr('예약석','Reserved','予約席','预留座位'),'']];
+  [['total',tr('빵값','Rolls','パン代','面包总价'),example?.total?won(example.total):''],['budget',tr('예산','Budget','予算','预算'),sample?.kind==='rolls'?won(sample.budget):''],['fee',tr('포장비','Wrap fee','包装料','包装费'),sample?.kind==='rolls'?won(sample.fee):'']]:
+  [['taken',tr('착석','Seated','着席','已坐'),sample?.kind==='seats'?String(sample.taken):''],['party',tr('추가 인원','New group','追加人数','新增人数'),example?String(example.amount):''],['reserved',tr('예약석','Reserved','予約席','预留座位'),sample?.kind==='seats'?String(sample.reserved):'']];
  const nextLabel=bakery?tr('선물 포장','Gift wrap','ギフト包装','礼品包装'):tr('예약석','Reserved seats','予約席','预留座位');
  return <article className={styles.desk} data-testid="counter-desk" data-mode={mode}>
   <div className={styles.top}>
    <button type="button" data-testid="counter-back" onClick={()=>onBack(drafts)}><ArrowLeft size={15}/>{tr('직접 응대','Manual orders','手動に戻る','手动接待')}</button>
-   <strong>{tr('다음 세 팀 자동 응대','Automate the next three','次の3組を自動で接客','自动接待接下来的三组')}</strong>
+   <strong>{tr(`오늘의 ${tickets.length}팀 자동 응대`,`Automate all ${tickets.length} orders`,`今日の${tickets.length}組を自動で接客`,`自动接待今天的 ${tickets.length} 组顾客`)}</strong>
   </div>
   <div className={styles.modes}>
    {(['regular','special'] as const).map(key=><button type="button" key={key} aria-pressed={key===mode} data-testid={'counter-'+key} onClick={()=>switchMode(key)}>
@@ -132,9 +156,9 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
    </button>}
   </div>
   <p>{task(bakery,special,tr)}</p>
-  <div className={styles.labels}>
-   {last&&!special&&<small>{tr('방금 응대','Last order','直前の注文','刚才的订单')}</small>}
-   {labels.slice(0,special?3:2).map(([key,label,sample])=><span key={key}><code>{key}</code> {label}{!special&&sample?' '+sample:''}</span>)}
+  <div className={styles.labels} data-testid="counter-values">
+   {example&&<small>{bad?'#'+ticketNumber(shown+1):tr('직접 응대 예시','Manual example','手動の例','手动示例')}</small>}
+   {labels.slice(0,special?3:2).map(([key,label,value])=><span key={key}><code>{key}</code> {label}{value?' '+value:''}</span>)}
   </div>
   <div className={styles.input}>
    <label><code>if (</code><textarea ref={field} rows={2} wrap="soft" data-testid="counter-rule" aria-label={tr('주문을 받을 조건','Condition to accept an order','注文を受ける条件','接单条件')}
@@ -147,18 +171,34 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
   {hint&&<p className={styles.hint} data-testid="counter-example">
    {tr('놀이기구 키 제한으로 연습해 보세요. height > 120은 120cm를 거절하고, height >= 120은 받아요.','Try a ride’s height limit. At 120 cm, height > 120 is false but height >= 120 is true.','乗り物の身長制限で考えよう。身長120cmなら height > 120 は false、height >= 120 は true です。','想象游乐设施的身高限制。身高 120 厘米时，height > 120 为 false，height >= 120 为 true。')}
   </p>}
+  <div className={styles.batches} role="group" aria-label={tr('주문표 보기','Browse orders','注文票を見る','查看订单')}>
+   {tickets.map((_,i)=>{
+    if(i%batchSize!==0)return null;
+    const end=Math.min(i+batchSize,tickets.length);
+    const checked=run?.orders.length?run.orders.slice(i,end):null;
+    const missed=checked?.some(row=>row.miss);
+    const status=checked?missed?tr('다시 확인','Check again','要確認','请再检查'):tr('통과','Passed','合格','通过'):'';
+    const range=ticketNumber(i+1)+(end===i+1?'':'–'+ticketNumber(end));
+    return <button type="button" key={i} data-testid={'counter-batch-'+(i+1)} aria-pressed={first===i}
+     data-check={!checked?'ready':missed?'missed':'served'} aria-label={range+(status?' · '+status:'')}
+     onClick={()=>browse(i)}>
+     {range}{checked&&(missed?<X size={14} aria-hidden="true"/>:<Check size={14} aria-hidden="true"/>)}
+    </button>;
+   })}
+  </div>
   <div className={styles.tickets}>
-   {tickets.map((request,i)=><Ticket key={i} request={request} row={run?.orders[i]} position={i+1} tr={tr}/>)}
+   {tickets.slice(first,first+batchSize).map((request,i)=><Ticket key={first+i} request={request} row={run?.orders[first+i]}
+    position={first+i+1} special={special} tr={tr} selected={shown===first+i} onInspect={()=>selectTicket(first+i)}/>)}
   </div>
   <div ref={notice} className={styles.outcome}>
   <p role="status" className={styles.response} data-testid="counter-result" data-status={!run?'ready':run.passed?'passed':'retry'}>
    {!run?(kept?tr('보관한 조건이에요. 실행해서 주문을 다시 확인하세요.','Your saved rule is loaded. Run it to check the orders.','保存した条件です。実行して注文を確認してください。','已载入保存的条件。运行后可检查订单。'):
-    tr('각 수량을 하나씩 판정해요. 예산이나 자리가 딱 맞을 때도 생각해 보세요.','Every size gets checked. What if it fits exactly?','個数や人数ごとに判定します。ぴったりの場合も考えましょう。','会逐个检查每种数量。想想刚好合适时该怎么办。')):
+    tr('번호를 눌러 다른 팀도 볼 수 있어요. 실행하면 모든 팀의 수량을 하나씩 검사해요.','Pick a range to see the other orders. Run checks every size for every group.','番号で他の注文も見られます。実行すると全組の数量を一つずつ確認します。','点击编号可查看其他订单。运行时会逐一检查每组的所有数量。')):
     run.problem?issue(run.problem,tr):<>
      <strong>{passed} / {tickets.length}</strong>{' '}
-     {bad?<span>{comparison(bad,tr)}</span>:bakery?
-      tr('세 팀의 빵을 한 번에 포장했어요!','Three orders packed in one run!','一度に3組のパンを包みました！','一下子打包了三组订单！'):
-      tr('세 팀 모두 자리 확인 완료!','All three groups checked in one run!','3組の席を一度に確認しました！','三组座位都核对好了！')}
+     {bad?<span>{comparison(bad,shown+1,tr)}</span>:bakery?
+      tr(`빵 ${units}개 포장 · 예산 초과 0건`,`${units} rolls packed. No one went over budget!`,`パン${units}個を包装。予算オーバーは0件！`,`共打包 ${units} 个面包，没有一单超出预算！`):
+      tr(`독자 ${units}명 안내 · 중복 배정 0건`,`${units} readers seated. No double bookings!`,`読者${units}人を案内。重複は0件！`,`共安排 ${units} 位读者入座，没有重复安排！`)}
     </>}
   </p>
   {run?.passed&&<div className={styles.actions}>

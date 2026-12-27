@@ -170,7 +170,7 @@ export function CafeGuestVisit({work,tr,book,onStore}:{work:DeliveredWork;tr:Tr}
   {(last||saved)&&<div className={styles.auto}>
    <button type="button" ref={auto} data-testid="counter-open" onClick={()=>setDesk(true)}>
     {saved?tr('내 자동 응대 규칙','My saved rules','保存した条件','我的自动接单条件'):
-     tr('한 줄로 세 팀 자동 응대','Automate three orders in one line','1行で3組を自動接客','用一行代码自动接待三组')}
+     tr('한 줄로 오늘 주문 자동화','Automate today’s orders in one line','1行で今日の注文を自動化','用一行代码处理今天的订单')}
     <ArrowRight size={15} aria-hidden="true"/>
    </button>
   </div>}

@@ -32,8 +32,8 @@ test('bakery counter compares every tray, accepts equivalent conditions, and use
    const result=runCounter(work,'regular',source);
    assert.equal(result.problem,null);
    assert.equal(result.passed,true);
-   assert.deepEqual(result.orders.map(row=>row.amount),[8,6,5]);
-   assert.deepEqual(result.orders.map(row=>row.total),[13600,10000,9000]);
+   assert.deepEqual(result.orders.map(row=>row.amount),[8,6,5,0,1,1,2,3,4,5,6,7]);
+   assert.deepEqual(result.orders.map(row=>row.total),[13600,10000,9000,0,1800,1800,3600,5400,7200,9000,10000,11800]);
   }
   const strict=runCounter(work,'regular','total < budget');
   assert.equal(strict.passed,false);
@@ -42,8 +42,8 @@ test('bakery counter compares every tray, accepts equivalent conditions, and use
   assert.equal(runCounter(work,'special','total <= budget').passed,false);
   const gift=runCounter(work,'special','budget >= total + fee');
   assert.equal(gift.passed,true);
-  assert.deepEqual(gift.orders.map(row=>row.amount),[5,6,7]);
-  assert.deepEqual(gift.orders.map(row=>row.total),[9500,10500,11800]);
+  assert.deepEqual(gift.orders.map(row=>row.amount),[5,6,7,0,1,1,2,3,4,5,7,8]);
+  assert.deepEqual(gift.orders.map(row=>row.total),[9500,10500,11800,0,2100,2800,4300,5700,8200,9700,12500,14600]);
  }
 });
 
@@ -53,14 +53,41 @@ test('book club counter counts occupied and reserved seats, including a full tab
   for(const source of ['party + taken <= 3','3 - taken >= party']){
    const result=runCounter(work,'regular',source);
    assert.equal(result.passed,true);
-   assert.deepEqual(result.orders.map(row=>row.amount),[1,3,2]);
+   assert.deepEqual(result.orders.map(row=>row.amount),[1,3,2,0]);
   }
   assert.equal(runCounter(work,'regular','party <= 3').passed,false);
   assert.equal(runCounter(work,'special','party + taken <= 3').passed,false);
   const event=runCounter(work,'special','party <= 3 - taken - reserved');
   assert.equal(event.passed,true);
-  assert.deepEqual(event.orders.map(row=>row.amount),[2,1,0]);
+  assert.deepEqual(event.orders.map(row=>row.amount),[2,1,0,1,1,0,3,2,0,0]);
+  const tables=event.orders.map(({request})=>{
+   assert.equal(request.kind,'seats');
+   return request.taken+':'+request.reserved;
+  });
+  assert.equal(new Set(tables).size,10,'all ten valid ways to split occupied and reserved seats');
  }
+});
+
+test('a rule that only works on the opening tickets points to a later counterexample and cannot be stored',()=>{
+ for(const [id,mode,source] of [
+  ['bakery-price','regular','total <= budget + 99'],
+  ['bakery-price','special','total + (fee ? 500 : 0) <= budget'],
+  ['bakery-price','special','total + fee <= budget + 199'],
+  ['library-loans','regular','taken === 0 ? party <= 3 : taken === 1 ? party <= 2 : party <= 1'],
+  ['library-loans','special','party + taken + (reserved ? 1 : 0) <= 3'],
+ ] as const){
+  const {work,s}=counter(id);
+  const result=runCounter(work,mode,source);
+  assert.equal(result.problem,null);
+  assert.equal(result.orders.slice(0,3).every(row=>!row.miss),true);
+  assert.equal(result.passed,false,source);
+  assert.ok(result.orders.findIndex(row=>row.miss)>=3,source);
+  assert.equal(act(s,{type:'career-counter-rule',id,mode,source}).gameplay.career.counterRules,undefined);
+ }
+ const {work}=counter('bakery-price');
+ const fourth=runCounter(work,'regular','total <= budget + 99').orders[3];
+ assert.deepEqual(fourth.request,{kind:'rolls',budget:1799,fee:0});
+ assert.deepEqual(fourth.miss,{amount:1,total:1800,accepted:true});
 });
 
 test('a counter must classify smaller options too and rejects empty, non-boolean and bad rules',()=>{

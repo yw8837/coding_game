@@ -59,7 +59,17 @@
  border: 1px solid #739589; border-radius: 4px; font: 15px/1.45 var(--mono);
 }
 .desk .hint { font-size: 13px; color: var(--paper); }
+.batches { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.desk .batches button {
+ flex: 1 1 69px; min-height: 34px; padding: 4px; gap: 4px;
+ font: 600 12px/1.4 var(--mono); white-space: nowrap;
+}
+.desk .batches [data-check="served"] { color: var(--mint); }
+.desk .batches [data-check="missed"] { color: #ffca9d; }
+.desk .batches [aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 -3px currentColor; }
+.batches svg { flex-shrink: 0; }
 .tickets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.ticket:only-child { grid-column: 1 / -1; }
 .ticket {
  display: flex; flex-direction: column; min-width: 0; gap: 2px;
  background: var(--paper); border-radius: 4px;
@@ -72,6 +82,13 @@
 .ticket small { line-height: 1.45; font-size: 12px; }
 .ticket[data-status="ok"] { background: #d4f1ce; color: #18382a; border-color: #7bb99e; }
 .ticket[data-status="retry"] { background: #ffdec8; color: #6e2a15; border-color: #df8458; }
+.ticket[data-selected="true"] { box-shadow: inset 0 0 0 2px #a03f16; }
+.desk .ticket .inspect {
+ align-self: start; padding: 3px 6px; font-size: 12px; line-height: 1.35; min-height: 30px;
+ color: #6b2812; background: #fff2e3; border-color: #b46948;
+}
+.desk .ticket .inspect:is(:hover,[aria-pressed="true"]) { color: #fff4df; background: #723219; }
+.desk .ticket .inspect:focus-visible { outline-color: #143d3c; }
 .pack { display: flex; gap: 3px; min-height: 18px; align-items: center; flex-wrap: wrap; margin: auto 0 2px; padding-top: 4px; }
 .pack :global(.bakery-roll) { width: 11px; height: 14px; box-shadow: 0 1px 0 #834721; }
 .outcome { margin-top: 10px; scroll-margin-block: 12px; }
@@ -92,6 +109,7 @@
  .tickets { gap: 5px; }
  .ticket { padding: 5px 6px; font-size: 13px; }
  .ticket small { font-size: 11px; }
+ .desk .ticket .inspect { font-size: 11px; padding-inline: 4px; }
  .pack { gap: 3px; }
 }
 @container counter (max-width: 255px) {
@@ -100,7 +118,14 @@
  .ticketTop { gap: 3px; }
  .pack { display: none; }
 }
+@container counter (max-width: 302px) {
+ .desk .batches button { flex-basis: 42%; }
+}
 @media (prefers-reduced-motion: no-preference) {
+ .batches [data-check="served"] svg { animation: stamp .22s ease-out both; }
+ .batches :nth-child(2) svg { animation-delay: .10s; }
+ .batches :nth-child(3) svg { animation-delay: .20s; }
+ .batches :nth-child(4) svg { animation-delay: .30s; }
  .ticket[data-status="ok"] .pack { animation: stamp .25s ease-out both; }
  .ticket:nth-child(2) .pack { animation-delay: .095s; }
  .ticket:nth-child(3) .pack { animation-delay: .19s; }
