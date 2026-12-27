@@ -1,3 +1,4 @@
+import {prepareWorkspace} from './virtual-workspace.ts';
 import {localizedCopy} from './zh.ts';
 import {isCounterJob,runCounter,type CounterAction,type CounterRules} from './counter-rule.ts';
 import {recordRush,type RushBook,type RushId} from './cafe-rush.ts';
@@ -28,7 +29,11 @@ export function careerCurrent(s:Host){return CAREER_JOBS.find(j=>j.id===s.gamepl
 export function careerFresh(s:Host,id:string){const p=s.gameplay.career.proofs[id],files=careerFiles(s,id);return !!p?.passed&&p.hash===careerHash(files)&&evaluateCareer(id,files).passed;}
 export function careerNext(s:Host){const available=CAREER_JOBS.filter(j=>careerUnlocked(s,j)&&!s.gameplay.career.completed.includes(j.id));return available.find(j=>!careerActReady(s.gameplay.career.completed,j.act))??available[0]??null;}
 export function careerPhase(s:Host){const job=careerCurrent(s),c=s.gameplay.career;if(!job)return 0;if(c.completed.includes(job.id))return 5;if(!c.inspected.includes(job.id))return 1;return careerFresh(s,job.id)?4:2;}
-function replaceFiles(s:Host,id:string,files:Record<string,string>){const root=careerRoot(id);for(const p of ['/home/dev/jobs',root])if(!s.machines.local.dirs.includes(p))s.machines.local.dirs.push(p);for(const [p,c] of Object.entries(files))s.machines.local.files[root+'/'+p]=c;}
+function replaceFiles(s:Host,id:string,files:Record<string,string>,fresh=false){
+ const root=careerRoot(id);
+ prepareWorkspace(s,root,Object.keys(files),fresh);
+ for(const [file,content] of Object.entries(files))s.machines.local.files[root+'/'+file]=content;
+}
 /** Called only on the engine's cloned state. The machine filesystem is canonical. */
 export function applyCareer(s:Host,a:CareerAction):void{
  if(isStudioAction(a)){applyStudio(s,a);return;}
@@ -60,17 +65,20 @@ export function applyCareer(s:Host,a:CareerAction):void{
  }
  const job=CAREER_JOBS.find(j=>j.id===a.id);if(!job||!careerUnlocked(s,job))return;
  if(a.type==='career-accept'){
-  c.active=job.id;if(!c.accepted.includes(job.id)){c.accepted.push(job.id);replaceFiles(s,job.id,job.files);}return;
+  c.active=job.id;if(!c.accepted.includes(job.id)){c.accepted.push(job.id);replaceFiles(s,job.id,job.files,true);}return;
  }
  if(!c.accepted.includes(job.id)||c.completed.includes(job.id))return;
  if(a.type==='career-inspect'){if(!c.inspected.includes(job.id))c.inspected.push(job.id);return;}
  if(a.type==='career-code-mode'){
   const spec=careerCodeSpec(job.id);if(!spec||!['config','javascript'].includes(a.mode))return;
-  const root=careerRoot(job.id);if(a.mode==='javascript'&&!Object.hasOwn(s.machines.local.files,root+'/'+CAREER_CODE_FILE))s.machines.local.files[root+'/'+CAREER_CODE_FILE]=spec.starter;
+  const root=careerRoot(job.id);
+  prepareWorkspace(s,root,a.mode==='javascript'?[CAREER_CODE_FILE,CAREER_CODE_MODE_FILE]:[CAREER_CODE_MODE_FILE]);
+  if(a.mode==='javascript'&&!Object.hasOwn(s.machines.local.files,root+'/'+CAREER_CODE_FILE))s.machines.local.files[root+'/'+CAREER_CODE_FILE]=spec.starter;
   s.machines.local.files[root+'/'+CAREER_CODE_MODE_FILE]=JSON.stringify({mode:a.mode})+'\n';delete c.proofs[job.id];return;
  }
  if(a.type==='career-edit'){
   if(!allowedCareerFile(job.id,a.file)||typeof a.content!=='string'||a.content.length>(a.file===CAREER_CODE_FILE?12000:20000))return;
+  prepareWorkspace(s,careerRoot(job.id),[a.file]);
   s.machines.local.files[careerRoot(job.id)+'/'+a.file]=a.content;delete c.proofs[job.id];return;
  }
  if(a.type==='career-checkpoint'){

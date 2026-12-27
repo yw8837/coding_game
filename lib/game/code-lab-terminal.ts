@@ -1,3 +1,4 @@
+import {prepareWorkspace} from './virtual-workspace.ts';
 import type {GameState} from './engine.ts';
 import {LAB_JOBS,labJob,createLab,evaluateLab,type LabId,type LabProof} from './code-lab.ts';
 import {runCode,type CodeValue} from './code-lab-runtime.ts';
@@ -78,7 +79,7 @@ export function materializeLabWorkspace(s:GameState,id:string):boolean{
  const job=labJob(id);if(!job)return false;
  const lab=s.gameplay.lab??(s.gameplay.lab=createLab()),files=s.machines.local.files;
  lab.workspaces??=[];if(!lab.workspaces.includes(job.id))lab.workspaces.push(job.id);
- if(!s.machines.local.dirs.includes(LAB_ROOT))s.machines.local.dirs.push(LAB_ROOT);
+ prepareWorkspace(s,LAB_ROOT,[id+'.js',id+'.input.json',id+'.test.cjs','run.cjs']);
  files[labSourcePath(id)]??=lab.drafts[job.id]??job.starter;
  files[labInputPath(id)]??=JSON.stringify(job.sample,null,2)+'\n';
  files[labTestPath(id)]??=labTestTemplate(job.id,lab.seeds[job.id]??1);

@@ -152,12 +152,34 @@ export function checkoutWorks(source:string):boolean{
 
 export {parseBackend};
 
+// Commit file placement and progress together. When the save is almost full,
+// allow a player to shrink an existing workspace without losing earlier files.
+function finishWorkspace(before:GameState,next:GameState):GameState{
+ const size=JSON.stringify(next).length;
+ if(size<=WORKSPACE_SAVE_BUDGET_CHARS)return next;
+ if(size<=MAX_SAVE_CHARS){
+  // Keep the reserved space available for the delivery, test and ending
+  // records. Inspect the files only when a save is actually near its limit.
+  const prev=before.machines.local.files,files=next.machines.local.files;
+  const keys=Object.keys(files);
+  if(keys.length===Object.keys(prev).length&&keys.every(path=>files[path]===prev[path]))return next;
+  if(size<=JSON.stringify(before).length)return next;
+ }
+ const previous=clone(before);
+ previous.notice='저장 공간이 부족해 작업을 적용하지 않았어요. 필요 없는 파일을 정리한 뒤 다시 시도하세요.';
+ return JSON.stringify(previous).length<=MAX_SAVE_CHARS?previous:clone(before);
+}
+
 export function act(state:GameState,action:Action,edition:GameEdition='full'):GameState{
  if(!editionAllowsAction(state,action,edition))return {...clone(state),notice:DEMO_LOCKED_MESSAGE};
  const s=clone(state);s.notice='';
- if(action.type.startsWith('career-')){applyCareer(s,action as CareerAction);invalidateStudio(s);return s;}
- if(action.type.startsWith('lab-'))return applyLab(s,action as LabAction);
- if(action.type.startsWith('ops-'))return applyOps(s,action as OpsAction);
+ if(action.type.startsWith('career-')){
+  applyCareer(s,action as CareerAction);
+  invalidateStudio(s);
+  return finishWorkspace(state,s);
+ }
+ if(action.type.startsWith('lab-'))return finishWorkspace(state,applyLab(s,action as LabAction));
+ if(action.type.startsWith('ops-'))return finishWorkspace(state,applyOps(s,action as OpsAction));
  if(action.type.startsWith('finale-'))return applyFinale(s,action as FinaleAction);
  if(action.type==='equip-loadout'){const item=LOADOUT_SLOTS.includes(action.slot)?loadoutItem(action.slot,action.id):undefined;if(item&&itemUnlocked(s.xp,item,edition==='full'?s.gameplay.career.rush:undefined))s.gameplay.loadout={...s.gameplay.loadout,[item.slot]:item.id};return s;}
  if(action.type==='file-hint-seen'){s.gameplay.fileHintSeen=true;return s;}
@@ -206,9 +228,9 @@ export function act(state:GameState,action:Action,edition:GameEdition='full'):Ga
  if(action.type==='discover'){s.discovered[action.what]=true;return s;}
  if(action.type==='genericfile-edit'){
   if(s.machine!=='local'){s.notice='File editing is available on workstation only. exit to return to local files.';return s;}
-  try{const path=commandPath(s.machines.local.cwd,action.path);if(!Object.hasOwn(s.machines.local.files,path)){s.notice='File not found. Open an existing local file.';return s;}if(opsPathReadOnly(path)){s.notice='의뢰 원본 데이터는 읽기 전용이에요. cp로 복사해서 실험해 보세요.';return s;}if(localPathReadOnly(s,path)){s.notice='전달한 파일은 읽기 전용이에요. 다른 폴더로 복사해 실험해 보세요.';return s;}if(typeof action.content!=='string')return s;storedFile(path,action.content);if(path.startsWith('/home/dev/jobs/')&&action.content.length>20000)throw Error('Job files can contain up to 20,000 characters.');s.machines.local.files[path]=action.content;if(edition==='full'){syncLabWorkspace(s);invalidateRelease(s);invalidateStudio(s);}}catch(e){s.notice=(e as Error).message;}return s;
+  try{const path=commandPath(s.machines.local.cwd,action.path);if(!Object.hasOwn(s.machines.local.files,path)){s.notice='File not found. Open an existing local file.';return s;}if(opsPathReadOnly(path)){s.notice='의뢰 원본 데이터는 읽기 전용이에요. cp로 복사해서 실험해 보세요.';return s;}if(localPathReadOnly(s,path)){s.notice='전달한 파일은 읽기 전용이에요. 다른 폴더로 복사해 실험해 보세요.';return s;}if(typeof action.content!=='string')return s;storedFile(path,action.content);if(path.startsWith('/home/dev/jobs/')&&action.content.length>20000)throw Error('Job files can contain up to 20,000 characters.');s.machines.local.files[path]=action.content;if(edition==='full'){syncLabWorkspace(s);invalidateRelease(s);invalidateStudio(s);}}catch(e){s.notice=(e as Error).message;}return finishWorkspace(state,s);
  }
- if(action.type==='edit'){if(!s.repo)return s;if(action.content.length>(['/home/dev/studio/launch/assets.json','/home/dev/studio/workbench/assets.json'].includes(s.repo.root+'/'+action.path)?500000:60000)){s.notice='파일은 '+(['/home/dev/studio/launch/assets.json','/home/dev/studio/workbench/assets.json'].includes(s.repo.root+'/'+action.path)?'500,000':'60,000')+'자까지 편집할 수 있어요.';return s;}if(!Object.hasOwn(projectFiles(s),action.path))return s;const path=s.repo.root+'/'+action.path;if(localPathReadOnly(s,path)){s.notice='전달한 파일은 읽기 전용이에요. 다른 폴더로 복사해 실험해 보세요.';return s;}try{storedFile(path,action.content);}catch(e){s.notice=(e as Error).message;return s;}s.machines.local.files[path]=action.content;if(edition==='full'){syncLabWorkspace(s);invalidateRelease(s);invalidateStudio(s);}return s;}
+ if(action.type==='edit'){if(!s.repo)return s;if(action.content.length>(['/home/dev/studio/launch/assets.json','/home/dev/studio/workbench/assets.json'].includes(s.repo.root+'/'+action.path)?500000:60000)){s.notice='파일은 '+(['/home/dev/studio/launch/assets.json','/home/dev/studio/workbench/assets.json'].includes(s.repo.root+'/'+action.path)?'500,000':'60,000')+'자까지 편집할 수 있어요.';return s;}if(!Object.hasOwn(projectFiles(s),action.path))return s;const path=s.repo.root+'/'+action.path;if(localPathReadOnly(s,path)){s.notice='전달한 파일은 읽기 전용이에요. 다른 폴더로 복사해 실험해 보세요.';return s;}try{storedFile(path,action.content);}catch(e){s.notice=(e as Error).message;return s;}s.machines.local.files[path]=action.content;if(edition==='full'){syncLabWorkspace(s);invalidateRelease(s);invalidateStudio(s);}return finishWorkspace(state,s);}
  if(action.type==='request-tests'){s.testRequest++;return s;}
  if(action.type==='test-result'){if(action.hash!==sourceHash(projectFiles(s)))return s;s.tests={hash:action.hash,mission:s.mission,checks:action.checks};if(action.designChoice&&action.designChoice===s.gameplay.designChoice)s.gameplay.designEvidence={hash:action.hash,choice:action.designChoice,passed:action.designPassed===true};s.notice=action.checks.every(c=>c.passed)?(action.designChoice===s.gameplay.designChoice&&action.designChoice?(action.designPassed?'화면과 색상 모두 통과! 보너스 창에서 보상을 받아 보세요.':'의뢰 검사는 통과했어요. 선택한 버튼 색은 아직 달라요.'):'손님 확인을 마쳤어요. 지우에게 알려 주세요.'):'아직 해결할 항목이 있어요. 검사 결과를 확인해 보세요.';return s;}
  if(action.type==='install-server'){if(s.mission<2){s.notice='세 번째 의뢰에서 서버가 지급됩니다.';return s;}s.serverReady=true;log(s,'[mono-server] Ubuntu 24.04 설치 완료 · 가상 서버');return s;}

@@ -16,7 +16,7 @@ function runtime(html:string,storageMode:'ok'|'blocked'|'corrupt'|'quota'='ok',s
  return {nodes,store,submit:(message:string,item='')=>{nodes.message.value=message;nodes.item.value=item;nodes.inquiry.events.submit({preventDefault:()=>{}});}};
 }
 test('portable HTML is readable, self contained, localized, and rejects invalid sources',()=>{
- for(const lang of ['ko','en','ja'] as const){const html=buildStudioExport(RELEASE_EXAMPLE,lang);assert.ok(html.startsWith('<!doctype html>'));assert.ok(html.includes('<html lang="'+lang+'">'));assert.ok(html.includes('function renderItems()'));assert.ok(html.includes('function validRequests(value)'));assert.ok(html.includes('const app = JSON.parse'));assert.ok(Buffer.byteLength(html)<512*1024);assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|\bfetch\(|\beval\(|new Function/);}
+ for(const lang of ['ko','en','ja','zh'] as const){const html=buildStudioExport(RELEASE_EXAMPLE,lang);assert.ok(html.startsWith('<!doctype html>'));assert.ok(html.includes('<html lang="'+lang+'">'));assert.ok(html.includes('function renderItems()'));assert.ok(html.includes('function validRequests(value)'));assert.ok(html.includes('const app = JSON.parse'));assert.ok(Buffer.byteLength(html)<512*1024);assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+href=|\bfetch\(|\beval\(|new Function/);}
  for(const files of [{...RELEASE_EXAMPLE,'style.css':'.portal { width: 100%; background: url(https://bad); }'},{...RELEASE_EXAMPLE,'server.json':'{}'},{...RELEASE_EXAMPLE,'extra.js':'anything'},{}])assert.throws(()=>buildStudioExport(files,'en'));
  assert.throws(()=>buildStudioExport(RELEASE_EXAMPLE,'en','../../secret'));
 });

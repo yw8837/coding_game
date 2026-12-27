@@ -308,7 +308,7 @@ async function portable(){
 }
 (async()=>{
  await fs.mkdir(out,{recursive:true});const fixture=new PNG({width:40,height:28});for(let i=0;i<fixture.data.length;i+=4){fixture.data[i]=240;fixture.data[i+1]=116;fixture.data[i+2]=63;fixture.data[i+3]=255;}await fs.writeFile(path.join(out,'fixture-photo.png'),PNG.sync.write(fixture));
- for(const language of requested)for(const kind of language==='en'?['website','webapp']:['webapp']){
+ for(const language of requested)for(const kind of ['website','webapp']){
   const id=language+'-'+kind,dir=path.join(out,id);await fs.mkdir(dir,{recursive:true});current={id,language,kind,dir,profile:path.join(dir,'profile-'+Date.now()),externalProbeRequests:0};current.save=path.join(current.profile,'saves/game.json');report.cases.push(current);await seed();await launch(language==='en');await author(kind,language);assert.equal(current.externalProbeRequests,0);
  }
  if(requested.includes('en'))await legacyUpgrade();await portable();assert.deepEqual(report.errors,[]);report.passed=true;await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:true,cases:report.cases.length,report:path.join(out,'report.json')}));

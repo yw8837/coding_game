@@ -42,13 +42,20 @@ for (const record of records) {
 const studio = await read('full-version-quality/studio-native-report.json');
 assert.equal(studio.passed, true);
 assert.deepEqual(studio.errors, []);
-assert.deepEqual(new Set(studio.portableAppLocales), new Set(['en', 'ko', 'ja']));
+const languages = ['en', 'ko', 'ja', 'zh'];
+assert.deepEqual(new Set(studio.portableAppLocales), new Set(languages));
+for (const language of languages) {
+  const viewports = studio.studioViewports.filter(view => view.lang === language);
+  assert.deepEqual(viewports.map(view => view.requested), [[960, 640], [1600, 900]], 'Missing studio sizes: ' + language);
+}
 assert.equal(studio.inertMarkupStorageQuotaAndCorruption, true);
 const authored = await read('authored-project-native/report.json');
 assert.equal(authored.passed, true);
 assert.deepEqual(authored.errors, []);
-assert.ok(authored.cases.length >= 4 && authored.cases.every(row => row.passed), 'Authored project cases incomplete');
-for (const id of ['en-website', 'en-webapp', 'ko-webapp', 'ja-webapp', 'zh-webapp']) {
+const projects = languages.flatMap(language => [language + '-website', language + '-webapp']);
+assert.equal(authored.cases.length, projects.length);
+assert.ok(authored.cases.every(row => row.passed), 'Authored project cases incomplete');
+for (const id of projects) {
   const row = authored.cases.find(candidate => candidate.id === id);
   assert.ok(row?.offlineExport, 'Missing authored export: ' + id);
   assert.equal(row.localLinkKeptInExport, true, 'Portable section link failed: ' + id);

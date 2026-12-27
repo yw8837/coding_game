@@ -1,3 +1,4 @@
+import {prepareWorkspace} from './virtual-workspace.ts';
 import {WORKSPACE_SAVE_BUDGET_CHARS} from './save-limits.ts';
 import {authoredProjectFormat,authoredStartFiles,MAX_ASSETS_SOURCE,type AuthoredFormat,type AuthoredLanguage} from './release-authored.ts';
 import {evaluateRelease,releaseFiles,releaseHash,releasePublishedFresh,type ReleaseProgress} from './release.ts';
@@ -35,9 +36,9 @@ export function studioHasUnsnapshottedChanges(s:Host):boolean{
  const p=s.gameplay.career.studio;return !!p&&p.snapshots.at(-1)?.hash!==releaseHash(studioFiles(s));
 }
 function replaceStudio(s:Host,files:StudioSourceMap):void{
+ prepareWorkspace(s,STUDIO_ROOT,Object.keys(files));
  for(const path of Object.keys(s.machines.local.files))if(path===STUDIO_ROOT||path.startsWith(STUDIO_ROOT+'/'))delete s.machines.local.files[path];
  for(const [file,source] of Object.entries(files))s.machines.local.files[STUDIO_ROOT+'/'+file]=source;
- for(const dir of ['/home/dev/studio',STUDIO_ROOT])if(!s.machines.local.dirs.includes(dir))s.machines.local.dirs.push(dir);
 }
 function studioFitsSave(s:Host,files:StudioSourceMap,studio:StudioProgress):boolean{
  const localFiles={...s.machines.local.files};for(const path of Object.keys(localFiles))if(path.startsWith(STUDIO_ROOT+'/'))delete localFiles[path];for(const [file,content] of Object.entries(files))localFiles[STUDIO_ROOT+'/'+file]=content;
@@ -93,6 +94,7 @@ export function applyStudio(s:Host,a:StudioAction):void{
  if(a.type==='career-studio-edit'){
   if(!studioSourceMapValid({[a.file]:a.content}))return;
   if(!studioFitsSave(s,{...studioFiles(s),[a.file]:a.content},p))return;
+  prepareWorkspace(s,STUDIO_ROOT,[a.file]);
   s.machines.local.files[STUDIO_ROOT+'/'+a.file]=a.content;invalidateStudio(s);return;
  }
  const files=studioFiles(s),hash=releaseHash(files);

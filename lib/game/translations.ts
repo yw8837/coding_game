@@ -726,6 +726,8 @@ export function translate(input:string,language:Language):string{
   if(row)return input.replace(input.trim(),()=>row[language==='en'?0:1]);
  }
  const patterns:[RegExp,(m:RegExpMatchArray)=>[string,string,string]][]=[
+  [/^저장 공간이 부족해 작업을 적용하지 않았어요\. 필요 없는 파일을 정리한 뒤 다시 시도하세요\.$/,()=>['Not enough save space. Nothing changed. Remove unused files and try again.','保存容量が足りないため、変更しませんでした。不要なファイルを整理してからもう一度お試しください。','存档空间不足，未应用更改。请清理不需要的文件后重试。']],
+  [/^먼저 만든 파일과 폴더를 보관했어요\. (.+)$/,m=>[`Your earlier files and folders are safe at ${m[1]}`,`元のファイルとフォルダを保存しました。${m[1]}`,`原有的文件和文件夹已保存在 ${m[1]}`]],
   [/^(.+) 배경을 적용했어요\.$/,m=>[`${translate(m[1],'en')} wallpaper applied.`,`${translate(m[1],'ja')}の壁紙を適用しました。`,`已应用壁纸：${translate(m[1],'zh')}。`]],
   [/^(.+) 배경을 구입하고 적용했어요\.$/,m=>[`${translate(m[1],'en')} wallpaper purchased and applied.`,`${translate(m[1],'ja')}の壁紙を購入して適用しました。`,`已购买并应用壁纸：${translate(m[1],'zh')}。`]],
   [/^정의되지 않은 값: (.+)$/,m=>[`Unknown value: ${m[1]}`,`未定義の値：${m[1]}`,`未定义的值：${m[1]}`]],

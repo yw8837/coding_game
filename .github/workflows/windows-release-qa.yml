@@ -175,6 +175,8 @@ jobs:
             output/coach-qa/*-kitchen-draft.png
             output/full-version-quality/*.json
             output/full-version-quality/fullscreen-settings.png
+            output/full-version-quality/studio-*.png
+            output/full-version-quality/portable-app-*.png
             output/context-menu-qa/*report.json
             output/steam-qa/*.json
             output/steam-qa/*.png

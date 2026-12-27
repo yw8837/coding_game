@@ -56,7 +56,7 @@ async function openStudio(){
  report.restoreCancelAndFreshness=true;report.nativeExportCancel=true;
  // A real main-process write with a deterministic QA save-dialog result.
  const exported=[];
- for(const lang of ['en','ko','ja']){
+ for(const lang of ['en','ko','ja','zh']){
   await language(lang);const destination=path.join(out,'exported-app-'+lang+'.html');
   await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);
   await page.getByTestId('studio-export').click();await until(async()=>{try{return (await fs.stat(destination)).size>1000;}catch{return false;}},true);
@@ -87,6 +87,10 @@ async function openStudio(){
  for(const {lang,destination} of exported){
   const context=await browser.newContext({locale:lang,viewport:{width:960,height:720}}),p=await context.newPage();p.on('pageerror',e=>errors.push(String(e)));let external=0;p.on('request',r=>{if(/^https?:/.test(r.url()))external++;});
   await p.goto(pathToFileURL(destination).href);assert.equal(await p.locator('html').getAttribute('lang'),lang);assert.equal(await p.locator('#items>li').count(),2);
+  const searchLabel={en:'Search items',ko:'목록 검색',ja:'一覧を検索',zh:'搜索条目'}[lang];
+  const noteLabel={en:'Your message',ko:'문의 내용',ja:'問い合わせ内容',zh:'咨询内容'}[lang];
+  assert.equal(await p.getByRole('searchbox',{name:searchLabel,exact:true}).count(),1);
+  assert.equal(await p.getByRole('textbox',{name:noteLabel,exact:true}).count(),1);
   await p.locator('#search').fill('Bakery');assert.equal(await p.locator('#items>li').count(),1);await p.locator('#search').fill('nothing-matches');assert.equal(await p.locator('#empty').isVisible(),true);await p.locator('#search').fill('');
   await p.locator('#message').fill('A real local enquiry ☕');await p.locator('#inquiry button').click();assert.equal(await p.locator('#requests>li').count(),1);await p.reload();assert.equal(await p.locator('#requests>li').count(),1);
   const hostile='</script><img src="https://invalid.example/probe" onerror="window.__injected=1">';
@@ -98,6 +102,6 @@ async function openStudio(){
   await p.setViewportSize({width:360,height:740});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(external,0);
   await p.screenshot({path:path.join(out,'portable-app-'+lang+'.png')});await context.close();
  }
- await browser.close();browser=null;report.portableAppLocales=['en','ko','ja'];report.exportSearchAndLocalPersistence=true;report.inertMarkupStorageQuotaAndCorruption=true;assert.deepEqual(errors,[]);report.passed=true;
+ await browser.close();browser=null;report.portableAppLocales=exported.map(item=>item.lang);report.exportSearchAndLocalPersistence=true;report.inertMarkupStorageQuotaAndCorruption=true;assert.deepEqual(errors,[]);report.passed=true;
  await fs.writeFile(path.join(out,'studio-native-report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 })().catch(async error=>{report.error=String(error);console.error(error);process.exitCode=1;if(page&&!page.isClosed())await page.screenshot({path:path.join(out,'studio-failure.png')}).catch(()=>{});await fs.writeFile(path.join(out,'studio-native-report.json'),JSON.stringify(report,null,2));}).finally(async()=>{if(browser)await browser.close().catch(()=>{});if(app){await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.destroy())).catch(()=>{});await app.close().catch(()=>{});}});

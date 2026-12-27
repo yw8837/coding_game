@@ -1,3 +1,4 @@
+import {prepareWorkspace} from './virtual-workspace.ts';
 import {WORKSPACE_SAVE_BUDGET_CHARS} from './save-limits.ts';
 import {authoredProjectFormat,authoredStartFiles,validateAuthoredRelease,MAX_ASSETS_SOURCE,type AuthoredFormat,type AuthoredLanguage,type AuthoredEvaluation} from './release-authored.ts';
 import {localizedCopy} from './zh.ts';
@@ -112,7 +113,7 @@ export function applyRelease(s:Host,action:ReleaseAction):void{
   progress.started=true;
   progress.formatRevision=2;
   if(format)progress.authoredFormat=format;
-  for(const directory of ['/home/dev/studio',RELEASE_ROOT])if(!s.machines.local.dirs.includes(directory))s.machines.local.dirs.push(directory);
+  prepareWorkspace(s,RELEASE_ROOT,Object.keys(startFiles),true);
   for(const [file,content] of Object.entries(startFiles))s.machines.local.files[RELEASE_ROOT+'/'+file]=content;return;
  }
  if(!progress.started)return;
@@ -120,6 +121,7 @@ export function applyRelease(s:Host,action:ReleaseAction):void{
   if(!isReleaseFile(action.file)||typeof action.content!=='string'||action.content.length>(action.file==='assets.json'?MAX_ASSETS_SOURCE:MAX_SOURCE)||action.file==='assets.json'&&!progress.authoredFormat&&!authoredProjectFormat(releaseFiles(s)))return;
   const projected={...s,machines:{...s.machines,local:{...s.machines.local,files:{...s.machines.local.files,[RELEASE_ROOT+'/'+action.file]:action.content}}}};
   if(JSON.stringify(projected).length>WORKSPACE_SAVE_BUDGET_CHARS){s.notice='사진과 파일이 저장 용량에 가까워요. 사진 크기를 줄여 주세요. / Photos and files are close to the save limit. Import smaller images. / 写真とファイルが保存容量に近づいています。小さい画像を読み込んでください。';return;}
+  prepareWorkspace(s,RELEASE_ROOT,[action.file]);
   s.machines.local.files[RELEASE_ROOT+'/'+action.file]=action.content;progress.proof=null;progress.build=null;return;
  }
  const files=releaseFiles(s);invalidateRelease(s);

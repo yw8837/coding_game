@@ -1,3 +1,4 @@
+import {prepareWorkspace} from './virtual-workspace.ts';
 import type {GameState} from './engine.ts';
 import {runPython,formatPyError} from './py-runtime.ts';
 import {executeSql,formatSqlResult,formatSqlCell,describeSchema,listTables,type SqlDatabase,type SqlResult} from './sql-engine.ts';
@@ -29,9 +30,9 @@ export function opsPathReadOnly(path:string):boolean{
 export function opsPrivatePath(path:string):boolean{return Object.values(OPS_ROOTS).some(root=>inside(path,root));}
 
 function placeFiles(s:GameState,job:OpsJob,overwrite:(name:string)=>boolean):void{
- const m=s.machines.local,folder=opsFolder(job);
- for(const dir of ['/home','/home/dev',OPS_ROOTS[job.track],folder])if(!m.dirs.includes(dir))m.dirs.push(dir);
- for(const [name,content] of Object.entries(opsStartFiles(job))){const path=folder+'/'+name;if(m.files[path]===undefined||overwrite(name))m.files[path]=content;}
+ const m=s.machines.local,folder=opsFolder(job),sources=opsStartFiles(job);
+ prepareWorkspace(s,folder,Object.keys(sources));
+ for(const [name,content] of Object.entries(sources)){const path=folder+'/'+name;if(m.files[path]===undefined||overwrite(name))m.files[path]=content;}
 }
 export function applyOps(s:GameState,action:OpsAction):GameState{
  const job=opsJob(action.id),ops=progress(s);
