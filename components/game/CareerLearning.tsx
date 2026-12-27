@@ -19,7 +19,7 @@ type RetryGuest=NonNullable<ReturnType<typeof retryCustomer>>;
 
 function CustomerRetry({guest,jobId,files}:{guest:RetryGuest;jobId:string;files:Record<string,string>}){
  const lang=useLanguage();
- const format=(value:string)=>customerOutcome(jobId,guest.index,value,lang,guest.current.unit,guest.current.expected);
+ const format=(value:string)=>customerOutcome(jobId,guest.current,value,lang);
  const visit=shopTrialForCase(jobId,guest.index);
  const packing=visit?.id==='bakery-price'?bakeryPacking(files,visit.input.quantity).current:null;
  return <div className="retry-customer" data-testid="retry-customer">

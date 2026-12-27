@@ -182,7 +182,7 @@ export function CareerPlayground({job,files,evaluation,unsaved=false,completed=f
  const index=Math.min(selected,scene.cases.length-1),check=scene.cases[index];
  const source=JSON.stringify(files),fresh=run?.source===source&&run.selected===index;
  const Icon=({receipt:ReceiptText,access:DoorOpen,list:ListChecks,schedule:Clock,screen:Monitor,network:Radio})[scene.scene];
- const value=(raw:string)=>customerOutcome(job.id,index,raw,lang,check.unit,check.expected);
+ const value=(raw:string)=>customerOutcome(job.id,check,raw,lang);
  const select=(index:number)=>onFocusCase({index});
  const runCase=(next:number,replay=true)=>{
   const result=caseTrial(scene,source,next);

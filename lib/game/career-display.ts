@@ -1,5 +1,6 @@
 import {localizedCopy} from './zh.ts';
 import type {Localized} from './career-content.ts';
+import type {CareerCheck} from './career-evaluation.ts';
 type Lang='ko'|'en'|'ja'|'zh';
 const pick=(lang:Lang,ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
 const STAMP=/^D([+-]\d+) (\d{2}:\d{2})$/,LOG_LINE=/^\d{2}:\d{2} (?:INFO|WARN|ERROR) \//;
@@ -48,7 +49,7 @@ export function customerCaseName(name:Localized,lang:Lang):string{
 
 // The customer sees what happened. The detailed test receipt also shows the
 // raw boolean so the player can connect that behavior with the program.
-function booleanOutcome(id:string,yes:boolean,lang:Lang,sceneIndex?:number):string {
+function booleanOutcome(id:string,yes:boolean,lang:Lang):string {
   const tr=(ko:string,en:string,ja:string,zh:string)=>pick(lang,ko,en,ja,zh);
   let label=yes?tr('예','Yes','はい','是'):tr('아니요','No','いいえ','否');
   switch(id){
@@ -62,31 +63,45 @@ function booleanOutcome(id:string,yes:boolean,lang:Lang,sceneIndex?:number):stri
     label=yes?tr('진열 중','On display','陳列中','已上架'):tr('진열 안 함','Off display','非表示','已下架');
     break;
    case 'clinic-form':
-    if(sceneIndex===0)return yes?tr('커서 이동','Cursor moves','カーソル移動','光标移动'):tr('커서 그대로','No focus','移動しない','光标不动');
-    if(sceneIndex===1)return yes?tr('빈칸 차단','Blank blocked','空欄を拒否','拦截空值'):tr('빈칸 허용','Blank allowed','空欄を許可','允许留空');
-    if(sceneIndex===2)return yes?tr('예약 전송','Booking sent','予約を送信','预约已发送'):tr('전송 안 됨','Not sent','未送信','未发送');
     label=yes?tr('작동함','Works','動作する','生效'):tr('작동 안 함','Not working','動作しない','未生效');
     break;
    case 'archive-backup':
     label=yes?tr('보관','Kept','保持','保留'):tr('삭제','Removed','削除','删除');
     break;
-   case 'contacts-clean':
-    if(sceneIndex===3)return yes?tr('빈 주소 포함','Blank included','空欄あり','含空地址'):tr('빈 주소 제외','Blank skipped','空欄なし','已跳过空地址');
-    break;
-   case 'workshop-slots':
-    if(sceneIndex===2||sceneIndex===3)return yes?tr('순서 맞음','In order','順番どおり','顺序正确'):tr('순서 어긋남','Out of order','順番が違う','顺序有误');
-    break;
-   case 'photo-cache':
-    if(sceneIndex===3)return yes?tr('계정별 구분','Separate albums','個別表示','按账号分开'):tr('계정 구분 없음','Shared album','共通表示','未区分账号');
-    break;
   }
   return label;
 }
 
-export function customerOutcome(id:string,sceneIndex:number,raw:string,lang:Lang,unit?:ReceiptUnit,expected?:string):string {
- if(raw==='true'||raw==='false')return booleanOutcome(id,raw==='true',lang,sceneIndex);
- if(id==='market-filter'&&sceneIndex<3&&expected===raw&&['apple','carrot','bread'].includes(raw))
-  return booleanOutcome(id,true,lang,sceneIndex);
+// The diagnostic identity is shared by the configuration and code evaluators.
+// Reordering the displayed cases must not change the meaning of a boolean.
+function checkOutcome(id:string,identity:string,yes:boolean,lang:Lang){
+ const tr=(ko:string,en:string,ja:string,zh:string)=>pick(lang,ko,en,ja,zh);
+ switch(identity){
+  case 'Label links to name input':
+   return yes?tr('커서 이동','Cursor moves','カーソル移動','光标移动'):tr('커서 그대로','No focus','移動しない','光标不动');
+  case 'Reject empty name':
+   return yes?tr('빈칸 차단','Blank blocked','空欄を拒否','拦截空值'):tr('빈칸 허용','Blank allowed','空欄を許可','允许留空');
+  case 'Booking submits':
+   return yes?tr('예약 전송','Booking sent','予約を送信','预约已发送'):tr('전송 안 됨','Not sent','未送信','未发送');
+  case 'Contains blank address':
+   return yes?tr('빈 주소 포함','Blank included','空欄あり','含空地址'):tr('빈 주소 제외','Blank skipped','空欄なし','已跳过空地址');
+  case 'B follows A':
+  case 'C follows B':
+   return yes?tr('순서 맞음','In order','順番どおり','顺序正确'):tr('순서 어긋남','Out of order','順番が違う','顺序有误');
+  case 'Separate users':
+   return yes?tr('계정별 구분','Separate albums','個別表示','按账号分开'):tr('계정 구분 없음','Shared album','共通表示','未区分账号');
+  default:return booleanOutcome(id,yes,lang);
+ }
+}
+
+export function customerOutcome(id:string,check:CareerCheck,raw:string,lang:Lang):string {
+ const {expected,unit}=check;
+ if(raw==='true'||raw==='false'){
+  if(expected!=='true'&&expected!=='false')return raw;
+  return checkOutcome(id,check.name.en,raw==='true',lang);
+ }
+ if(id==='market-filter'&&expected===raw&&['apple','carrot','bread'].includes(raw))
+  return booleanOutcome(id,true,lang);
  if(raw==='missing')return pick(lang,'목록에 없음','Not in list','一覧にありません','不在列表中');
  if(!unit&&/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw)))return Number(raw).toLocaleString(lang);
  return receiptValue(id,raw,lang,unit,expected);

@@ -93,7 +93,7 @@ export function CareerCaseControls({jobId,lang,scene,source,index,run,guided,val
     <div><span>{tr('현재 파일의 결과','Your file returns','現在のファイルの結果')}</span><strong data-testid="career-scenario-actual">{fresh?value(run.actual):'—'}</strong></div>
     {previous&&prior&&<p className="case-comparison" data-testid="case-comparison" data-result={previous.passed?'match':'difference'}>
      {previous.passed?<Check size={15} aria-label={tr('정상','Matches','一致','符合')}/>:<TriangleAlert size={15} aria-label={tr('차이 발견','Mismatch','不一致','不符')}/>}
-     <span>{tr('직전','Previous','直前','上一次')} · {customerCaseName(prior.name,lang)} → <b>{customerOutcome(jobId,previous.selected,previous.actual,lang,prior.unit,prior.expected)}</b></span>
+     <span>{tr('직전','Previous','直前','上一次')} · {customerCaseName(prior.name,lang)} → <b>{customerOutcome(jobId,prior,previous.actual,lang)}</b></span>
     </p>}
     <p>{scene.unavailable?tr('파일을 읽을 수 없어요. 편집 화면에서 파일 형식을 먼저 고쳐 주세요.','The file could not be read. Repair its format in the editor first.','ファイルを読めません。編集画面で形式を先に直してください。')
      :discovery&&compare?tr('이때는 정상이에요. 다른 조건을 골라 보세요.','This one works. Try another case.','ここは正常です。別の条件を試しましょう。','这次正常，再换个条件试试。')
