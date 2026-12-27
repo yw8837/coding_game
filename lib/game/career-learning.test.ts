@@ -116,6 +116,70 @@ test('edits change one JSON leaf and preserve custom unrelated fields',()=>{
  const result=applyLearningStep('bakery-price','packSize',files,'6');assert.equal(result.ok,true);
  if(result.ok)assert.deepEqual(JSON.parse(result.content),{custom:{note:'keep'},packPrice:10800,unitPrice:1800,packSize:6});
 });
+test('the museum guide respects equivalent percentages before the remaining repair',()=>{
+ const job=CAREER_JOBS.find(j=>j.id==='museum-layout')!,file='gallery.css';
+ for(const width of ['100%','100.0%','0100.00%']){
+  const changed=applyLearningStep(job.id,'width',job.files,width);
+  assert.ok(changed.ok&&changed.correct,width);
+  const partial={[file]:changed.content};
+  assert.equal(learningProgress(job.id,partial).done,1,width);
+  assert.equal(evaluateCareer(job.id,partial).passed,false,'padding still spills');
+  const fix=applyLearningStep(job.id,'box-sizing',partial,'border-box');
+  assert.ok(fix.ok&&fix.correct);
+  assert.equal(evaluateCareer(job.id,{[file]:fix.content}).passed,true);
+ }
+ for(const width of ['100px','99.999%','101%']){
+  const changed=applyLearningStep(job.id,'width',job.files,width);
+  assert.ok(changed.ok&&!changed.correct,width);
+ }
+ for(const [key,value] of [['width','border-box'],['box-sizing','100%'],['width','10000001px']]){
+  assert.deepEqual(applyLearningStep(job.id,key,job.files,value),{ok:false,reason:'input'});
+ }
+});
+
+test('the museum guide edits the effective declaration and keeps notes and fallback values',()=>{
+ const id='museum-layout',file='gallery.css';
+ const css='/* old .gallery {width: 1px;} */\n.gallery { width: 75%; /* width: 40%; */ max-width: 900px; padding: 16px; box-sizing: border-box; width: /* actual */ 960px /* keep */ }';
+ const files={[file]:css};
+ const before=learningProgress(id,files);
+ assert.equal(before.states[0].current,'960px');
+ assert.equal(before.done,1);
+ const fixed=applyLearningStep(id,'width',files,'100%');
+ assert.ok(fixed.ok&&fixed.correct);
+ assert.equal(fixed.content,css.replace('960px','100%'));
+ assert.equal(files[file],css);
+ assert.equal(evaluateCareer(id,{[file]:fixed.content}).passed,true);
+});
+
+test('clinic guidance follows the id actually used by the patient field as other steps remain',()=>{
+ const job=CAREER_JOBS.find(j=>j.id==='clinic-form')!,file='booking.html';
+ const form=job.files[file].replace('id="name"', "id='visitor'");
+ const attempt=applyLearningStep(job.id,'label-for',{[file]:form},'visitor');
+ assert.ok(attempt.ok&&attempt.correct);
+ const partial={[file]:attempt.content};
+ assert.ok(evaluateCareer(job.id,partial).checks[0].passed);
+ assert.equal(learningProgress(job.id,partial).done,1);
+ const wrong=applyLearningStep(job.id,'label-for',partial,'name');
+ assert.ok(wrong.ok&&!wrong.correct);
+ assert.equal(learningProgress(job.id,{[file]:wrong.content}).done,0);
+ assert.equal(evaluateCareer(job.id,{[file]:wrong.content}).checks[0].passed,false);
+});
+
+test('clinic guidance only changes the intended element and ignores markup in comments',()=>{
+ const job=CAREER_JOBS.find(j=>j.id==='clinic-form')!,file='booking.html';
+ const note='<!-- <label for="former">Name</label><input id="name" required><button type="submit">Go</button> -->';
+ const html=note+job.files[file].replace('for="guest"','title="why for labels" for="guest"');
+ let files={[file]:html};
+ assert.equal(learningProgress(job.id,files).done,0);
+ for(const [key,value] of [['label-for','name'],['input-required','true'],['button-type','submit']]){
+  const change=applyLearningStep(job.id,key,files,value);
+  assert.ok(change.ok&&change.correct,key);
+  assert.ok(change.content.startsWith(note)&&change.content.includes('title="why for labels"'));
+  files={[file]:change.content};
+ }
+ assert.equal(evaluateCareer(job.id,files).passed,true);
+});
+
 test('reordered CSS width does not overwrite max-width and CSV supports quoted cells',()=>{
  const css={...CAREER_JOBS.find(j=>j.id==='museum-layout')!.files,'gallery.css':'.gallery { max-width: 900px; width: 960px; padding: 16px; box-sizing: content-box; }'};
  const result=applyLearningStep('museum-layout','width',css,'100%');assert.equal(result.ok,true);

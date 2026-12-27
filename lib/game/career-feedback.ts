@@ -3,7 +3,8 @@ import type {CareerCheck,CareerEvaluation} from './career-evaluation.ts';
 import {careerHash} from './career.ts';
 import {CAREER_CODE_FILE,careerCodeModeSafe,careerCodeSpec} from './career-code.ts';
 
-export type CareerSourceTarget={file:string;line?:number};
+import type {CareerSourceTarget} from './career-source.ts';
+export type {CareerSourceTarget} from './career-source.ts';
 export type CareerFeedback={
  status:'draft'|'unchecked'|'stale'|'checked';passed:number|null;total:number;
  firstFailure:CareerCheck|null;target:CareerSourceTarget|null;candidates:string[];formatBlocked:boolean;
@@ -34,7 +35,9 @@ export function careerFailureTarget(id:string,files:Record<string,string>,check:
  if(check.name.en==='File format'){
   const invalid=Object.keys(job.files).filter(file=>typeof files[file]!=='string'||files[file].length>20000);
   if(invalid.length===1)return {file:invalid[0]};
-  // Parse errors do not identify their source. Only a single-file job is unambiguous.
+  // Readers may attach the original location. Only accept files owned by this job.
+  if(check.source && Object.hasOwn(job.files,check.source.file))return check.source;
+  // A generic value error need not identify which file was being checked.
   if(Object.keys(job.files).length===1&&!javascript)return {file:Object.keys(job.files)[0]};
   if(javascript&&/solution\.js/.test(check.actual))return {file:CAREER_CODE_FILE};
   return null;
@@ -51,7 +54,7 @@ export function careerFailureTarget(id:string,files:Record<string,string>,check:
 /** No live success/count is presented as a checked result without matching saved evidence. */
 export function careerFeedback(id:string,files:Record<string,string>,evaluation:CareerEvaluation,proof:{hash:string;passed:boolean}|undefined,unsaved=false):CareerFeedback {
  const job=CAREER_JOBS.find(item=>item.id===id),candidates=job?Object.keys(job.files):[];
- const status=unsaved?'draft':!proof?'unchecked':proof.hash!==careerHash(files)?'stale':'checked';
+ const status=unsaved?'draft':!proof?'unchecked':proof.hash!==careerHash(files)||proof.passed!==evaluation.passed?'stale':'checked';
  const formatBlocked=evaluation.checks[0]?.name.en==='File format';
  const executed=formatBlocked?evaluation.checks.slice(0,1):evaluation.checks;
  const checked=status==='checked',firstFailure=checked?executed.find(check=>!check.passed)??null:null;

@@ -1,5 +1,16 @@
 # Desktop browser checks
 
+## Museum and clinic contracts
+
+The four-language `learning.py` route uses the actual café save. In the museum,
+try the keyboard on the width slider and compare 360, 899, 900, 901 and 1200px
+before and after the repair. The gallery should show three decoded pictures,
+the original width when the phone view is repaired and the same saved state
+when returning to the selected case. Japanese and Simplified Chinese enter
+`100.0%` to exercise equivalent CSS syntax. The contract unit tests also cover
+a changed input id in the clinic, syntax errors with source ranges and alternate
+layout rules.
+
 ## Python and SQL jobs
 
 After a desktop build, run `python tests/e2e/coach-renderer.py` and then

@@ -51,13 +51,36 @@ test('JavaScript function failures point at actual solution mode and only interp
  assert.deepEqual(careerFailureTarget(bakery.id,files,wrong),{file:'solution.js'});
 });
 
-test('format failures count only the executed format check and do not guess a multi-file parse location',()=>{
+test('format failures count only the executed check and distinguish known parser sources from ambiguous data',()=>{
  const contacts=CAREER_JOBS.find(job=>job.id==='contacts-clean')!,files={...contacts.files,'clean.json':'{'};
  const result=evaluateCareer(contacts.id,files),model=careerFeedback(contacts.id,files,result,{hash:careerHash(files),passed:false});
- assert.equal(model.formatBlocked,true);assert.equal(model.passed,0);assert.equal(model.total,1);assert.equal(model.target,null);
+ assert.equal(model.formatBlocked,true);assert.equal(model.passed,0);assert.equal(model.total,1);assert.deepEqual(model.target,{file:'clean.json'});
+ const unlocated={...model.firstFailure!,source:undefined};
+ assert.equal(careerFailureTarget(contacts.id,files,unlocated),null);
+ assert.equal(careerFailureTarget(contacts.id,files,{...unlocated,source:{file:'other.json',line:2}}),null);
+ const invalidFlag={...contacts.files,'clean.json':'{"trim":"true"}'};
+ const unchecked=evaluateCareer(contacts.id,invalidFlag);
+ assert.equal(unchecked.checks[0].actual,'true or false required');
+ assert.equal(careerFailureTarget(contacts.id,invalidFlag,unchecked.checks[0]),null);
  assert.deepEqual(model.candidates,Object.keys(contacts.files));
  const missing={...contacts.files};delete missing['contacts.csv'];
  assert.deepEqual(careerFailureTarget(contacts.id,missing,evaluateCareer(contacts.id,missing).checks[0]),{file:'contacts.csv'});
  const single={...bakery.files,'pricing.json':'{'};
  assert.deepEqual(careerFailureTarget(bakery.id,single,evaluateCareer(bakery.id,single).checks[0]),{file:'pricing.json'});
+});
+
+test('a stored proof with an earlier verdict cannot count as a fresh check of unchanged bytes',()=>{
+ const id='museum-layout';
+ for(const css of ['.gallery {width:100 %;max-width:900px;padding:16px;box-sizing:border-box;}',
+                    '.gallery {width:min(100%,900px);padding:16px;box-sizing:border-box;}']){
+  const files={'gallery.css':css};
+  const current=evaluateCareer(id,files);
+  const previous={hash:careerHash(files),passed:!current.passed};
+  const old=careerFeedback(id,files,current,previous);
+  assert.equal(old.status,'stale');
+  assert.equal(old.passed,null);
+  assert.equal(old.firstFailure,null);
+  assert.equal(old.target,null);
+  assert.equal(careerFeedback(id,files,current,{...previous,passed:current.passed}).status,'checked');
+ }
 });

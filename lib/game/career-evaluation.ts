@@ -1,3 +1,6 @@
+import {CareerSourceError,readJobJson,type CareerSourceTarget} from './career-source.ts';
+import {clinicForm} from './career-clinic.ts';
+import {GALLERY_SCREENS,galleryRule,measureGallery} from './career-gallery.ts';
 import {readCareerCsv,sameRecords,csvNumber,type Row} from './career-csv.ts';
 import {marketScene,schoolScene,invoiceScene} from './career-shop-scenes.ts';
 import type {ReceiptUnit} from './career-display.ts';
@@ -6,7 +9,7 @@ import {archiveCounter,festivalCounter,type ClientCounter} from './career-counte
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
 import {careerCodeMode,careerCodeSpec,evaluateCareerCode} from './career-code.ts';
 /** `hint` is a localized next step, set only on failed JavaScript-mode checks. */
-export type CareerCheck={name:Localized;passed:boolean;expected:string;actual:string;hint?:Localized;unit?:ReceiptUnit};
+export type CareerCheck={source?:CareerSourceTarget;name:Localized;passed:boolean;expected:string;actual:string;hint?:Localized;unit?:ReceiptUnit};
 export type CareerEvaluation={counter?:ClientCounter;passed:boolean;checks:CareerCheck[];preview:{label:Localized;value:string}[]};
 function display(value:unknown):string{return typeof value==='string'?value:JSON.stringify(value)??'null';}
 type CustomerCase={name:Localized;expected:unknown;actual:unknown;clue?:string;unit?:ReceiptUnit};
@@ -17,12 +20,14 @@ function proof(cases:CustomerCase[]):CareerEvaluation {
  });
  return {passed:checks.length>=3&&checks.every(c=>c.passed),checks,preview:checks.map(c=>({label:c.name,value:c.actual}))};
 }
-function bad(message:string):CareerEvaluation {
- return proof([
+function bad(message:string,source?:CareerSourceTarget):CareerEvaluation {
+ const result=proof([
   {name:L('파일 형식','File format','ファイル形式'),expected:'readable supported format',actual:message},
   {name:L('계산 실행','Calculation','計算'),expected:'valid input',actual:'not run'},
   {name:L('전달 준비','Ready to deliver','納品準備'),expected:'all cases pass',actual:'not ready'},
  ]);
+ if(source)result.checks[0].source=source;
+ return result;
 }
 function numeric(value:unknown,min=0,max=10000000):number {
  if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw new Error('invalid number');
@@ -32,16 +37,11 @@ function integer(value:unknown,min=0,max=10000000):number {const n=numeric(value
 function text(value:unknown,allowed?:string[]):string {if(typeof value!=='string'||value.length>500||(allowed&&!allowed.includes(value)))throw new Error('unsupported text value');return value;}
 function flag(value:unknown):boolean {if(typeof value!=='boolean')throw new Error('true or false required');return value;}
 function obj(value:unknown):Record<string,unknown> {if(!value||Array.isArray(value)||typeof value!=='object')throw new Error('object required');return value as Record<string,unknown>;}
-function json(files:Record<string,string>,path:string):Record<string,unknown>{return obj(JSON.parse(files[path]));}
-const csv=(files:Record<string,string>,path:string,columns:string[])=>readCareerCsv(files[path],columns);
+function json(files:Record<string,string>,path:string):Record<string,unknown>{return obj(readJobJson(path,files[path]));}
+const csv=(files:Record<string,string>,path:string,columns:string[])=>readCareerCsv(files[path],columns,path);
 function row(rows:Row[],field:string,value:string):Row {const matches=rows.filter(r=>r[field]===value);if(matches.length!==1)throw new Error('missing or duplicate record');return matches[0];}
 function time(value:string):number {const m=value.match(/^(\d{2}):(\d{2})$/);if(!m||+m[1]>23||+m[2]>59)throw new Error('HH:MM required');return +m[1]*60 + +m[2];}
-function attributes(tag:string):Record<string,string> {
- const attrs:Record<string,string>={};const body=tag.replace(/^<\w+\s*|\/?\s*>$/g,'');
- const re=/([\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;let match:RegExpExecArray|null;
- while((match=re.exec(body))){const name=match[1].toLowerCase();if(Object.hasOwn(attrs,name))throw new Error('duplicate HTML attribute');attrs[name]=match[2]??match[3]??match[4]??'';}
- return attrs;
-}
+
 export function bakeryRule(files:Record<string,string>){
     const c=json(files,'pricing.json'),unit=numeric(c.unitPrice),size=integer(c.packSize,1,100),pack=numeric(c.packPrice);
     const total=(n:number)=>Math.floor(n/size)*pack+(n%size)*unit;
@@ -131,23 +131,10 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     add('원본 연락처 표 유지','Keep original contact table','元の連絡先表を維持',true,unchanged('contacts.csv',['name','email']));break;
    }
    case 'clinic-form':{
-    const html=files['booking.html'];
-    if(/<\s*(script|iframe|object|embed|style)\b|\bon\w+\s*=|javascript\s*:|<\s*link\b/i.test(html))throw new Error('active HTML is not supported');
-    // Supported teaching grammar: one form containing one label, input and
-    // button in that order. No nested forms, fieldsets or inline CSS semantics.
-    const inert=html.replace(/<!--[\s\S]*?-->/g,'');
-    const form=inert.match(/^\s*<form\b([^>]*)>([\s\S]*)<\/form\s*>\s*$/i);
-    const controls=form?.[2].match(/^\s*(<label\b[^>]*>[^<]+<\/label\s*>)\s*(<input\b[^>]*>)\s*(<button\b[^>]*>[^<]+<\/button\s*>)\s*$/i);
-    if(!form||!controls)throw new Error('supported form requires one label, input and button inside the same form');
-    const label=controls[1].match(/<label\b([^>]*)>([^<]+)<\/label\s*>/i)!,button=controls[3].match(/<button\b([^>]*)>([^<]+)<\/button\s*>/i)!;
-    const input=attributes(controls[2]),labelAttrs=attributes(`<label ${label[1]}>`),buttonAttrs=attributes(`<button ${button[1]}>`),formAttrs=attributes(`<form ${form[1]}>`);
-    if([input,labelAttrs,buttonAttrs,formAttrs].some(attrs=>Object.hasOwn(attrs,'style')))throw new Error('inline CSS is outside the supported form grammar');
-    const belongs=(attrs:Record<string,string>)=>!Object.hasOwn(attrs,'form')||!!formAttrs.id&&attrs.form===formAttrs.id;
-    const visibleForm=!Object.hasOwn(formAttrs,'hidden'),usableInput=visibleForm&&belongs(input)&&!Object.hasOwn(input,'disabled')&&!Object.hasOwn(input,'hidden');
-    const validation=!Object.hasOwn(formAttrs,'novalidate')&&!Object.hasOwn(buttonAttrs,'formnovalidate');
-    add('라벨과 이름 칸 연결','Label links to name input','ラベルと名前欄の接続',true,usableInput&&!!input.id&&labelAttrs.for===input.id&&input.name==='name'&&!!label[2].trim());
-    add('빈 이름 거절','Reject empty name','空の名前を断る',true,usableInput&&validation&&!Object.hasOwn(input,'readonly')&&Object.hasOwn(input,'required')&&(input.type??'text')==='text');
-    add('예약 제출 버튼','Booking submits','予約送信ボタン',true,visibleForm&&belongs(buttonAttrs)&&!Object.hasOwn(buttonAttrs,'disabled')&&!Object.hasOwn(buttonAttrs,'hidden')&&buttonAttrs.type==='submit'&&!!button[2].trim());break;
+    const {checks}=clinicForm(files['booking.html']);
+    add('라벨과 이름 칸 연결','Label links to name input','ラベルと名前欄の接続',true,checks.label);
+    add('빈 이름 거절','Reject empty name','空の名前を断る',true,checks.input);
+    add('예약 제출 버튼','Booking submits','予約送信ボタン',true,checks.button);break;
    }
    case 'market-filter':{
     const c=json(files,'filter.json'),field=text(c.field,['stock']),operator=text(c.operator,['>','>=']),value=numeric(c.value),fresh=flag(c.requireFresh);
@@ -190,12 +177,12 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
     record('km')('최대 배달 거리 km','Maximum delivery distance km','最大配達距離km',10,max);break;
    }
    case 'museum-layout':{
-    const source=files['gallery.css'].replace(/\/\*[\s\S]*?\*\//g,'');const match=source.match(/^\s*\.gallery\s*\{([^{}]*)\}\s*$/);if(!match)throw new Error('one .gallery rule required');
-    const declarations:Record<string,string>={};for(const part of match[1].split(';').filter(s=>s.trim())){const m=part.match(/^\s*(width|max-width|padding|box-sizing)\s*:\s*([^:;]+)\s*$/);if(!m)throw new Error('unsupported CSS declaration');declarations[m[1]]=m[2].trim();}
-    const width=declarations.width?.match(/^(\d+(?:\.\d+)?)\s*(px|%)$/),cap=declarations['max-width']?.match(/^(\d+(?:\.\d+)?)\s*px$/),padding=(declarations.padding??'0px').match(/^(\d+(?:\.\d+)?)\s*px$/);
-    if(!width||!cap||!padding)throw new Error('supported width, max-width and padding required');const model=text(declarations['box-sizing'],['border-box','content-box']),amount=numeric(+width[1]),maximum=numeric(+cap[1]),pad=numeric(+padding[1]);
-    [320,768,1200].forEach((available,i)=>{const base=width[2]==='%'?available*amount/100:amount;pixels(`${available}px 전체 너비`,`${available}px total width`,`${available}px全幅`,[320,768,900][i],Math.min(base,maximum)+(model==='content-box'?2*pad:0));});
-    pixels('안쪽 여백','Inner padding','内側余白',16,pad);break;
+    const rule=galleryRule(files['gallery.css']);
+    for(const available of GALLERY_SCREENS){
+     const {total,expected}=measureGallery(rule,available);
+     pixels(`${available}px 전체 너비`,`${available}px total width`,`${available}px全幅`,expected,total);
+    }
+    pixels('안쪽 여백','Inner padding','内側余白',16,rule.pad);break;
    }
    case 'bookstore-invoice':{
     const c=json(files,'invoice.json'),minimum=integer(c.discountMin),discount=integer(c.discount),rate=numeric(c.taxRate,0,1),before=flag(c.discountBeforeTax);
@@ -254,7 +241,10 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
   }
   const evaluation=proof(cases);
   return counter?{...evaluation,counter}:evaluation;
- }catch(error){return bad(error instanceof Error?error.message:'invalid source');}
+ }catch(error){
+  if(error instanceof CareerSourceError)return bad(error.message,error.target);
+  return bad(error instanceof Error?error.message:'invalid source');
+ }
 }
 /** Only call after an explicit player request to see an answer. Never used by evaluation. */
 export function exampleSolution(id:string):Record<string,string> {

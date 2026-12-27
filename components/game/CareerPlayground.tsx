@@ -1,8 +1,10 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {useId,useMemo,useRef,useState,type ReactNode} from 'react';
-import {Check,ReceiptText,DoorOpen,ListChecks,Clock,Monitor,Radio,Smartphone,Tablet,Sun,Moon,TriangleAlert} from 'lucide-react';
+import {Check,ReceiptText,DoorOpen,ListChecks,Clock,Monitor,Radio,Sun,Moon,TriangleAlert} from 'lucide-react';
 import {useLanguage} from '@/lib/game/i18n';
+import {clinicForm} from '@/lib/game/career-clinic';
+import {MuseumExhibit} from './MuseumExhibit';
 import {ShopCounter,TrackedOrder} from './ShopTrial';
 import {shopTrialForCase,type ShopTrial} from '@/lib/game/shop-trials';
 import {CareerCaseControls} from './CareerCaseControls';
@@ -19,12 +21,8 @@ type Shell={verdict:'matched'|'mismatched'|null;runs:number};
 type StageProps={cases:CareerCheck[];index:number;onSelect:(index:number)=>void;tr:Tr;lang:ReturnType<typeof useLanguage>;shell:Shell};
 type Slot={id:string;start:number;end:number};
 
-const pad2=(n:number)=>String(n).padStart(2,'0'),hm=(m:number)=>pad2(Math.floor(m/60))+':'+pad2(m%60),round=(n:number)=>Math.round(n*10)/10;
-/** Display-only readers for the scene pictures. Pass/fail always comes from the bounded evaluator's cases. */
-function gallery(css:string){
- const source=css.replace(/\/\*[\s\S]*?\*\//g,''),read=(prop:string)=>source.match(new RegExp('(?:^|[;{\\s])'+prop+'\\s*:\\s*([^;}]+)'))?.[1].trim();
- return {width:read('width')??'—',max:read('max-width')??'—',pad:parseFloat(read('padding')??'0')||0,model:read('box-sizing')??'content-box'};
-}
+const pad2=(n:number)=>String(n).padStart(2,'0'),hm=(m:number)=>pad2(Math.floor(m/60))+':'+pad2(m%60);
+// Delivery checks still use the evaluator's complete set of cases.
 function cells(line:string){
  const out:string[]=[];let cell='',quoted=false;
  for(let i=0;i<line.length;i++){const ch=line[i];if(quoted){if(ch==='"'&&line[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===','){out.push(cell);cell='';}else cell+=ch;}
@@ -50,25 +48,17 @@ function Status({ok,children}:{ok:boolean;children:ReactNode}){
  return <p className={'stage-status '+(ok?'ok':'warn')}>{ok?<Check size={15} aria-hidden="true"/>:<TriangleAlert size={15} aria-hidden="true"/>}<span>{children}</span></p>;
 }
 
-const VIEWPORTS=[320,768,1200],DEVICES=[Smartphone,Tablet,Monitor];
-function MuseumStage({cases,index,onSelect,tr,shell,css}:StageProps&{css:string}){
- const view=VIEWPORTS[index]??1200,total=Number(cases[index]?.actual),expected=Number(cases[index]?.expected);
- if(!Number.isFinite(total))return null;
- const rule=gallery(css),content=Math.max(0,total-2*rule.pad),spill=Math.max(0,total-view),columns=content>=800?3:content>=480?2:1;
- const names=[tr('휴대폰','Phone','スマホ'),tr('태블릿','Tablet','タブレット'),tr('데스크톱','Desktop','デスクトップ')];
- return <StageShell className={'museum-stage'+(spill?' is-spill':'')} shell={shell}>
-  <div className="museum-toggles" role="group" aria-label={tr('화면 너비 바꾸기','Change screen width','画面幅を切り替え')}>{VIEWPORTS.map((size,i)=>{const Device=DEVICES[i];return <button key={size} type="button" aria-pressed={i===index} data-testid={'museum-viewport-'+size} onClick={()=>onSelect(i)}><Device size={15} aria-hidden="true"/>{names[i]}<b>{size}px</b></button>;})}</div>
-  <div className="museum-canvas" aria-hidden="true"><div className="museum-device" style={{width:view/12.4+'%'}}><span className="museum-device-bar"/><div className="museum-gallery" style={{width:total/view*100+'%',paddingInline:rule.pad/view*100+'%'}}><div className="museum-cards" style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`}}>{[0,1,2].map(i=><i key={i}/>)}</div></div>{spill>0&&<span className="museum-spill" style={{width:spill/view*100+'%'}}>+{round(spill)}px</span>}</div></div>
-  <dl className="museum-measure"><div><dt>{tr('화면 너비','Screen width','画面幅')}</dt><dd>{view}px</dd></div><div><dt>{tr('갤러리 전체 너비','Gallery total width','ギャラリー全幅')}</dt><dd>{round(total)}px</dd></div><div><dt>{tr('내용 + 안쪽 여백','Content + padding','内容 + 内側余白')}</dt><dd>{round(content)} + {round(rule.pad)}×2</dd></div></dl>
-  <div className="stage-code"><code>width: {rule.width}</code><code>max-width: {rule.max}</code><code>box-sizing: {rule.model}</code><small>{rule.model==='border-box'?tr('border-box는 안쪽 여백을 너비 안에 넣어요.','border-box keeps padding inside the width.','border-boxは内側余白を幅の中に入れます。'):tr('content-box는 안쪽 여백을 너비 바깥에 더해요.','content-box adds padding outside the width.','content-boxは内側余白を幅の外に足します。')}</small></div>
-  <Status ok={!spill&&total===expected}>{spill?tr(`화면보다 ${round(spill)}px 넓어서 옆으로 넘쳐요. 손님이 옆으로 밀어야 읽을 수 있어요.`,`It is ${round(spill)}px wider than the screen, so visitors have to scroll sideways.`,`画面より${round(spill)}px広く、横にはみ出します。横に動かさないと読めません。`,`比屏幕宽${round(spill)}px，内容向侧面溢出，顾客需要横向滚动才能阅读。`):total===expected?tr('화면 안에 맞고 요청한 너비와 같아요.','It fits the screen and matches the requested width.','画面に収まり、依頼どおりの幅です。'):tr(`넘치지는 않지만 요청한 ${expected}px와 달라요.`,`It fits, but differs from the requested ${expected}px.`,`はみ出しませんが、依頼の${expected}pxと違います。`,`没有溢出，但与要求的${expected}px不同。`)}</Status>
+function MuseumStage({index,onSelect,tr,shell,css,initialCss}:StageProps&{css:string;initialCss:string}){
+ return <StageShell className="museum-stage" shell={shell}>
+  <MuseumExhibit key={index+'-'+shell.runs} index={index} css={css} initialCss={initialCss} onSelect={onSelect} tr={tr}/>
  </StageShell>;
 }
 
 type Outcome='focused'|'nofocus'|'blocked'|'empty'|'noop'|'sent';
 function ClinicStage({cases,index,onSelect,tr,lang,shell,html,play,observe}:StageProps&{html:string;play:boolean;observe:(i:number)=>void}){
  const [linked,required,submits]=cases.map(check=>check.actual==='true'),sig=cases.map(check=>check.actual).join(),id=useId(),input=useRef<HTMLInputElement>(null);
- const label=html.match(/<label\b[^>]*>([^<]+)<\/label/i)?.[1].trim()||tr('이름','Name','名前'),button=html.match(/<button\b[^>]*>([^<]+)<\/button/i)?.[1].trim()||tr('예약','Book','予約'),sample=tr('민서','Minseo','ミンソ');
+ const {labelText,buttonText}=clinicForm(html);
+ const label=labelText||tr('이름','Name','名前'),button=buttonText||tr('예약','Book','予約'),sample=tr('민서','Minseo','ミンソ');
  const submit=(value:string):Outcome=>!submits?'noop':value.trim()?'sent':required?'blocked':'empty';
  // Run replays the selected rule once; the stage is remounted per run so this only seeds initial state.
  const [name,setName]=useState(play&&index===2?sample:'');
@@ -198,7 +188,7 @@ export function CareerPlayground({job,files,evaluation,unsaved=false,completed=f
   job.id==='community-api'?<EventDesk key={source} checks={scene.cases} tr={tr} onRun={runCase}/>:
   job.id==='photo-cache'?<PhotoCounter lioAlbum={scene.cases[2].actual} tr={tr} onLio={()=>runCase(2)}/>:
   job.id==='transit-logs'?<TransitDesk key={files['service.log']} source={files['service.log']} tr={tr} onReport={()=>runCase(0)}/>:
-  job.id==='museum-layout'?<MuseumStage {...stageProps} css={files['gallery.css']??''}/>:job.id==='clinic-form'?<ClinicStage key={runs} {...stageProps} observe={i=>runCase(i,false)} html={files['booking.html']??''} play={fresh}/>:job.id==='workshop-slots'?<WorkshopStage {...stageProps} csv={files['schedule.csv']??''}/>:job.id==='tutor-timezone'?<ZoneStage {...stageProps} json={files['timezone.json']??''}/>:<ShopCounter key={index+'-'+runs} job={job} files={files} initial={order??shopTrialForCase(job.id,index)}
+  job.id==='museum-layout'?<MuseumStage {...stageProps} css={files['gallery.css']??''} initialCss={job.files['gallery.css']}/>:job.id==='clinic-form'?<ClinicStage key={runs} {...stageProps} observe={i=>runCase(i,false)} html={files['booking.html']??''} play={fresh}/>:job.id==='workshop-slots'?<WorkshopStage {...stageProps} csv={files['schedule.csv']??''}/>:job.id==='tutor-timezone'?<ZoneStage {...stageProps} json={files['timezone.json']??''}/>:<ShopCounter key={index+'-'+runs} job={job} files={files} initial={order??shopTrialForCase(job.id,index)}
    onTrack={onInspect?(trial=>{onFocusCase({index,trial});onInspect();}):undefined}/>;
  return <section className={'career-playground scene-'+scene.scene} data-testid="career-playground" data-inspecting={!!onInspect} data-trying={!!onInspect&&!scene.unavailable} data-pinned={compact&&!expanded&&!completed} aria-label={scene.title[lang]}>
   <header><Icon size={22}/><div><small>{completed?tr('내가 전달한 버전','Your delivered version','提出した版'):tr('고객의 화면 · 현재 파일로 실행','Client screen · run current files','お客さんの画面 · 現在のファイルで実行')}</small><h3>{scene.title[lang]}</h3></div>{!onInspect&&<button type="button" className="outline-button" data-testid="career-scenario-toggle" aria-expanded={expanded} aria-controls={'scene-content-'+job.id} onClick={()=>setVisibility({compact,open:!expanded})}>{expanded?tr('접기','Collapse','閉じる'):tr('직접 시험하기','Try it','自分で試す')}</button>}</header>

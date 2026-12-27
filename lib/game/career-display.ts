@@ -1,3 +1,4 @@
+import {formatCheckValue} from './career-format-copy.ts';
 import {localizedCopy} from './zh.ts';
 import type {Localized} from './career-content.ts';
 import type {CareerCheck} from './career-evaluation.ts';
@@ -15,6 +16,8 @@ function lines(raw:string):string[]|null {
 }
 /** Display-only wording for evaluator strings. Pass/fail always compares the raw strings, never this text. */
 export function careerDisplayValue(raw:string,lang:Lang,expected?:string):string {
+ const report=formatCheckValue(raw,lang,expected);
+ if(report!==undefined)return report;
  const stamp=STAMP.exec(raw);
  if(stamp)return careerDayLabel(Number(stamp[1]),lang)+' '+stamp[2];
  const want=expected===undefined?null:lines(expected),got=want?.length&&want.every(line=>LOG_LINE.test(line))?lines(raw):null;

@@ -20,6 +20,7 @@ import {ReleaseProject} from './ReleaseProject';
 import {CareerConclusion} from './CareerConclusion';
 import {CareerLearning} from './CareerLearning';
 import {focusCareerField} from './career-focus';
+import {preloadMuseumArt} from './MuseumExhibit';
 import {CareerPlayground,type CustomerFocus} from './CareerPlayground';
 import {careerDisplayValue} from '@/lib/game/career-display';
 import {CareerCode} from './CareerCode';
@@ -52,7 +53,18 @@ function CheckResults({evaluation,hasProof,text,localize}:{evaluation:CareerEval
  const lang=useLanguage();
  return <section className="career-checks" aria-label={text('의뢰 검사 결과','Job test results','依頼の検査結果')}>
   <header><h3>{text('요청을 확인하는 검사','Checks for this request','依頼を確認する検査')}</h3><p>{hasProof?text('이 결과는 현재 파일을 검사한 기록입니다.','These results were checked against the current files.','これは現在のファイルを検査した記録です。'):text('파일을 바꿨다면 다시 검사해 주세요. 기대 결과는 아래에 남아 있어요.','Run the checks after editing. The expected results remain below.','編集したらもう一度検査してください。期待する結果は下にあります。')}</p></header>
-  <div className="career-table-scroll"><table><thead><tr><th scope="col">{text('확인할 것','Check','確認すること')}</th><th scope="col">{text('기대 결과','Expected','期待する結果')}</th><th scope="col">{text('실제 결과','Actual','実際の結果')}</th></tr></thead><tbody>{evaluation.checks.map((check,index)=><tr key={index} className={hasProof?(check.passed?'passed':'failed'):''}><th scope="row">{localize(check.name)}{hasProof&&<small>{check.passed?text('통과','Passed','通過'):text('다시 확인','Needs a fix','要確認')}</small>}</th><td>{careerDisplayValue(check.expected,lang,check.expected)}</td><td>{hasProof?careerDisplayValue(check.actual,lang,check.expected):text('검사 전','Not checked','未検査')}</td></tr>)}</tbody></table></div>
+  <div className="career-table-scroll"><table>
+   <thead><tr><th scope="col">{text('확인할 것','Check','確認すること')}</th><th scope="col">{text('기대 결과','Expected','期待する結果')}</th><th scope="col">{text('실제 결과','Actual','実際の結果')}</th></tr></thead>
+   <tbody>{evaluation.checks.map((check,index)=>{
+    const skipped=index>0 && evaluation.checks[0]?.name.en==='File format';
+    const checked=hasProof&&!skipped;
+    return <tr key={index} className={checked?(check.passed?'passed':'failed'):''}>
+     <th scope="row">{localize(check.name)}{checked&&<small>{check.passed?text('통과','Passed','通過'):text('다시 확인','Needs a fix','要確認')}</small>}</th>
+     <td>{careerDisplayValue(check.expected,lang,check.expected)}</td>
+     <td>{hasProof?careerDisplayValue(check.actual,lang,check.expected):text('검사 전','Not checked','未検査')}</td>
+    </tr>;
+   })}</tbody>
+  </table></div>
   {!evaluation.checks.length&&<p className="career-muted">{text('검사할 결과가 없어요. 요청의 파일이 모두 있는지 확인해 주세요.','No checks are available. Confirm that all requested files are present.','検査結果がありません。依頼のファイルがすべてあるか確認してください。')}</p>}
  </section>;
 }
@@ -101,7 +113,12 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
    if(!input)return;
    if(!(input instanceof HTMLTextAreaElement))input.setAttribute('tabindex','-1');
    input.focus();
-   if(input instanceof HTMLTextAreaElement){const start=focusTarget.line?input.value.split('\n').slice(0,focusTarget.line-1).reduce((sum,line)=>sum+line.length+1,0):0;input.setSelectionRange(start,start);if(focusTarget.line)input.scrollTop=Math.max(0,(focusTarget.line-3)*24);}
+   if(input instanceof HTMLTextAreaElement){
+    const lineStart=focusTarget.line?input.value.split('\n').slice(0,focusTarget.line-1).reduce((sum,line)=>sum+line.length+1,0):0;
+    const start=lineStart+(focusTarget.column??1)-1;
+    input.setSelectionRange(start,start+(focusTarget.length??0));
+    if(focusTarget.line)input.scrollTop=Math.max(0,(focusTarget.line-3)*24);
+   }
   });
   return()=>cancelAnimationFrame(request);
  },[focusTarget]);
@@ -168,7 +185,8 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
  const showSourceFile=javascript&&focusTarget?.jobId===job.id&&focusTarget.file!=='solution.js';
  const accepted=career.accepted.includes(job.id),inspected=career.inspected.includes(job.id),completed=career.completed.includes(job.id),unlocked=demo?isDemoCafeComplete(state):careerUnlocked(state,job);
  const evaluation=evaluateCareer(job.id,files),proof=career.proofs[job.id];
- const hasProof=!unsaved&&!!proof&&proof.hash===careerHash(files);
+ const diagnostic=careerFeedback(job.id,files,evaluation,proof,unsaved);
+ const hasProof=diagnostic.status==='checked';
  const passed=!unsaved&&careerFresh(state,job.id)&&evaluation.passed;
  const canSimplify=!demo&&props.guided!==false&&career.completed.length===0&&!codeMode&&!javascript&&tab==='files'&&!passed;
  const simple=canSimplify&&!showTools;
@@ -185,6 +203,7 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
  const phase=completed?4:!accepted?0:!inspected?1:passed?3:2;
  const selectJob=(id:string)=>{
   if(demo&&id!==DEMO_SAMPLE_JOB)return;
+  if(id==='museum-layout')preloadMuseumArt();
   setSelectedId(id);setView('job');setListOpen(false);setMessage(null);setTab('files');
   if(career.accepted.includes(id))onAction({type:'career-accept',id});
  };
@@ -250,7 +269,7 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
         </button>
        </div>}
        {!simple&&<div className="career-work-toolbar"><WorkTabs tab={tab} onChange={setTab} text={text}/>{demo&&!completed&&<button type="button" className="outline-button" data-testid="demo-sample-locate" onClick={()=>{setTab('files');requestAnimationFrame(()=>{const input=main.current?.querySelector<HTMLTextAreaElement>(javascript?'[data-testid="career-js-editor"] textarea':'.career-editor textarea');if(!input)return;input.scrollIntoView({block:'center'});input.focus();const match=(javascript?/return\s+([^;\n}]+)/:/"packSize"\s*:\s*(\d+)/).exec(input.value);if(match){const start=match.index+match[0].lastIndexOf(match[1]);input.setSelectionRange(start,start+match[1].length);}});}}>{text('고칠 코드 위치로','Locate the code to edit','直すコードの場所へ')}</button>}{!completed&&<button type="button" className="primary-button" data-testid="career-test" disabled={unsaved} onClick={test}>{passed?text('다시 검사','Run again','再検査','重新检查'):text('현재 파일 검사','Check current files','現在のファイルを検査')}</button>}</div>}
-       {completed?<div className="career-proof-status" role="status">{text('전달 완료 · 파일과 고객 답장을 다시 읽을 수 있습니다.','Delivered · you can revisit the files and client reply.','提出済み · ファイルとお客さんの返事を読み返せます。')}</div>:(!simple||hasProof)&&<CareerDiagnostic model={careerFeedback(job.id,files,evaluation,proof,unsaved)} language={language} onOpen={target=>openFile(job.id,target)} onChecks={()=>setTab('checks')}/>}
+       {completed?<div className="career-proof-status" role="status">{text('전달 완료 · 파일과 고객 답장을 다시 읽을 수 있습니다.','Delivered · you can revisit the files and client reply.','提出済み · ファイルとお客さんの返事を読み返せます。')}</div>:(!simple||hasProof)&&<CareerDiagnostic model={diagnostic} language={language} onOpen={target=>openFile(job.id,target)} onChecks={()=>setTab('checks')}/>}
        {!demo&&<CareerImpact onReply={chooseReply} model={careerImpact(state,job.id,unsaved)} event={impactEvent} main={main} language={language}
         freePlay={freePlay} onNext={()=>setView(afterDelivery)} onVisit={returnAvailable?()=>setView('cafe'):undefined}/>}
        {completed&&!demo&&<ClientRequest state={state} delivery={job.id} client={localize(job.client)} edition={props.edition}

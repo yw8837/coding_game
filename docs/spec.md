@@ -16,6 +16,14 @@ This document describes the release branch. Confirm live availability against St
 | First release | Choose website or web app, edit, check, build and publish in the game. | Preview opens the current draft. Returning to code preserves the selected text and undo history. Changing a source file invalidates a stale pass or build. The letter and credits reflect the published project and delivery history. |
 | Studio | Fork a released project, compare with 1.0, check and save new snapshots. | The original stays intact. A visitor request belongs to the actual snapshot. A generated list cannot earn a manually authored FAQ stamp. |
 
+### Contract screens and error recovery
+
+The museum uses the same CSS reader for the editor, customer screen and delivery. The supported gallery has a single `.gallery` rule. Its width can use pixels, a percentage or the smaller of two lengths with `min()`. The optional cap can use pixels, a percentage or `none`. The file supplies the padding and box model. Only active declarations count. The gallery must occupy the available width up to 900px, including 16px on each side. Phone, tablet and desktop cases use 320, 768 and 1200px. A separate slider previews every integer width in that range without changing the selected case, the proof or the save.
+
+The clinic reads one label, text input and button in a single form as data. It checks the actual label reference, name field, required state and submit behavior. It never mounts player markup in the game. Only the current proof counts for delivery.
+
+If the reader rejects a file, only the format check ran. Messages are localized for Korean, English, Japanese and Simplified Chinese. A reader can supply a file, row and exact range for the repair button. Unknown positions stay unspecified. Reopening the editor must preserve the text. Any new edit invalidates the previous proof.
+
 ## Side activities
 
 * Deliver the bakery or library repair, then serve one group by hand to unlock automation. The demo offers only the bakery. Show all tickets in groups of up to three before testing. Each bakery shift tests 12 budgets, including one-won shortfalls and varying gift wrap fees. The library tests all four occupancies of a three-seat table and all ten combinations with reservations.

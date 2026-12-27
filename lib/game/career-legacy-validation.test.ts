@@ -78,3 +78,35 @@ test('legacy validation is restricted to former accepted bounded sources and the
  }
  const clinic=exampleSolution('clinic-form');clinic['booking.html']='<script>alert(1)</script>'+clinic['booking.html'];assert.equal(deliveredCareerValid('clinic-form',clinic,1),false);
 });
+
+test('already delivered gallery and booking files from before the new readers keep their original bytes and ending',()=>{
+ const edits=[
+  ['museum-layout','gallery.css',exampleSolution('museum-layout')['gallery.css'].replace('100%','100 %').replace('900px','900 px')],
+  ['clinic-form','booking.html',exampleSolution('clinic-form')['booking.html'].replace('<label ','<label hidden ')],
+ ] as const;
+ for(const [id,file,content] of edits){
+  const original=readSave(historicalSave(historical[2]));
+  const path=careerRoot(id)+'/'+file;
+  original.gameplay.career.rulesRevision=2;
+  original.machines.local.files[path]=content;
+  const files=careerFiles(original,id);
+  const proof={hash:careerHash(files),passed:true};
+  original.gameplay.career.proofs[id]=proof;
+  assert.equal(evaluateCareer(id,files).passed,false);
+  assert.equal(deliveredCareerValid(id,files,2),false,'old syntax cannot use an unproven exception');
+  const resumed=roundtrip(original);
+  assert.deepEqual(resumed,original);
+  assert.equal(resumed.machines.local.files[path],content);
+  assert.deepEqual(act(resumed,{type:'career-deliver',id,choice:'care'}),original);
+  const stale=structuredClone(original);
+  stale.machines.local.files[path]+='\n';
+  assert.throws(()=>readSave(JSON.stringify(stale)),/Delivered job/);
+  const changed=structuredClone(original);
+  changed.machines.local.files[path]=id==='museum-layout'?content.replace('100 %','75 %'):content.replace(' required','');
+  changed.gameplay.career.proofs[id]={hash:careerHash(careerFiles(changed,id)),passed:true};
+  assert.throws(()=>readSave(JSON.stringify(changed)),/Delivered job/);
+  const unproved=structuredClone(original);
+  unproved.gameplay.career.proofs[id].passed=false;
+  assert.throws(()=>readSave(JSON.stringify(unproved)),/Delivered job/);
+ }
+});

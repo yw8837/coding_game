@@ -291,6 +291,59 @@ def try_follow_up(p, w, lang, name):
     assert after['machines']['local']['files']==before['machines']['local']['files']
 
 
+def try_gallery_widths(p, get, lang, repaired):
+    """Custom widths are a local preview. They cannot inspect, save, test, or deliver."""
+    initial=state(p)
+    stage=get('museum-exhibit')
+    slider=get('museum-slider')
+    meter=get('museum-total')
+    spill=get('museum-spill')
+    receipt=get('career-scenario-result').inner_text()
+    selected=slider.input_value()
+    expect(stage).to_have_attribute('data-preview','false')
+    pictures=stage.locator('.museum-cards img')
+    expect(pictures).to_have_count(3)
+    # Confirm all three local works decoded, including a first visit with a cold cache.
+    pictures.evaluate_all("imgs=>Promise.all(imgs.map(img=>img.decode()))")
+    assert pictures.evaluate_all("imgs=>imgs.every(img=>img.naturalWidth>0 && img.clientHeight>0)")
+    expect(slider).to_have_accessible_name(re.compile(r'.+'))
+    # Exercise an exact change with a keyboard and test the cap on both sides.
+    slider.press('Home')
+    slider.press('ArrowRight')
+    expect(slider).to_have_value('321')
+    expect(stage).to_have_attribute('data-preview','true')
+    for view in [360,899,900,901,1200]:
+        slider.fill(str(view))
+        expected=min(view,900) if repaired else 932
+        expect(meter).to_have_text(f'{expected}px')
+        expect(stage).to_have_attribute('data-fit','true' if repaired else 'false')
+        if expected>view:
+            expect(spill).to_have_text(f'+{expected-view}px')
+        else:
+            expect(spill).to_have_count(0)
+        assert get('career-scenario-result').inner_text()==receipt
+        if not repaired:
+            expect(get('career-inspect')).to_be_disabled()
+            expect(get('case-options').locator('[data-result=unknown]')).to_have_count(3)
+        if view==360:
+            expect(get('museum-before')).to_have_count(int(repaired))
+            if repaired:
+                expect(get('museum-before')).to_contain_text('932px')
+                expect(get('museum-before')).to_contain_text('572px')
+            if lang!='ko':
+                assert not re.search('[가-힣]',stage.inner_text()),stage.inner_text()
+            stage.scroll_into_view_if_needed()
+            p.screenshot(path=str(out/f'{lang}-gallery-{"fixed" if repaired else "before"}.png'),animations='disabled')
+    slider.fill('560')
+    expect(get('museum-restore')).to_be_visible()
+    get('museum-restore').click()
+    expect(slider).to_have_value(selected)
+    expect(stage).to_have_attribute('data-preview','false')
+    expect(get('museum-restore')).to_have_count(0)
+    assert state(p)==initial
+    assert stage.evaluate("node=>node.scrollWidth<=node.clientWidth+1")
+
+
 def inspect(p,w,lang,name,index):
     get=w.get_by_test_id
     # Exercise both the top quest strip and the right-hand quest panel with
@@ -342,6 +395,9 @@ def inspect(p,w,lang,name,index):
         expect(get('case-options').locator('[data-result=unknown]')).to_have_count(count)
         if lang!='ko':
             assert not re.search('[가-힣]',receipt.inner_text()+get('case-options').inner_text()),(lang,name,receipt.inner_text())
+        if name=='museum-layout':
+            try_gallery_widths(p,get,lang,False)
+            options.first.focus()
         if name=='library-loans':
             # Four books are declined as expected. Contrast this with the third book.
             p.keyboard.press('Tab')
@@ -555,7 +611,8 @@ def edit(p,w,lang,name,index):
             assert get('career-learning-apply').is_disabled()==(not draft.strip())
             step=w.locator('.career-learning-progress [aria-current=step]').get_attribute('data-testid')
             i=int(step.rsplit('-',1)[1])
-            field.fill(values[name][i])
+            value='100.0%' if name=='museum-layout' and i==0 and lang in ('ja','zh') else values[name][i]
+            field.fill(value)
             field.press('Enter')
             expect(feedback).to_have_class(re.compile(r'\bdone\b'))
             action=get('career-learning-next').or_(get('career-learning-test'))
@@ -610,6 +667,9 @@ def edit(p,w,lang,name,index):
         if name in ('bakery-price','delivery-fees','library-loans'):
             # The large control below the ticket is a real copy of that exact transaction.
             expect(get('shop-trial').locator('[data-ok=true]')).to_be_visible()
+    if name=='museum-layout':
+        try_gallery_widths(p,get,lang,True)
+        expect(get('career-deliver')).to_be_disabled()
     get('career-scenario-toggle').click()
     if index in (0,6,12):
         w.get_by_role('tab').first.click()
@@ -963,6 +1023,7 @@ with sync_playwright() as pw:
                 savedCounterRules=['bakery-price','library-loans'],regularAndSpecial=True,
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,
+                galleryPreviewKeepsCase=True,galleryBeforeAfterWidths=[360,899,900,901,1200],
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
                 districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
