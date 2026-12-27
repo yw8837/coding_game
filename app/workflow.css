@@ -16,6 +16,17 @@
 .quest-compact .quest-priority>small{display:block;font-size:11px;color:var(--mint)}
 .quest-compact .quest-priority .primary-button{width:100%;justify-content:center;margin:4px 0 8px}
 .quest-compact .quest-priority .quest-goal{margin:5px 0;font-size:12px;line-height:1.5}
+/* Give the current task a readable break in the sidebar and narrow ribbon.
+   Keep long filenames wrappable, even in a Korean sentence. */
+.pc-shell :is(.quest-priority,.quest-current,.task-instruction) > strong {
+ text-wrap:balance;
+ overflow-wrap:anywhere;
+}
+.pc-shell :is(.quest-priority,.quest-current,.task-instruction):lang(ko) > :is(strong,.quest-goal) {
+ word-break:keep-all;
+ overflow-wrap:anywhere;
+}
+.pc-shell .quest-goal:lang(ko) { text-wrap:pretty; }
 .quest-target{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:11px/1.5 var(--mono);color:#bfcfca;margin:5px 0!important}
 .quest-compact .quest-target code,.quest-ribbon-compact .quest-target code{display:inline;padding:1px 5px;margin:0;font-size:11px}
 .pc-shell [data-work-kind] .task-instruction .quest-target{display:flex;gap:3px 7px;flex-wrap:wrap;align-items:baseline}

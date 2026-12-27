@@ -1,17 +1,17 @@
 'use client';
 
-import {useLayoutEffect,useRef} from 'react';
+import {useLayoutEffect,useRef,type ReactNode} from 'react';
 import {Lock} from 'lucide-react';
 import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 import type {GameState} from '@/lib/game/engine';
 import type {CareerJob} from '@/lib/game/career-content';
 import {careerUnlocked} from '@/lib/game/career';
-import {careerRouteReady,districtProgress} from '@/lib/game/career-progress';
+import {districtProgress} from '@/lib/game/career-progress';
 import {districtGoal,DISTRICT_NAMES} from '@/lib/game/district-copy';
 import {isDemoCafeComplete} from '@/lib/game/edition';
 
-type NavPage='map'|'portfolio'|'tools'|'ending';
+type NavPage='map'|'portfolio'|'tools';
 type Props={
  state:GameState;
  jobs:readonly CareerJob[];
@@ -19,14 +19,15 @@ type Props={
  view:string;
  selected:string;
  listOpen:boolean;
+ recordLink:ReactNode;
  onPage:(page:NavPage)=>void;
  onSelect:(id:string)=>void;
 };
 
-export function CareerNavigation({state,jobs,demo,view,selected,listOpen,onPage,onSelect}:Props){
+export function CareerNavigation({state,jobs,demo,view,selected,listOpen,recordLink,onPage,onSelect}:Props){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
- const {completed,ending}=state.gameplay.career;
+ const {completed}=state.gameplay.career;
  const list=useRef<HTMLDivElement>(null);
  const current=useRef<HTMLButtonElement>(null);
  // A keyboard or map selection may be well outside the sidebar's scrollport.
@@ -41,7 +42,7 @@ export function CareerNavigation({state,jobs,demo,view,selected,listOpen,onPage,
  },[selected,view,listOpen]);
 
  return <nav id="career-job-list" className="career-job-list" aria-label={tr('경력 의뢰 목록','Career jobs','仕事の依頼一覧','委托列表')}>
-  {!demo&&<div className="career-links">
+  {!demo&&<div className="career-links" data-with-record={!!recordLink}>
    <button type="button" data-testid="career-map-button" aria-pressed={view==='map'} onClick={()=>onPage('map')}>
     {tr('동네 지도','Map','まちの地図','街区地图')}
    </button>
@@ -51,10 +52,7 @@ export function CareerNavigation({state,jobs,demo,view,selected,listOpen,onPage,
    <button type="button" data-testid="career-tools-button" aria-pressed={view==='tools'} onClick={()=>onPage('tools')}>
     {tr('작업실 도구','Tools','工房の道具','工作室工具')}
    </button>
-   <button type="button" data-testid="career-record-button" aria-pressed={view==='ending'} onClick={()=>onPage('ending')}>
-    {tr('경력 기록','Career','仕事の記録','职业记录')}
-    {careerRouteReady(completed)&&!ending&&<span className="career-new">{tr('새 이야기','New','新着','新篇章')}</span>}
-   </button>
+   {recordLink}
   </div>}
   <div ref={list} className="career-job-sections">
    {(demo?[1] as const:[1,2,3] as const).map(act=>{

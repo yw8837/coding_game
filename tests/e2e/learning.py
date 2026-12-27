@@ -737,6 +737,20 @@ def check_project_workspace(page, field, lang, authored):
     expect(field).to_be_hidden()
     drawer.click()
     expect(field).to_have_value(before)
+    # The project and record stay one Tab apart even with the clients tucked away.
+    record=get('career-record-button')
+    expect(record).to_have_count(1)
+    expect(record).to_be_in_viewport(ratio=.98)
+    get('career-release-button').focus()
+    page.keyboard.press('Tab')
+    expect(record).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(get('career-conclusion')).to_be_visible()
+    expect(record).to_have_attribute('aria-pressed','true')
+    get('ending-open-release').click()
+    expect(field).to_have_value(before)
+    expect(drawer).to_have_attribute('aria-expanded','false')
+    expect(record).to_have_attribute('aria-pressed','false')
     # A single source row, much taller than the editor, with the error next to its end.
     marker="</article>"
     assert authored.count("</main>")==1
@@ -1086,7 +1100,7 @@ with sync_playwright() as pw:
                 galleryPreviewKeepsCase=True,galleryBeforeAfterWidths=[360,899,900,901,1200],
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
                 districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
-                inlineProjectPreview=True,wrappedLineRepair=True,localizedDraftNotice=True,
+                inlineProjectPreview=True,wrappedLineRepair=True,localizedDraftNotice=True,projectRecordRoundTrip=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

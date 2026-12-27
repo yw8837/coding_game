@@ -240,10 +240,29 @@ export function CareerView(props:GameProps&{onShiftFocus?:(active:boolean)=>void
  const savedReply=job.choices.find(choice=>choice.id===career.choices[job.id]);
  const helper=(label:string,children:ReactNode)=><div className="career-help-section"><h3>{label}</h3>{children}</div>;
 
+ // Keep the record and project adjacent even while the job list is folded away.
+ const pinRecord=safeView==='release'||safeView==='ending';
+ const recordLink=!demo&&<button type="button" className="career-record-link" data-testid="career-record-button"
+  aria-pressed={safeView==='ending'} onClick={()=>{setView('ending');setListOpen(false);}}>
+  {text('경력 기록','Career','仕事の記録','职业记录')}
+  {allDone&&!career.ending&&<span className="career-new">{text('새 이야기','New','新着','新篇章')}</span>}
+ </button>;
+
  return <div className={'career-app '+(listOpen?'list-open':'')} data-no-translate>
-  <header className="career-app-header"><button type="button" className="career-list-toggle" aria-expanded={listOpen} aria-controls="career-job-list" onClick={()=>setListOpen(open=>!open)}>{text('의뢰 목록','Job list','依頼一覧')}</button><h1>{text('의뢰 관리','Job desk','依頼管理')}</h1>{!demo&&<button type="button" className="career-release-link" data-testid="career-release-button" onClick={()=>{setView('release');setListOpen(false);}}>{career.release.published?text('내 앱','My app','自分のアプリ'):text('최종 목표 · 내 첫 배포','Final goal · first release','最終目標 · 初公開')}</button>}<span>{count} {countLabel}</span></header>
+  <header className="career-app-header">
+   <button type="button" className="career-list-toggle" aria-expanded={listOpen} aria-controls="career-job-list"
+    onClick={()=>setListOpen(open=>!open)}>{text('의뢰 목록','Job list','依頼一覧')}</button>
+   <h1>{text('의뢰 관리','Job desk','依頼管理')}</h1>
+   {!demo&&<button type="button" className="career-release-link" data-testid="career-release-button"
+    onClick={()=>{setView('release');setListOpen(false);}}>
+    {career.release.published?text('내 앱','My app','自分のアプリ'):text('최종 목표 · 내 첫 배포','Final goal · first release','最終目標 · 初公開')}
+   </button>}
+   {pinRecord&&recordLink}
+   <span>{count} {countLabel}</span>
+  </header>
   <div className="career-app-layout">
    <CareerNavigation state={state} jobs={jobs} demo={demo} view={view} selected={job.id} listOpen={listOpen}
+    recordLink={pinRecord?null:recordLink}
     onPage={page=>{setView(page);setListOpen(false);}} onSelect={selectJob}/>
    <main className="career-main" ref={main}>
     {safeView==='cafe'?<CafeReturn state={state} onStore={onAction} initialJob={selectedId} onBack={()=>setView('map')}/>:safeView==='portfolio'?<CareerPortfolio state={state} onJob={selectJob} onFile={(id,file)=>openFile(id,{file})} onMap={()=>setView('map')}/>:safeView==='release'?<ReleaseProject key={studioRequest} props={props} openStudio={studioRequest>0} onLetter={()=>setView('ending')} onMap={()=>setView('map')}/>:safeView==='map'?<NeighborhoodMap state={state} onLab={id=>{
