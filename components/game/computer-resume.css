@@ -1,0 +1,43 @@
+.computer-resume {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px 16px;
+ margin-bottom: 18px;
+ padding: 14px 16px;
+ background: #14283b;
+ border-inline-start: 3px solid #82dabe;
+}
+.computer-resume > div:first-child {
+ display: flex;
+ flex: 1 1 230px;
+ align-items: center;
+ gap: 10px;
+ color: #90e1c7;
+}
+.computer-resume h2 {
+ margin: 0;
+ font-size: 16px;
+ line-height: 1.45;
+ overflow-wrap: anywhere;
+ color: #f5faff;
+}
+.computer-resume svg { flex: none; }
+.computer-resume button { min-height: 38px; white-space: normal; }
+.computer-recovery {
+ flex: 1 0 100%;
+ display: flex;
+ align-items: center;
+ flex-wrap: wrap;
+ gap: 10px;
+ border-top: 1px solid #3f536a;
+ padding-top: 12px;
+}
+.computer-recovery p {
+ flex: 1 1 215px;
+ font-size: 13px;
+ line-height: 1.55;
+ color: #c8d7e6;
+ margin: 0;
+}
