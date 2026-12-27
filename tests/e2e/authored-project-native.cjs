@@ -36,7 +36,23 @@ async function close(){
 }
 async function fillFile(file,text){await page.getByTestId('project-file-'+file).click();const input=page.getByTestId(contract.editor).locator('textarea');await input.fill(text);return input;}
 async function fileText(file){await page.getByTestId('project-file-'+file).click();return page.getByTestId(contract.editor).locator('textarea').inputValue();}
-async function frame(){const element=await page.getByTestId(contract.preview).elementHandle();const result=await element.contentFrame();assert.ok(result);return result;}
+async function frame(){
+ // The old document is deliberately visible until its replacement has painted.
+ // Resolve the frame only once the viewport has committed this edit.
+ const viewport=page.locator('.authored-preview-viewport[aria-busy="false"]');
+ const active=viewport.getByTestId(contract.preview);
+ await active.waitFor({state:'visible'});
+ assert.equal(await viewport.locator('iframe').count(),1,'a settled preview must retire its old frame');
+ assert.equal(await active.getAttribute('inert'),null);
+ assert.equal(await active.getAttribute('sandbox'),'allow-scripts allow-forms');
+ const element=await active.elementHandle();
+ try{
+  const result=await element.contentFrame();
+  assert.ok(result,'the settled preview must still have its document');
+  await result.waitForFunction(()=>location.protocol==='about:'&&location.pathname==='srcdoc'&&document.readyState==='complete');
+  return result;
+ }finally{await element.dispose();}
+}
 async function snapshot(target){return target.evaluate(()=>{const note=document.querySelector('.authored-note'),patch=document.querySelector('.qa-pixel'),image=document.querySelector('img[alt="QA imported photo"]');return {title:document.querySelector('h1')?.textContent,note:note?.textContent,noteColor:note&&getComputedStyle(note).color,notePadding:note&&getComputedStyle(note).padding,patchColor:patch&&getComputedStyle(patch).backgroundColor,patchWidth:patch&&patch.getBoundingClientRect().width,patchHeight:patch&&patch.getBoundingClientRect().height,images:Array.from(document.querySelectorAll('img')).map(img=>({alt:img.alt,src:img.getAttribute('src'),naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight})),importLoaded:!!image&&image.complete&&image.naturalWidth>0,noOverflow:document.documentElement.scrollWidth<=innerWidth+1};});}
 async function checkInquiry(target,message){
  const section=target.locator('[data-app="inquiry"]');
@@ -80,7 +96,22 @@ async function nativeAppWidgets(){
  await checkInquiry(preview,'A temporary inquiry in the native preview');
  assert.match(await preview.locator('[data-app="inquiry"] [role="status"]').innerText(),({en:/preview/,ko:/미리보기/,ja:/プレビュー/,zh:/预览/})[current.language]);
  // Recreating the opaque-origin frame keeps imported assets and authored source, while temporary inquiries disappear.
- await fillFile('index.html',current.html.replace('</main>','<p>Recreate the preview frame.</p></main>'));await fillFile('index.html',current.html);await page.getByTestId(contract.test).click();await until(()=>page.getByTestId('release-build').isEnabled());const reloaded=await frame();await reloaded.locator('[data-app="items"] input').waitFor();assert.equal(await reloaded.locator('[data-app="items"] li').count(),2);assert.equal(await reloaded.locator('[data-app="inquiry"] ol li').count(),0);current.nativeAppSearchCategoryAndTemporaryInquiry=true;
+ const marker='Recreate the preview frame.';
+ await fillFile('index.html',current.html.replace('</main>','<p>'+marker+'</p></main>'));
+ const edited=await frame();
+ await edited.getByText(marker,{exact:true}).waitFor();
+ assert.ok(preview.isDetached());
+ assert.equal(await edited.locator('[data-app="inquiry"] ol li').count(),0);
+ await fillFile('index.html',current.html);
+ await page.getByTestId(contract.test).click();
+ await until(()=>page.getByTestId('release-build').isEnabled());
+ const reloaded=await frame();
+ assert.ok(edited.isDetached());
+ assert.equal(await reloaded.getByText(marker,{exact:true}).count(),0);
+ await reloaded.locator('[data-app="items"] input').waitFor();
+ assert.equal(await reloaded.locator('[data-app="items"] li').count(),2);
+ assert.equal(await reloaded.locator('[data-app="inquiry"] ol li').count(),0);
+ current.nativeAppSearchCategoryAndTemporaryInquiry=true;
 }
 async function capturePreview(){
  for(const [id,width] of [['project-small',320],['project-wide',960],[contract.phone,360]]){
@@ -136,6 +167,7 @@ async function author(kind,language){
  if(kind==='webapp'){
   await page.getByTestId('project-repair-items').click();
   await until(()=>page.getByTestId('project-file-project.json').getAttribute('aria-pressed').then(v=>v==='true'));
+  await page.locator('[data-testid="save-status"][data-state="saved"]').waitFor({state:'attached'});
   assert.equal(await page.getByTestId(contract.editor).locator('textarea').inputValue(),(await moduleAt('release.ts')).releaseFiles(await state())['project.json']);
  }
  await page.getByTestId('project-repair-title').click();

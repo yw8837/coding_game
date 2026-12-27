@@ -36,9 +36,13 @@ module.exports=async function proveStudioRequests({page,current,kind,until,fillF
  for(const id of [first,second,'faq'])await stage(id,'draft');
  assert.equal(await get('studio-snapshot').isDisabled(),true);
  assert.equal(await get('studio-stamp').count(),0);
- let preview=await frame();
- await preview.locator('summary').click();
- assert.equal(await preview.locator('details p').isVisible(),true);
+ const preview=await frame();
+ const faq=preview.locator('details');
+ assert.equal(await faq.locator('summary').innerText(),'When do we meet?');
+ assert.equal(await faq.locator('p').isVisible(),false);
+ await faq.locator('summary').click();
+ assert.equal(await faq.locator('p').isVisible(),true);
+ assert.equal(await faq.locator('p').innerText(),'Sunset by the river.');
  if(kind==='webapp'){
   await preview.locator('input[type="search"]').fill('North Pier');
   await preview.locator('select').selectOption('Outings');
@@ -56,6 +60,7 @@ module.exports=async function proveStudioRequests({page,current,kind,until,fillF
  assert.equal(await fileText('index.html'),nextHtml);
  await get('studio-compare').click();
  await until(async()=>await (await frame()).locator('h1').innerText(),current.studioTitle);
+ assert.equal(await (await frame()).locator('details summary').innerText(),'When do we meet?');
  await get('studio-request-next').click();
  await until(()=>get('project-test').evaluate(el=>el===document.activeElement));
  await page.keyboard.press('Enter');
