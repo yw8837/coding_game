@@ -695,10 +695,12 @@ def edit(p,w,lang,name,index):
 def watch_preview(page):
     # A reload of the iframe on screen briefly wipes the player's design while typing.
     # A completed preview must remain painted until its replacement is ready.
-    page.get_by_test_id('project-preview').evaluate("""front=>{
-        const host=front.parentElement
+    # A swap may retire an iframe between locating it and evaluating the script.
+    # Observe the stable viewport and check its current document as well.
+    page.locator('.authored-preview-viewport').evaluate("""host=>{
+        let front=host.querySelector('[data-testid="project-preview"]')
         const problems=window.previewProblems=[]
-        const observer=new MutationObserver(records=>{
+        const check=records=>{
             const shown=host.querySelectorAll('[data-testid="project-preview"]')
             if(shown.length!==1 || shown[0].inert)problems.push('missing active preview')
             if(records.some(r=>r.attributeName==='srcdoc' && r.target===front))
@@ -709,9 +711,65 @@ def watch_preview(page):
                 if(frame!==shown[0] && !frame.inert)problems.push('second focus target')
             }
             front=shown[0]
-        })
-        observer.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['srcdoc','data-testid']})
+        }
+        check([])
+        const observer=new MutationObserver(check)
+        observer.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['srcdoc','data-testid','inert','sandbox']})
     }""")
+
+
+def check_project_workspace(page, field, lang, authored):
+    """A long line should wrap on screen without changing the saved source or losing the error."""
+    get = page.get_by_test_id
+    frame = get('project-preview')
+    drawer = page.locator('.career-list-toggle')
+    expect(drawer).to_be_visible()
+    expect(drawer).to_have_attribute('aria-expanded','false')
+    expect(page.locator('.career-job-list')).to_be_hidden()
+    field.evaluate("e=>e.scrollIntoView({block:'center'})")
+    expect(field).to_be_in_viewport(ratio=.96)
+    expect(frame).to_be_in_viewport(ratio=.55)
+    code,preview = field.bounding_box(),frame.bounding_box()
+    assert preview['x'] >= code['x']+code['width'] and abs(preview['width']-360)<1
+    before=field.input_value()
+    drawer.click()
+    expect(page.locator('.career-job-list')).to_be_visible()
+    expect(field).to_be_hidden()
+    drawer.click()
+    expect(field).to_have_value(before)
+    # A single source row, much taller than the editor, with the error next to its end.
+    marker="</article>"
+    assert authored.count("</main>")==1
+    long_text="A small morning detour. "*105
+    broken=authored.replace("</main>","<p>"+long_text+marker+"</main>")
+    field.fill(broken)
+    get('project-test').click()
+    expect(get('release-build')).to_be_disabled()
+    get('project-repair-html').click()
+    expect(field).to_be_focused()
+    expect(field).to_have_value(broken)
+    measurement=field.evaluate("""el=>({
+        selection:el.value.slice(el.selectionStart,el.selectionEnd),
+        bottom:el.scrollHeight-el.scrollTop-el.clientHeight,
+        extra:el.scrollWidth-el.clientWidth,
+        scroll:el.scrollTop,line:parseFloat(getComputedStyle(el).lineHeight)
+    })""")
+    assert measurement['selection']==marker and measurement['extra']<=1,measurement
+    message=page.frame_locator('[data-testid="project-preview"]').get_by_role('status')
+    expect(message).to_be_in_viewport(ratio=.98)
+    expect(message).to_contain_text('index.html')
+    expect(message).to_contain_text('</article>')
+    expect(message.get_by_role('heading')).to_have_text({
+        'ko':'미리보기를 잠시 멈췄어요','en':'Preview paused','ja':'プレビューを一時停止中','zh':'预览已暂停'
+    }[lang])
+    assert measurement['scroll']>measurement['line']*8 and measurement['bottom']<measurement['line']*2,measurement
+    page.screenshot(path=str(out/f'{lang}-wrapped-project-error.png'),animations='disabled')
+    page.keyboard.insert_text('</p>')
+    expect(field).to_have_value(broken.replace(marker,'</p>'))
+    expect(message).to_have_count(0)
+    expect(page.frame_locator('[data-testid="project-preview"]').get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
+    field.fill(before)
+    print(lang,'preview and wrapped repair',measurement,flush=True)
 
 
 def exercise_list_tools(browser, seed, lang, kind):
@@ -792,6 +850,8 @@ def exercise_list_tools(browser, seed, lang, kind):
         names={'ko':'내 프로젝트','en':'My project','ja':'私のプロジェクト','zh':'我的项目'}
         authored=field.input_value().replace(names[lang],'Night routes')
         assert 'Night routes' in authored
+        if kind=='website':
+            check_project_workspace(page,field,lang,authored)
         watch_preview(page)
         for text in ['Night','Night ro','Night rout']:
             field.fill(authored.replace('Night routes',text))
@@ -1026,6 +1086,7 @@ with sync_playwright() as pw:
                 galleryPreviewKeepsCase=True,galleryBeforeAfterWidths=[360,899,900,901,1200],
                 noBlindInspect=True,freeTrialPinned=True,firstJobDisclosure=True,staleResultsCleared=True,
                 districtGoalSeparatesOptionalWork=True,variedMapSuggestions=True,postStoryRushWithoutRewards=True,visibleCustomerReplyAndNextStep=True,clientWorkspaceWithoutAutoAccept=True,cafeVisitUsesSelectedJob=True,pairingAndCssErrorRecovery=True,
+                inlineProjectPreview=True,wrappedLineRepair=True,localizedDraftNotice=True,
                 listRulesPreviewAndUndo=['website','webapp'],uppercaseHeadingRecovery=True,firstRelease='1.0.0',newEnding='balanced',errors=errors))
             if lang=='ko':
                 (out/'completed-learning-save.json').write_text(json.dumps(state(p),ensure_ascii=False),encoding='utf-8')

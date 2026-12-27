@@ -59,3 +59,22 @@ test('malformed HTML gets a localized placeholder even alongside a CSS issue', (
     assert.equal(result.checks.find(c=>c.id==='width')?.actual,'Close each CSS rule with }.');
   }
 });
+
+test('draft notices isolate the explanation from project styles and report the broken line in each language', () => {
+  const locations = {en:'Line 3',ko:'3행',ja:'3行目',zh:'第 3 行'};
+  for (const lang of ['en','ko','ja','zh'] as const) {
+    const files = authoredStartFiles('website',lang);
+    files['index.html'] = '<main>\n<h1>Riverside</h1>\n<p>Evening walk</article>\n</main>';
+    files['style.css'] = 'p { display: none; }';
+    const page = buildAuthoredHtml(files,lang,undefined,undefined,{draft:true,srcDoc:true});
+    assert.ok(page.includes('index.html · '+locations[lang]),lang);
+    assert.match(page,/role="status"/);
+    assert.match(page,/&lt;\/article&gt;/);
+    assert.doesNotMatch(page,/display:\s*none|<script|<\/article>|Evening walk/);
+    assert.throws(()=>buildAuthoredHtml(files,lang));
+    files['index.html'] = files['index.html'].replace('</article>','</p>');
+    const repaired = buildAuthoredHtml(files,lang,undefined,undefined,{draft:true,srcDoc:true});
+    assert.match(repaired,/<p>Evening walk<\/p>/);
+    assert.doesNotMatch(repaired,/role="status"/);
+  }
+});

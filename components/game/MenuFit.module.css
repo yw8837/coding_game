@@ -71,6 +71,22 @@
 .phoneBar>div { display:flex; flex-wrap:wrap; gap:4px; }
 .phoneBar button { border:1px solid #b5c3b6; color:#2d4439; background:#fffdf5; font-size:11px; font-weight:600; border-radius:5px; min-height:30px; padding:3px 6px; font-variant-numeric:tabular-nums; }
 .phoneBar button[aria-pressed=true] { background:#315440; border-color:#315440; color:#fff; }
+/* Keep the same slot while a keystroke makes the draft comparison available. */
+.versions { display: flex; flex: 0 0 98px; align-items: center; min-height: 30px; }
+.versions button { flex: 1; padding-inline: 4px; border-radius: 5px 0 0 5px; white-space: nowrap; }
+.versions button + button { border-radius: 0 5px 5px 0; }
+.versions button[aria-pressed=true] { background: #264d6b; border-color: #264d6b; }
+.versions button:hover:not([aria-pressed=true]) { background: #e0ebf2; }
+.versions button:focus-visible { position: relative; z-index: 1; }
+/* Compact widths retain the client's full label on hover and for assistive technology.
+   The version switch and the presets stay on the same row when drafting. */
+@container (max-width: 338px) {
+ .phone .phoneBar { padding-inline: 5px; gap: 4px; }
+ .phone .phoneBar > div { gap: 3px; }
+ .phone .versions { flex-basis: 90px; }
+ .phone .phoneBar button { font-size: 12px; padding-inline: 3px; }
+ .phone .clientPrefix { display: none; }
+}
 .drinkRail {
  display: flex;
  padding-inline: 3px;

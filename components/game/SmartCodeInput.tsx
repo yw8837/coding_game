@@ -10,6 +10,28 @@ import {playGameFeedback} from './useGameFeedback';
 
 type SmartCodeHandle={complete:()=>void;select:(start:number,end:number,options?:{preventScroll?:boolean;linesAbove?:number})=>void;replace:(text:string)=>void;undo:()=>void;redo:()=>void};
 
+// In a soft-wrapped editor a long paragraph can span many visible rows.
+// Measure only on explicit jumps, using the same typeface, padding and text width.
+function selectionRow(field:HTMLTextAreaElement,offset:number,style:CSSStyleDeclaration,height:number){
+ const prefix=field.value.slice(0,offset);
+ if(style.whiteSpace!=='pre-wrap'||!field.parentElement||!field.clientWidth)return prefix.split('\n').length-1;
+ const measure=field.cloneNode(false) as HTMLTextAreaElement;
+ measure.inert=true;
+ measure.removeAttribute('id');
+ measure.value=prefix;
+ Object.assign(measure.style,{
+  position:'absolute',top:'0',left:'0',visibility:'hidden',overflow:'hidden',
+  boxSizing:'border-box',width:field.clientWidth+'px',border:'0',minHeight:'0',height:'1px',
+ });
+ field.parentElement.appendChild(measure);
+ try{
+  const padding=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  return Math.max(0,Math.round((measure.scrollHeight-padding)/height)-1);
+ }finally{
+  measure.remove();
+ }
+}
+
 export function useCodeControls(){
  const ref=useRef<SmartCodeHandle>(null);
  const [status,update]=useState<EditStatus>({canUndo:false,canRedo:false});
@@ -115,7 +137,7 @@ export function SmartCodeInput({controls,file,value,onChange,onSave,onTest,onScr
    const style=getComputedStyle(el);
    const height=parseFloat(style.lineHeight)||24;
    const padding=parseFloat(style.paddingTop)||0;
-   const line=value.slice(0,start).split('\n').length-1;
+   const line=selectionRow(el,start,style,height);
    const above=Math.max(0,Math.min(linesAbove,Math.floor((el.clientHeight-height)*0.63/height)));
    el.scrollTop=Math.max(0,padding+(line-above)*height-2);
    el.dispatchEvent(new Event("scroll",{bubbles:true}));

@@ -24,6 +24,54 @@ def source(p):
     return p.get_by_test_id('coach-source-input').locator('textarea')
 
 
+def compare_cafe_previews(p, lang, *, heading=None):
+    """Saving, delivering and changing which file is visible are separate actions."""
+    get = p.get_by_test_id
+    saved, draft = get('phone-show-saved'), get('phone-show-draft')
+    frame = get('coach-saved-preview')
+    code, progress = source(p).input_value(), state(p)
+    expect(get('client-brief-state')).to_have_text({
+        'ko': '저장하면 갱신', 'en': 'Save to update', 'ja': '保存後に更新', 'zh': '保存后更新'
+    }[lang])
+    expect(p.locator('.coach-code-link')).to_have_text({
+        'ko': '저장본 열기', 'en': 'Open saved file', 'ja': '保存版を開く', 'zh': '打开已保存文件'
+    }[lang])
+    expect(draft).to_have_attribute('aria-pressed', 'true')
+    expect(frame).to_have_attribute('data-draft', 'true')
+    draft_page = frame.get_attribute('srcdoc')
+    saved.press('Enter')
+    expect(saved).to_be_focused()
+    expect(saved).to_have_attribute('aria-pressed', 'true')
+    expect(frame).to_have_attribute('data-draft', 'false')
+    assert frame.get_attribute('srcdoc') != draft_page
+    expect(get('coach-source-test')).to_be_disabled()
+    expect(get('coach-apply')).to_be_enabled()
+    expect(source(p)).to_have_value(code)
+    if heading:
+        expect(p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')).to_have_text('달빛 빵집')
+    else:
+        expect(get('coach-overflow-edge')).to_be_visible()
+        expect(get('coach-phone-fit')).to_have_attribute('data-ok', 'false')
+        expect(get('menu-fit')).to_have_attribute('data-version', 'comparison')
+        expect(get('menu-fit-space')).to_have_text('360 − 24 − 24 = 312px')
+        click(p, 'phone-width-320')
+        expect(saved).to_have_attribute('aria-pressed', 'true')
+        expect(get('menu-fit-phone')).to_contain_text('320px')
+        expect(get('coach-phone-fit')).to_have_attribute('data-ok', 'false')
+        click(p, 'phone-width-360')
+    draft.click()
+    expect(draft).to_have_attribute('aria-pressed', 'true')
+    expect(frame).to_have_attribute('data-draft', 'true')
+    assert frame.get_attribute('srcdoc') == draft_page
+    if heading:
+        expect(p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')).to_have_text(heading)
+    else:
+        expect(get('coach-phone-fit')).to_have_attribute('data-ok', 'true')
+        expect(get('menu-fit-ready')).to_have_attribute('data-draft', 'true')
+        expect(get('coach-overflow-edge')).to_have_count(0)
+    assert source(p).input_value() == code and state(p) == progress
+
+
 def check_example(p, stage, lang, opened=False):
     """Experiments should demonstrate a rule, never solve or save the café job."""
     def progress():
@@ -674,8 +722,19 @@ def check_short_window(p, lang, *, laptop=False):
         expect(p.locator('.coach-heading h1')).to_be_in_viewport(ratio=.98)
         visible('coach-goal')
         visible('coach-phone-fit')
+        phone_width=get('phone-width-360')
+        customer={'ko':'손님', 'en':'Client', 'ja':'お客様', 'zh':'顾客'}[lang]
+        expect(phone_width).to_have_accessible_name(customer+' 360px')
+        bar_top = get('coach-phone-fit').bounding_box()['y']
         expect(source(p)).to_be_focused()
         p.keyboard.insert_text('360px')
+        expect(get('phone-show-draft')).to_have_attribute('aria-pressed','true')
+        # Adding the comparison must not move the phone while the user is typing.
+        for key in ('phone-show-saved','phone-show-draft','phone-width-320','phone-width-360','phone-width-414'):
+            visible(key)
+            assert abs(get(key).bounding_box()['y']-phone_width.bounding_box()['y'])<1,(lang,key)
+        expect(get('coach-phone-fit')).to_have_attribute('data-ok','false')
+        assert abs(get('coach-phone-fit').bounding_box()['y']-bar_top)<=1,lang
         draft = source(p).input_value()
         caret = source(p).evaluate('el=>[el.selectionStart,el.selectionEnd]')
         p.keyboard.press('F6')
@@ -1095,6 +1154,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('menu-fit-ready')).to_have_attribute('data-draft', 'true')
             expect(p.get_by_test_id('client-brief-state')).to_have_attribute('data-evidence', 'saved')
             expect(p.get_by_test_id('client-brief').locator('[data-done=true]')).to_have_count(0)
+            compare_cafe_previews(p, lang)
             # Visit actual drinks on the same unsaved draft without changing files or earning progress.
             before_browse = state(p)
             draft_before_browse = source(p).input_value()
@@ -1204,6 +1264,7 @@ with sync_playwright() as pw:
             phone_scale = p.add_style_tag(content='.cafe-coach .coach-phone{width:250px!important}')
             assert_phone_viewport(p, 'coach-saved-preview', scaled=True)
             phone_scale.evaluate('(el)=>el.remove()')
+            compare_cafe_previews(p, lang, heading=name)
             tests_before_draft = state(p)['tests']
             source(p).press('Control+Enter')
             expect(p.get_by_test_id('coach-save-reminder')).to_be_visible()
@@ -1231,10 +1292,17 @@ with sync_playwright() as pw:
             p.screenshot(path=str(out / f'{lang}-source-edit-150pct.png'))
             assert p.locator('.cafe-coach').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
             assert_phone_viewport(p, 'coach-saved-preview')
+            # Focusing a line at 150% must scroll the app, never the entire desktop.
+            assert p.evaluate("""() => {
+                const top=document.querySelector('.pc-topbar').getBoundingClientRect()
+                const dock=document.querySelector('.pc-taskbar').getBoundingClientRect()
+                return Math.abs(top.top)<1 && Math.abs(dock.bottom-innerHeight)<1
+            }""")
             zoom_style.evaluate('(el)=>el.remove()')
             source(p).press('Control+s')
             expect(p.get_by_test_id('coach-save-reminder')).to_have_count(0)
             assert_repair_target(p, 'style.css')
+            expect(p.get_by_test_id('phone-show-saved')).to_have_count(0)
             assert name in state(p)['machines']['local']['files'][state(p)['repo']['root']+'/index.html']
             assert quest_cue(p, lang, 4) == size_cue
             expect(request).not_to_have_text(first_request)
@@ -1740,6 +1808,7 @@ with sync_playwright() as pw:
                 'constantAnswerRejected': True, 'hintsManualOnly': True,
                 'isolatedCinemaExamples': 5, 'failedReceiptDraftReplay': True, 'combinedSaveCheckTested': quick_check,
                 'deviceExperiment320_360_414': True, 'inspectionDoesNotGrantProgress': True,
+                'savedAndDraftPhoneComparison': True,
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,

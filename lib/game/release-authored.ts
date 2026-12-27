@@ -13,6 +13,7 @@ export const MAX_IMAGE_DATA_TOTAL=480000;
 export const MAX_ASSETS_SOURCE=500000;
 export const MAX_ASSETS=3;
 export const MAX_AUTHORED_HTML_BYTES=512*1024;
+const EXPORT_LIMIT_DIAGNOSTIC='The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.';
 export const AUTHORED_NONCE='codeshift-authored-v1';
 export const AUTHORED_CSP=`default-src 'none'; script-src 'nonce-${AUTHORED_NONCE}'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'`;
 const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -283,7 +284,7 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
  const sourceIssues={html:html.issueSpan,width:css.issueSpan};
  const widgetsReady=format==='website'||html.widgets.has('items')&&html.widgets.has('inquiry')&&parsed.authored;
  const exportFits=new TextEncoder().encode(bodyHtml+css.css+JSON.stringify(product)).byteLength<=MAX_AUTHORED_HTML_BYTES-12000;
- const limitError=exportFits?undefined:'The HTML, CSS and photos exceed the portable export limit. Import smaller images or use fewer repeated photos.';
+ const limitError=exportFits?undefined:EXPORT_LIMIT_DIAGNOSTIC;
  const projectError=projectValid?undefined:listIssue?listErrors[listIssue]:'project.json needs version 1, format, language and the supported project fields.';
  const storyError=authored?undefined:'Write your own title and some body content, or add your own photo.';
  const widgetError=widgetsReady?undefined:'Web apps need authored items and sections with data-app="items" and data-app="inquiry".';
@@ -303,9 +304,33 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
 
 const APP_WORDS={ko:{search:'목록 검색',category:'분류',all:'모두',empty:'조건에 맞는 항목이 없어요.',inquiry:'문의',save:'문의 보관',saved:'이 브라우저에 보관했습니다.',memory:'브라우저 저장소를 사용할 수 없어 이 미리보기 동안만 보관됩니다.',corrupt:'저장된 문의 형식을 읽을 수 없습니다. 기존 자료를 덮어쓰지 않았습니다.',invalid:'공백이 아닌 1~1,000자의 문의를 써 주세요.',limit:'문의 보관함이 가득 찼습니다 (최대 50개).',message:'문의 내용'},en:{search:'Search items',category:'Category',all:'All',empty:'No items match.',inquiry:'Inquiry',save:'Keep inquiry',saved:'Kept in this browser.',memory:'Browser storage is unavailable. Kept only during this preview.',corrupt:'Stored inquiries could not be read. Existing data was not overwritten.',invalid:'Write a nonblank message of 1–1,000 characters.',limit:'The inquiry box is full (maximum 50).',message:'Your message'},ja:{search:'一覧を検索',category:'分類',all:'すべて',empty:'条件に合う項目がありません。',inquiry:'問い合わせ',save:'問い合わせを保存',saved:'このブラウザに保存しました。',memory:'保存領域を使えないため、このプレビュー中だけ保持します。',corrupt:'保存された問い合わせを読めません。既存のデータは上書きしていません。',invalid:'空白以外の1～1,000文字で書いてください。',limit:'問い合わせが上限に達しました（最大50件）。',message:'問い合わせ内容'},zh:{search:'搜索条目',category:'分类',all:'全部',empty:'没有符合条件的条目。',inquiry:'留言',save:'保存留言',saved:'已保存在此浏览器中。',memory:'浏览器存储不可用，留言仅在本次预览中保留。',corrupt:'无法读取已保存的留言。原有数据已保留。',invalid:'请输入1至1000个字符的非空留言。',limit:'留言箱已满（最多50条）。',message:'留言内容'}};
 const scriptJson=(value:unknown)=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
+// An incomplete tag is common during typing. Keep the explanation legible even
+// when the player's stylesheet hides paragraphs or makes them very large.
+function draftNotice(language:AuthoredLanguage,reason:string,line?:number):string{
+ const heading={
+  ko:'미리보기를 잠시 멈췄어요',en:'Preview paused',
+  ja:'プレビューを一時停止中',zh:'预览已暂停',
+ }[language];
+ const location=reason===EXPORT_LIMIT_DIAGNOSTIC?'512 KiB':'index.html'+(line?' · '+
+  ({ko:line+'행',en:'Line '+line,ja:line+'行目',zh:'第 '+line+' 行'})[language]:'');
+ return `<!doctype html>
+<html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${escape(AUTHORED_CSP)}"><title>${heading}</title>
+<style>
+body{margin:0;padding:1.15em;min-height:100vh;box-sizing:border-box;display:grid;place-items:center;background:#f5f3ed;color:#163736;font:clamp(15px,3.5vw,30px)/1.6 system-ui,sans-serif}
+main{max-width:29em;min-width:0;overflow-wrap:anywhere;border-left:.2em solid #af6427;padding-left:1em}
+code{color:#87531c;font-weight:600}h1{font-size:1.2em;margin:.4em 0}p{margin:0}
+</style></head>
+<body><main role="status"><code>${location}</code><h1>${heading}</h1><p>${escape(authoredDiagnostic(reason,language))}</p></main></body></html>\n`;
+}
 /** One compiler serves iframe previews and exports. Only the game-owned runtime can execute. */
 export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredLanguage,appId='0000000000000000',extras?:{csp:string;head:string;tail:string},options?:{draft?:boolean;format?:AuthoredFormat;srcDoc?:boolean}):string{
  const parsed=validateAuthoredRelease(files,options?.format);if(!parsed.valid&&!options?.draft)throw Error(parsed.diagnostics.join('\n'));if(!Object.hasOwn(APP_WORDS,language)||!/^[a-f0-9]{16}$/.test(appId))throw Error('Invalid authored export identity or language');
+ if(!parsed.htmlValid){
+  const point=parsed.sourceIssues.html;
+  const line=point?(files['index.html']??'').slice(0,point.start).split('\n').length:undefined;
+  return draftNotice(language,parsed.diagnosticByCheck.html??'Check your HTML.',line);
+ }
  // A fragment in srcdoc normally inherits the host game's URL. Keep it inside the preview.
  // Only canonical anchor attributes are adjusted. File exports retain their portable #links.
  const rendered=parsed.catalogHtml??parsed.bodyHtml;
@@ -314,7 +339,10 @@ export function buildAuthoredHtml(files:Record<string,string>,language:AuthoredL
  const csp=extras?.csp?extras.csp.replace(/script-src ([^;]*)/,(_match,policy:string)=>'script-src '+policy.replace("'unsafe-inline'","'nonce-"+AUTHORED_NONCE+"'")):AUTHORED_CSP;
  const tail=extras?.tail?.replaceAll('<script>','<script nonce="'+AUTHORED_NONCE+'">')??'';
  const script=parsed.format==='webapp'&&parsed.htmlValid&&parsed.projectValid&&parsed.widgetsReady?`<script nonce="${AUTHORED_NONCE}" id="authored-app-data" type="application/json">${scriptJson(data)}</script><script nonce="${AUTHORED_NONCE}">${AUTHORED_RUNTIME}</script>`:'';
- const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${parsed.htmlValid?body:'<main><p>'+escape(authoredDiagnostic(parsed.diagnosticByCheck.html??'Check your HTML.',language))+'</p></main>'}${script}${tail}</body>\n</html>\n`;
- if(new TextEncoder().encode(result).byteLength>MAX_AUTHORED_HTML_BYTES){if(options?.draft)return `<!doctype html><html lang="${language}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escape(AUTHORED_CSP)}"></head><body><p>The preview exceeds 512 KiB. Import smaller images or shorten the content.</p></body></html>`;throw Error('The exported HTML exceeds 512 KiB. Import smaller images or shorten the content.');}
+ const result=`<!doctype html>\n<html lang="${language}">\n<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${escape(csp)}"><title>${escape(parsed.title)}</title>${extras?.head??''}<style>* { box-sizing: border-box; } img { max-width: 100%; height: auto; } h1,h2,h3,p,li { overflow-wrap: anywhere; } ${parsed.css}</style></head>\n<body>${body}${script}${tail}</body>\n</html>\n`;
+ if(new TextEncoder().encode(result).byteLength>MAX_AUTHORED_HTML_BYTES){
+  if(options?.draft)return draftNotice(language,EXPORT_LIMIT_DIAGNOSTIC);
+  throw Error('The exported HTML exceeds 512 KiB. Import smaller images or shorten the content.');
+ }
  return result;
 }

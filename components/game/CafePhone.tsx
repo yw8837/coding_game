@@ -9,8 +9,9 @@ import {useLanguage} from '@/lib/game/i18n';
 import {localizedCopy} from '@/lib/game/zh';
 
 /** Change the real viewport for an experiment. Shrinking the game window only scales the picture. */
-export function CafePhone({files,initial=false,draft=false,focusMenu=false,width=360,onWidth,investigate}:{
+export function CafePhone({files,initial=false,draft=false,focusMenu=false,width=360,onWidth,investigate,onCompare}:{
  investigate?:(part:'sign'|'size')=>void;
+ onCompare?:(showSaved:boolean)=>void;
  files:Files;initial?:boolean;draft?:boolean;focusMenu?:boolean;width?:CafePhoneWidth;onWidth?:(width:CafePhoneWidth)=>void;
 }){
  const lang=useLanguage();
@@ -53,14 +54,31 @@ export function CafePhone({files,initial=false,draft=false,focusMenu=false,width
  const label=initial?tr('손님이 보낸 화면','Customer photo','お客さんの画面','顾客发来的画面')
   :draft?tr('초안 미리보기','Draft preview','下書きプレビュー','草稿预览')
   :tr('저장한 화면','Saved preview','保存した画面','已保存的预览');
+ const version=onCompare
+  ?<span className={styles.versions} role="group" aria-label={tr('두 화면 비교','Compare previews','プレビューを比較','对比预览')}>
+    <button type="button" data-testid="phone-show-saved" aria-pressed={!draft} onClick={()=>onCompare(true)}>
+     {tr('저장본','Saved','保存版','已保存')}
+    </button>
+    <button type="button" data-testid="phone-show-draft" aria-pressed={draft} onClick={()=>onCompare(false)}>
+     {tr('초안','Draft','下書き','草稿')}
+    </button>
+   </span>
+  :<span className={styles.versions}>{label}</span>;
  return <div className={'coach-phone '+styles.phone} style={width===360?undefined:{width:width+12}}>
   {focusMenu&&onWidth?<div className={styles.phoneBar}>
-   <span>{label}</span>
+   {version}
    <div role="group" aria-label={tr('휴대폰 폭 바꿔 보기','Try a different phone width','スマホの幅を変えてみる','切换手机宽度')}>
-    {([320,360,414] as const).map(size=><button type="button" key={size} data-testid={'phone-width-'+size}
-     aria-pressed={width===size} onClick={()=>onWidth(size)}>{size===360?tr('손님 ','Client ','お客様 ','顾客 '):''}{size}px</button>)}
+    {([320,360,414] as const).map(size=>{
+     const client=size===360?tr('손님','Client','お客様','顾客'):undefined;
+     const label=client?`${client} ${size}px`:undefined;
+     return <button type="button" key={size} data-testid={'phone-width-'+size}
+      title={label} aria-label={label} aria-pressed={width===size} onClick={()=>onWidth(size)}>
+      {client&&<span className={styles.clientPrefix}>{client} </span>}{size}px
+     </button>;
+    })}
    </div>
-  </div>:<span>{label} · {width}px</span>}
+  </div>:studying?<span>{label} · {width}px</span>
+   :<div className={styles.phoneBar}>{version}<span>{width}px</span></div>}
   {focusMenu&&<p className={styles.edgeCaption} aria-busy={fit===undefined}
    data-testid={fit?'coach-phone-fit':undefined} data-ok={fit?!fit.overflow&&fit.visible:undefined}>
    {width!==360&&<strong data-testid="phone-experiment">{tr('연습용 · 360px로 검사','Trial · Graded at 360px','練習用・判定は360px','试验 · 按 360px 检查')}</strong>}

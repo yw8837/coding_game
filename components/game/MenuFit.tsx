@@ -23,7 +23,7 @@ export function useMenuInspection(html?:string,css?:string,width:CafePhoneWidth=
  return {fit,previousDrinks:sameMenu?last.fit?.phone.boxes:undefined};
 }
 
-export function MenuFitNote({fit,draft}:{fit:MenuInspection;draft:boolean}){
+export function MenuFitNote({fit,draft,comparing=false}:{fit:MenuInspection;draft:boolean;comparing?:boolean}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const {room}=fit.phone;
@@ -51,17 +51,18 @@ export function MenuFitNote({fit,draft}:{fit:MenuInspection;draft:boolean}){
  if(issue==='overlap')return tr('이름과 버튼 사이를 띄워 주세요.','Leave space between names and buttons.','商品名とボタンの間を空けよう。','请给名称和按钮留出间距。');
  if(!issue)return <span className={styles.ready} data-testid="menu-fit-ready" data-draft={draft}>
   {fit.phone.width!==360?tr('연습 화면에 맞아요. 손님 화면도 확인해 보세요.','Looks good here. Try the customer’s phone too.','この幅では大丈夫。お客さんのスマホも見てみよう。','这个宽度没问题。再看看顾客的手机吧。')
+   :comparing?tr('두 화면에 맞아요. 초안과 비교해 보세요.','Fits both screens. Compare it with your draft.','両方に収まります。下書きと比べてみよう。','两个屏幕均适配。再看看草稿有什么不同。')
    :draft?tr('초안이 두 화면에 맞아요. 음료를 담아 보고 저장하세요.','The draft fits both. Try adding a drink, then save.','下書きは両方に収まったよ。ドリンクを追加してみて、保存しよう。','草稿适配了两个屏幕。试着加入一杯饮品，然后保存。')
    :tr('저장한 메뉴가 두 화면에 맞아요. 결과 검사를 눌러 보세요.','Your saved menu fits both. Run the check.','保存したメニューは両方に収まったよ。「結果を検査」を押そう。','保存的菜单适配了两个屏幕。点击检查结果。')}
  </span>;
  return tr('각 음료의 이름과 버튼, PC에서 한 줄 배치를 확인해요.','Check each name and button, and one row on desktop.','商品名とボタン、PCでの横一列を確認しよう。','检查每个名称和按钮，电脑上应排成一行。');
 }
 
-export function MenuFit({html,css,width=360,draft}:{html:string;css:string;width?:CafePhoneWidth;draft:boolean}){
+export function MenuFit({html,css,width=360,draft,comparing}:{html:string;css:string;width?:CafePhoneWidth;draft:boolean;comparing:boolean}){
  const lang=useLanguage();
  const tr=(ko:string,en:string,ja:string,zh:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const {fit}=useMenuInspection(html,css,width);
- return <div className={'menu-fit '+styles.comparison} data-testid="menu-fit" role="status" aria-live="polite" aria-atomic="true" aria-busy={fit===undefined}>
+ return <div className={'menu-fit '+styles.comparison} data-testid="menu-fit" data-version={comparing?'comparison':draft?'draft':'saved'} role="status" aria-live="polite" aria-atomic="true" aria-busy={fit===undefined}>
   {!fit?<span>{fit===null?tr('화면을 읽지 못했어요.','Preview unavailable.','画面を読み込めません。','无法读取预览。'):tr('화면 확인 중…','Measuring…','確認中…','正在测量…')}</span>:<>
    <div className={styles.heading}><strong>{tr('같은 코드, 다른 화면','Same code. Two screens.','同じコード、違う画面','相同代码，不同屏幕')}</strong><small>{width===360?tr('손님 화면','Customer devices','お客さんの画面','顾客屏幕'):tr('추가 실험 · 검사는 360px와 PC','Extra test · Graded at 360px and desktop','追加テスト・判定は360pxとPC','额外实验 · 检查以 360px 和电脑为准')}</small></div>
    <div className={styles.screens}>
@@ -71,7 +72,7 @@ export function MenuFit({html,css,width=360,draft}:{html:string;css:string;width
      const edge=screen.width/extent*100;
      const rows=[...new Set(screen.boxes.map(box=>Math.round(box.top/2)*2))].sort((a,b)=>a-b);
      return <div className={styles.screen} key={screen.width} data-testid={phone?'menu-fit-phone':'menu-fit-desktop'}>
-      <div className={styles.screenHeading}><b>{phone?tr('휴대폰','Phone','スマホ','手机'):tr('PC','Desktop','PC','电脑')} · {screen.width}px</b><span data-ok={ok}>{phone
+      <div className={styles.screenHeading}><b>{comparing&&<>{tr('저장본','Saved','保存版','已保存')} · </>}{phone?tr('휴대폰','Phone','スマホ','手机'):tr('PC','Desktop','PC','电脑')} · {screen.width}px</b><span data-ok={ok}>{phone
        ?fit.overflow?tr(`오른쪽 ${fit.overflow}px 잘림`,`${fit.overflow}px clipped on the right`,`右端が${fit.overflow}px見切れ`,`右侧截断 ${fit.overflow}px`)
         :fit.visible?tr('메뉴와 버튼이 모두 보여요','All drinks and buttons fit','メニューとボタンが全部見える','菜单和按钮均可见'):tr('이름과 버튼을 확인해요','Check names and buttons','名前とボタンを確認','检查名称和按钮')
        :fit.desktop.issue==='narrow'?tr('카드 폭 부족','Cards too narrow','カードの幅が不足','卡片太窄')
@@ -89,7 +90,7 @@ export function MenuFit({html,css,width=360,draft}:{html:string;css:string;width
      </div>;
     })}
    </div>
-   <p className={styles.effect} data-testid="menu-fit-effect"><MenuFitNote fit={fit} draft={draft}/></p>
+   <p className={styles.effect} data-testid="menu-fit-effect"><MenuFitNote fit={fit} draft={draft} comparing={comparing}/></p>
   </>}
  </div>;
 }

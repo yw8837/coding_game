@@ -3,8 +3,11 @@
 .authored-editor .project-open-preview { background:#214a43;border-color:#407465;color:#c9f7db; }
 .authored-editor .project-open-preview:hover { background:#2d6055; }
 .authored-preview > header { scroll-margin-block-start:12px; }
-.authored-preview-viewport { position:relative; }
-.authored-preview-viewport iframe[inert] { position:absolute; inset:0; opacity:0; pointer-events:none; }
+/* Both documents occupy the same rectangle. The pending one paints behind
+   the opaque page and cannot receive focus or pointer input. */
+.authored-preview-viewport { position: relative; isolation: isolate; }
+.authored-preview-viewport iframe { position:absolute; inset:0; z-index:1; }
+.authored-preview-viewport iframe[inert] { z-index:0; pointer-events:none; }
 .authored-readonly:focus-visible { outline:2px solid #9adebd;outline-offset:-3px; }
 .authored-grid[data-preview-expanded=true] .authored-editor { display:none; }
 .authored-preview .project-actions { display:flex; flex-wrap:wrap; gap:6px; }
@@ -33,3 +36,27 @@
  .project-check-panel .project-actions { width:100%; }
  .project-check-panel button { flex:1 1 128px; font-size:13px; }
 }
+
+/* While composing a site, devote the job list's space to the editor and live result.
+   The standard job drawer keeps the other clients one click away. */
+@container (620px < width <= 1140px) {
+ .career-app:has(.authored-grid) .career-list-toggle {
+  display: block; padding: 7px 10px; min-height: 34px; border-radius: 4px;
+  background: #1c354c; color: #dae8f4; border: 1px solid #4e6a84;
+ }
+ .career-app-layout:has(.authored-grid) { grid-template-columns: minmax(0, 1fr); }
+ .career-app:not(.list-open) .career-app-layout:has(.authored-grid) > .career-job-list,
+ .career-app.list-open .career-main:has(.authored-grid) { display: none; }
+ .career-app.list-open .career-app-layout:has(.authored-grid) > .career-job-list { display: flex; }
+ .career-main:has(.authored-grid) { padding: 14px; }
+ .authored-project:has(.authored-grid) { padding: 0; }
+}
+@container (710px <= width <= 940px) {
+ .authored-grid[data-preview-expanded=false] { grid-template-columns: minmax(0,1.08fr) minmax(384px,1fr); gap: 12px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview { padding: 10px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview > header { gap: 4px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview .project-actions { gap: 4px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview .project-actions button { padding-inline: 7px; font-size: 12px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview-viewport { margin-block: 10px; }
+}
+.authored-project .authored-editor .career-code-input > textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
