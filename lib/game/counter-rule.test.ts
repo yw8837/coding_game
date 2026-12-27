@@ -3,7 +3,7 @@ import test from 'node:test';
 import {act,createGame} from './engine.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {cafeReturns} from './neighborhood-followthrough.ts';
-import {counterRuleLimit,runCounter,type CounterJob,type CounterMode} from './counter-rule.ts';
+import {counterRuleLimit,previewCounter,runCounter,type CounterJob,type CounterMode} from './counter-rule.ts';
 import {readSave} from './save.ts';
 
 function counter(id:CounterJob,js?:string){
@@ -105,6 +105,42 @@ test('a counter must classify smaller options too and rejects empty, non-boolean
  assert.equal(runCounter(work,'regular','fee === 0').problem,'name');
  assert.equal(runCounter({...work,files:{}},'regular','total <= budget').problem,'delivery');
  assert.equal(runCounter(work,'other' as CounterMode,'total <= budget').passed,false);
+});
+
+test('preview uses the selected tray, not the previous sale, and never passes a whole queue',()=>{
+ const {work}=counter('bakery-price');
+ const strict=runCounter(work,'regular','total < budget');
+ const {request,miss}=strict.orders[0];
+ assert.ok(miss);
+ const receipt={request,...miss};
+ assert.equal(previewCounter('regular','total < budget',receipt),false);
+ assert.equal(previewCounter('regular','total <= budget',receipt),true);
+ assert.equal(previewCounter('regular','total === budget',receipt),true);
+ assert.equal(runCounter(work,'regular','total === budget').passed,false);
+ for(const source of ['','total <','budget','other < 3','fee > 0','a'.repeat(counterRuleLimit+1),'total=0','true; return false']){
+  assert.equal(previewCounter('regular',source,receipt),null,source);
+ }
+ assert.equal(previewCounter('regular','total <= budget',{...receipt,total:null}),null);
+});
+
+test('a single counter decision stays in sync with failed quantities, fees and reserved seats',()=>{
+ for(const [job,mode,wrong,right] of [
+  ['bakery-price','regular','total <= budget + 99','!(total > budget)'],
+  ['bakery-price','special','total <= budget','total + fee <= budget'],
+  ['library-loans','regular','party <= 3','taken + party <= 3'],
+  ['library-loans','special','taken + party <= 3','3 - reserved - taken >= party'],
+ ] as const){
+  const {work}=counter(job);
+  const failed=runCounter(work,mode,wrong).orders.filter(row=>row.miss);
+  assert.ok(failed.length>0);
+  for(const {request,miss} of failed){
+   assert.ok(miss);
+   const sample={request,...miss};
+   assert.equal(previewCounter(mode,wrong,sample),miss.accepted);
+   assert.equal(previewCounter(mode,right,sample),!miss.accepted);
+  }
+  assert.equal(runCounter(work,mode,right).passed,true);
+ }
 });
 
 test('only a passing, deliberately saved rule survives reload and it never gives career credit',()=>{

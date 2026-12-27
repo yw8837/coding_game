@@ -47,6 +47,53 @@ def compact_counter(page, view, extra, demo):
         page.set_viewport_size(viewport)
 
 
+def correct_visible_order(page, get, bakery):
+    """The first edit must preserve the failed customer without validating the whole queue."""
+    viewport = page.viewport_size
+    rule = get('counter-rule')
+    values = get('counter-values')
+    preview = get('counter-preview')
+    try:
+        page.set_viewport_size({'width':448, 'height':1000})
+        rule.fill('total < budget' if bakery else 'party + taken < 3')
+        rule.press('Enter')
+        expect(get('counter-result')).to_have_attribute('data-status', 'retry')
+        expect(values).to_contain_text('#01')
+        expect(preview).to_have_attribute('data-decision', 'decline')
+        rule.scroll_into_view_if_needed()
+        label = values.inner_text()
+        def cursor_position():
+            return rule.evaluate("""el => {
+                const y = el.getBoundingClientRect().top
+                return [y, y - el.closest("article").getBoundingClientRect().top]
+            }""")
+        position = cursor_position()
+        rule.press('Home')
+        for _ in range(rule.input_value().index('<')+1):
+            rule.press('ArrowRight')
+        page.keyboard.insert_text('=')
+        expect(rule).to_be_focused()
+        expect(rule).to_have_value('total <= budget' if bakery else 'party + taken <= 3')
+        expect(preview).to_have_attribute('data-decision', 'accept')
+        expect(get('counter-result')).to_have_attribute('data-status', 'ready')
+        assert values.inner_text() == label
+        expect(get('counter-ticket').first).to_have_attribute('data-status', 'preview')
+        expect(get('counter-recheck')).to_contain_text('₩13,600' if bakery else '2 + 1 = 3')
+        after = cursor_position()
+        assert max(abs(a-b) for a,b in zip(position, after))<1, (label, position, after)
+        expect(get('counter-save')).to_have_count(0)
+        rule.fill('badName')
+        expect(preview).to_have_attribute('data-decision', 'pending')
+        expect(values).to_contain_text('#01')
+        get('counter-batch-4').click()
+        expect(values).not_to_contain_text('#01')
+        expect(preview).to_have_count(0)
+        expect(get('counter-recheck')).to_have_count(0)
+        get('counter-batch-1').click()
+    finally:
+        page.set_viewport_size(viewport)
+
+
 def exercise_counter(page, view, job, lang, out, *, demo=False):
     original = saved(page)
     bakery = job == 'bakery-price'
@@ -76,6 +123,7 @@ def exercise_counter(page, view, job, lang, out, *, demo=False):
     expect(get('counter-example')).to_contain_text('height')
     assert 'total <=' not in desk.inner_text() and 'party <=' not in desk.inner_text()
     get('counter-hint').click()
+    correct_visible_order(page, get, bakery)
     for bad in ('true', 'false', 'nothing', 'total' if bakery else 'party', wrong):
         rule.fill(bad)
         rule.press('Enter')
@@ -153,6 +201,13 @@ def exercise_counter(page, view, job, lang, out, *, demo=False):
     rule.press('Enter')
     expect(result).to_have_attribute('data-status', 'retry')
     expect(result).to_contain_text('₩500' if bakery else '0 + 1 + 3')
+    preview = get('counter-preview')
+    expect(preview).to_have_attribute('data-decision','accept')
+    rule.fill(extra)
+    expect(preview).to_have_attribute('data-decision','decline')
+    expect(get('counter-values')).to_contain_text('#01')
+    expect(get('counter-result')).to_have_attribute('data-status','ready')
+    expect(get('counter-save')).to_have_count(0)
     rule.fill('total + (fee ? 500 : 0) <= budget' if bakery else 'party + taken + (reserved ? 1 : 0) <= 3')
     rule.press('Enter')
     expect(result).to_have_attribute('data-status','retry')

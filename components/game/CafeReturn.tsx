@@ -6,7 +6,7 @@ import {cafeReturns,type DeliveredWork} from '@/lib/game/neighborhood-followthro
 import {CAFE_GUESTS,guestRequest,checkGuestOrder,chooseGuestAmount,nextGuest,startGuestShift,type GuestRequest,type GuestResult} from '@/lib/game/cafe-guests';
 import {sourceHash,type GameState} from '@/lib/game/engine';
 import {CounterDesk,type CounterDrafts,type ManualReceipt} from './CounterDesk';
-import {isCounterJob,type CounterAction,type CounterRules} from '@/lib/game/counter-rule';
+import {counterRequests,isCounterJob,type CounterAction,type CounterRules} from '@/lib/game/counter-rule';
 import {playGameFeedback} from './useGameFeedback';
 import '@/app/bakery-packing.css';
 import './neighborhood-followthrough.css';
@@ -89,6 +89,7 @@ export function CafeGuestVisit({work,tr,book,onStore}:{work:DeliveredWork;tr:Tr}
  const id=work.job.id,request=guestRequest(id,round,shift);
  if(!request||!isCounterJob(id))return null;
  const saved=book?.[id];
+ const orders=counterRequests(id,'regular').length;
  if(desk)return <CounterDesk id={id} work={work} saved={saved} last={last} drafts={drafts} onStore={onStore}
   onBack={items=>{setDrafts(items);returning.current=true;setDesk(false);}}/>;
  const bakery=request.kind==='rolls',served=result?.decision==='served';
@@ -167,10 +168,13 @@ export function CafeGuestVisit({work,tr,book,onStore}:{work:DeliveredWork;tr:Tr}
     </b>}
    </span>
   </div>
+  {!(last||saved)&&<div className={styles.auto}><small>
+   {tr('한 팀을 응대하면 직접 쓴 조건으로 여러 팀을 받을 수 있어요.','Serve one group to try writing a rule for the whole queue.','1組を接客すると、自分で書いた条件でまとめて接客できます。','接待一组后，就能自己写条件，一次处理多组订单。')}
+  </small></div>}
   {(last||saved)&&<div className={styles.auto}>
    <button type="button" ref={auto} data-testid="counter-open" onClick={()=>setDesk(true)}>
     {saved?tr('내 자동 응대 규칙','My saved rules','保存した条件','我的自动接单条件'):
-     tr('한 줄로 오늘 주문 자동화','Automate today’s orders in one line','1行で今日の注文を自動化','用一行代码处理今天的订单')}
+     tr(`한 줄로 ${orders}팀 응대하기`,`Serve ${orders} groups with one rule`,`1行で${orders}組を接客`,`用一行代码接待 ${orders} 组顾客`)}
     <ArrowRight size={15} aria-hidden="true"/>
    </button>
   </div>}
@@ -200,6 +204,6 @@ export function CafeReturn({state,onBack,initialJob,onStore}:{state:GameState;on
   {work?<CafeGuestVisit key={work.job.id+sourceHash(work.files)} work={work} tr={tr} book={state.gameplay.career.counterRules} onStore={onStore}/>:<p>
    {tr('먼저 빵집이나 도서관에 수정한 파일을 전달하세요.','Deliver a repair to the bakery or library first.','まずパン屋か図書館に修正を提出してください。','请先向面包店或图书馆交付修好的文件。')}
   </p>}
-  <small>{tr('손님 한 팀을 응대하면 한 줄로 자동화할 수 있어요. 진행도와 보상은 그대로예요.','Serve one group to try automation. Progress and rewards stay the same.','1組を接客すると自動化に挑戦できます。進行と報酬は変わりません。','接待一组后可以尝试自动接单。进度和奖励不变。')}</small>
+  <small>{tr('몇 번이든 다시 해 보세요. 진행도와 보상은 그대로예요.','Try as often as you like. Progress and rewards stay the same.','何度でも試せます。進行と報酬は変わりません。','可以反复尝试。进度和奖励不变。')}</small>
  </section>;
 }

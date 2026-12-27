@@ -7,6 +7,12 @@
 }
 .finish.finish::before { height: clamp(52px, 11vh, 92px); margin-bottom: 0; }
 .finish [data-slot="dialog-description"] { color: #cfdee6; line-height: 1.5; }
+.finish :is([data-slot="dialog-description"],[data-slot="dialog-title"]) { text-wrap: balance; }
+.finish:lang(ko) :is([data-slot="dialog-description"],[data-slot="dialog-title"],p,strong),
+.scene:lang(ko) :is([data-slot="dialog-description"],.line,.receipt,.auto) {
+ word-break: keep-all;
+ overflow-wrap: anywhere;
+}
 .finish .payout { color: #ffda94; font-size: 14px; line-height: 1.5; }
 .finish :global(.demo-next-case) { margin: 0; padding: 10px 14px; }
 .finish :global(.demo-next-case) p { margin: 4px 0 0; line-height: 1.55; }

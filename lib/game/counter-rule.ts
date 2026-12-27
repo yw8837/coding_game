@@ -10,8 +10,9 @@ export type CounterRules=Partial<Record<CounterJob,Partial<Record<CounterMode,st
 export type CounterAction={type:'career-counter-rule';id:CounterJob;mode:CounterMode;source:string};
 export const counterRuleLimit=100;
 export type CounterRequest={kind:'rolls';budget:number;fee:number}|{kind:'seats';taken:number;reserved:number};
+export type CounterSample={request:CounterRequest;amount:number;total:number|null};
 export type CounterMiss={amount:number;total:number|null;accepted:boolean};
-export type CounterOrder={request:CounterRequest;amount:number;total:number|null;miss:CounterMiss|null};
+export type CounterOrder=CounterSample&{miss:CounterMiss|null};
 type CounterIssue='delivery'|'empty'|'syntax'|'name'|'boolean';
 export type CounterRun={orders:CounterOrder[];problem:CounterIssue|null;passed:boolean};
 
@@ -56,6 +57,38 @@ function quote(work:DeliveredWork,request:CounterRequest,amount:number){
  return {total:null,allowed:booking.actual};
 }
 
+// Use the same expression and variable bindings for a single example and a full run.
+// Previewing never re-runs the delivered files or gives a verdict on the other orders.
+function condition(id:CounterJob,mode:CounterMode,source:string){
+ const fail=(problem:CounterIssue)=>({problem});
+ if(typeof source!=='string'||!source.trim())return fail('empty');
+ if(source.length>counterRuleLimit||/[^a-zA-Z0-9_ .+*/%!?():&|=<>-]|\/[/*]/.test(source))return fail('syntax');
+ const extra=mode==='special';
+ const bindings=id==='bakery-price'?['total','budget',...(extra?['fee']:[])]:['party','taken',...(extra?['reserved']:[])];
+ const program='function solve(input){'+bindings.map(name=>'const '+name+' = input.'+name+';').join('')+'return ('+source+');}';
+ const decide=({request,amount,total}:CounterSample)=>{
+  if((request.kind==='rolls')!==(id==='bakery-price'))return null;
+  const input:Record<string,number>={};
+  if(request.kind==='rolls'){
+   if(total===null)return null;
+   input.budget=request.budget;input.total=total;
+   if(extra)input.fee=request.fee;
+  }else{
+   input.taken=request.taken;input.party=amount;
+   if(extra)input.reserved=request.reserved;
+  }
+  return runCode(program,input);
+ };
+ return {decide};
+}
+
+export function previewCounter(mode:CounterMode,source:string,sample:CounterSample):boolean|null{
+ const parsed=condition(sample.request.kind==='rolls'?'bakery-price':'library-loans',mode,source);
+ if('problem' in parsed)return null;
+ const answer=parsed.decide(sample);
+ return typeof answer?.value==='boolean'&&!answer.error?answer.value:null;
+}
+
 /** Players decide which options are allowed. The counter picks the largest.
  * Validate every option against their actual delivery, even if a lucky filter
  * would happen to pack the largest tray. Only the bounded game interpreter runs. */
@@ -63,27 +96,17 @@ export function runCounter(work:DeliveredWork,mode:CounterMode,source:string):Co
  const fail=(problem:CounterIssue):CounterRun=>({orders:[],passed:false,problem});
  const id=work.job.id;
  if(!isCounterJob(id)||!['regular','special'].includes(mode))return fail('delivery');
- if(typeof source!=='string'||!source.trim())return fail('empty');
- if(source.length>counterRuleLimit||/[^a-zA-Z0-9_ .+*/%!?():&|=<>-]|\/[/*]/.test(source))return fail('syntax');
+ const parsed=condition(id,mode,source);
+ if('problem' in parsed)return fail(parsed.problem);
  if(!evaluateCareer(id,work.files).passed)return fail('delivery');
- const extra=mode==='special';
- const bindings=id==='bakery-price'?['total','budget',...(extra?['fee']:[])]:['party','taken',...(extra?['reserved']:[])];
- const program='function solve(input){'+bindings.map(name=>'const '+name+' = input.'+name+';').join('')+'return ('+source+');}';
  const orders:CounterOrder[]=[];
  for(const request of counterRequests(id,mode)){
   const order:CounterOrder={request,amount:0,total:request.kind==='rolls'?0:null,miss:null};
   for(let amount=request.kind==='rolls'?8:4;amount>=1;amount--){
    const price=quote(work,request,amount);
    if(!price)return fail('delivery');
-   const input:Record<string,number>={};
-   if(request.kind==='rolls'){
-    input.budget=request.budget;input.total=price.total!;
-    if(extra)input.fee=request.fee;
-   }else{
-    input.taken=request.taken;input.party=amount;
-    if(extra)input.reserved=request.reserved;
-   }
-   const answer=runCode(program,input);
+   const answer=parsed.decide({request,amount,total:price.total});
+   if(!answer)return fail('delivery');
    if(answer.error)return fail(answer.error.message.startsWith('Unknown variable')?'name':'syntax');
    if(typeof answer.value!=='boolean')return fail('boolean');
    if(answer.value!==price.allowed&&!order.miss){

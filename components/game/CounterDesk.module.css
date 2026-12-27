@@ -41,7 +41,6 @@
 .modes { margin-top: 10px; }
 .modes button { min-height: 32px; transition: none; }
 .desk .modes button[aria-pressed="true"], .desk .input > button:first-of-type { background: var(--mint); color: #112b25; border-color: var(--mint); font-weight: 700; }
-.desk .modes button:not([aria-pressed]) { margin-left: auto; }
 .desk .modes [aria-pressed="true"]:hover, .desk .input > button:first-of-type:enabled:hover { background: #cbf6d4; }
 .desk > p { margin: 9px 0; overflow-wrap: anywhere; }
 .labels { gap: 4px 12px; color: #cee0db; font-size: 13px; }
@@ -58,6 +57,14 @@
  color: #f3ffec; caret-color: var(--mint); background-color: #061713;
  border: 1px solid #739589; border-radius: 4px; font: 15px/1.45 var(--mono);
 }
+.preview {
+ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+ gap: 2px 10px; padding: 5px 9px; margin: 0 0 9px;
+ border-left: 3px solid #8cb6bf; background: #193531;
+ font-size: 13px; color: #dcecea; overflow-wrap: anywhere;
+}
+.preview code { font: 600 14px var(--mono); color: #ffdc9b; }
+.desk .restore { margin: 0 0 10px; }
 .desk .hint { font-size: 13px; color: var(--paper); }
 .batches { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
 .desk .batches button {
@@ -82,6 +89,13 @@
 .ticket small { line-height: 1.45; font-size: 12px; }
 .ticket[data-status="ok"] { background: #d4f1ce; color: #18382a; border-color: #7bb99e; }
 .ticket[data-status="retry"] { background: #ffdec8; color: #6e2a15; border-color: #df8458; }
+.ticket[data-status="preview"] {
+ background: #d5edf3;
+ border-color: #75c0d0;
+ color: #12434f;
+ box-shadow: inset 0 0 0 2px #3c899d;
+}
+.ticket .trying { min-height: 30px; display: flex; align-items: center; font-weight: 700; }
 .ticket[data-selected="true"] { box-shadow: inset 0 0 0 2px #a03f16; }
 .desk .ticket .inspect {
  align-self: start; padding: 3px 6px; font-size: 12px; line-height: 1.35; min-height: 30px;
@@ -103,9 +117,8 @@
 @container counter (max-width: 405px) {
  .top { font-size: 15px; }
  .top strong { width: 100%; }
- .desk .modes button:not([aria-pressed]) { margin-left: 0; }
  .desk .response { gap: 6px; flex-wrap: wrap; }
- .input label { flex-basis: 100%; }
+ .desk .input label { flex-basis: 100%; }
  .tickets { gap: 5px; }
  .ticket { padding: 5px 6px; font-size: 13px; }
  .ticket small { font-size: 11px; }

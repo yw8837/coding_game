@@ -40,12 +40,12 @@ function DemoBakeryCounter({bakery,state,onAction}:{bakery:DeliveredWork}&Bakery
  const {tr}=useDemoCopy();
  return <DialogContent className={styles.scene+' '+styles.demoVisit} data-testid="demo-bakery-counter" closeLabel={tr('닫기','Close','閉じる','关闭')} data-no-translate>
    <DialogHeader>
-    <DialogTitle>{tr('새벽빵집 · 단골 세 팀','Dawn Bakery · Three regulars','夜明けベーカリー · 常連さん3組','黎明面包店 · 三组熟客')}</DialogTitle>
+    <DialogTitle>{tr('새벽빵집 · 오늘의 주문','Dawn Bakery · Today’s orders','夜明けベーカリー · 今日の注文','黎明面包店 · 今日订单')}</DialogTitle>
     <DialogDescription>
-     {tr('예산 안에서 최대한 많이, 한 팀에 8개까지 담아 보세요. 첫 팀을 응대하면 자동 주문에 도전할 수 있어요.',
-      'Pack as many rolls as each budget allows, up to eight. Serve one group to try automatic orders.',
-      '予算内で1組8個まで、できるだけ多く詰めましょう。1組を接客すると自動化に挑戦できます。',
-      '每组最多 8 个，在预算内尽量多装。接待一组后就能尝试自动接单。')}
+     {tr('각 팀의 예산 안에서 빵을 최대한 많이 담아 주세요. 한 팀에 최대 8개예요.',
+      'Pack as many rolls as each group can afford, up to eight.',
+      '予算内で1組8個まで、できるだけ多く詰めましょう。',
+      '每组最多 8 个面包，在预算内尽量多装。')}
     </DialogDescription>
    </DialogHeader>
    <CafeGuestVisit work={bakery} tr={tr} book={state.gameplay.career.counterRules} onStore={onAction}/>
@@ -115,17 +115,17 @@ export function DemoComplete({state,onAction,finish,onClose,onBackup}:BakeryProp
       {tr('빵집 의뢰 완료','Bakery job complete','パン屋の依頼達成','面包店委托完成')} · +{finish.credits} cr · +{finish.xp} XP
      </strong>}
      <DialogDescription>{bakery?tr(
-      '단골 세 팀이 기다려요. 내가 고친 계산식으로 예산 안에서 빵을 최대한 많이 담아 볼까요?',
-      'Three groups are waiting. How many rolls can you pack for each budget using your new pricing rule?',
-      '常連さんが3組、待っています。直した計算式で、それぞれの予算内にパンをいくつ詰められるかな？',
-      '三组熟客正在等你。用你修好的计价规则算一算，每组的预算最多能买几个面包？')
+      '첫 손님의 예산은 10,500원. 빵을 몇 개까지 살 수 있을까요? 한 팀을 응대한 뒤에는 조건식 하나로 12팀에 도전하세요.',
+      'How many rolls can the first guest buy with ₩10,500? Serve one group, then try a single rule for all 12.',
+      '最初のお客さんの予算は10,500ウォン。パンを何個買えるかな？ 1組を接客したら、条件式1つで12組に挑戦！',
+      '第一位顾客有 10,500 韩元，最多能买几个面包？接待一组后，试着用一个条件处理 12 组订单。')
       :tr('데모를 완주했어요. 작업실에서 빵집 파일과 답장을 확인하세요.',
        'Demo complete. Revisit the bakery files and reply in your workspace.',
        '体験版クリア！ 作業場でパン屋のファイルと返事を確認しましょう。',
        '试玩完成！回到工作室查看面包店文件和回复。')}</DialogDescription>
     </DialogHeader>
     {bakery&&<button type="button" className="primary-button" data-testid="demo-serve-now" onClick={()=>setServing(true)}>
-     {tr('단골 세 팀 주문 받기','Serve three groups','3組の注文を受ける','接待三组熟客')}
+     {tr('빵집 주문 받기','Take bakery orders','パン屋の注文を受ける','接面包店订单')}
     </button>}
     <div className={styles.exitActions}>
      <button type="button" className={bakery?'outline-button':'primary-button'} data-testid="demo-workspace" onClick={onClose}>
