@@ -27,6 +27,20 @@ type PreviewWidth=320|360|960;
 
 function ProjectViewport({width,html,title}:{width:PreviewWidth;html:string;title:string}){
  const viewport=useRef<HTMLDivElement>(null);
+ // Navigating the visible srcdoc flashes an empty page between keystrokes.
+ // Keep the front document interactive while one inert replacement loads.
+ const [views,setViews]=useState(()=>[{id:0,html}]);
+ const [front,pending]=views;
+ const latest=pending??front;
+ if(latest.html!==html){
+  setViews(front.html===html?[front]:[front,{id:latest.id+1,html}]);
+ }
+ const reveal=(view:typeof front)=>{
+  // Allow a paint after load. A newer edit or undo may have retired this frame.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   setViews(current=>current[1]===view?[view]:current);
+  }));
+ };
  useLayoutEffect(()=>{
   const host=viewport.current;
   if(!host)return;
@@ -36,8 +50,11 @@ function ProjectViewport({width,html,title}:{width:PreviewWidth;html:string;titl
   observer.observe(host);
   return ()=>observer.disconnect();
  },[width]);
- return <div ref={viewport} className="authored-preview-viewport" style={{width:width+2}}>
-  <iframe title={title} data-testid="project-preview" sandbox="allow-scripts allow-forms" srcDoc={html} style={{width,minWidth:width}}/>
+ return <div ref={viewport} className="authored-preview-viewport" style={{width:width+2}} aria-busy={!!pending}>
+  {views.map(view=><iframe key={view.id} title={title}
+   data-testid={view===front?'project-preview':undefined}
+   sandbox="allow-scripts allow-forms" srcDoc={view.html} style={{width,minWidth:width}}
+   inert={view!==front} onLoad={view===front?undefined:()=>reveal(view)}/>)}
  </div>;
 }
 

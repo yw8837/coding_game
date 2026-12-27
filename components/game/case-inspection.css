@@ -120,6 +120,26 @@
 .career-playground[data-pinned=true] .career-pinned span { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
 .career-playground[data-pinned=true] .career-pinned svg { flex-shrink: 0; }
 .career-learning-feedback { scroll-margin: 12px; }
+.career-learning .career-learning-feedback[data-retry=true] {
+ margin: 6px 0 10px;
+ padding: 8px 12px;
+ border-inline-start: 3px solid #e9b46b;
+ background: #352e26;
+ color: #ffdfb5;
+ line-height: 1.5;
+ font-size: 13px;
+ overflow-wrap: anywhere;
+}
+.career-learning .retry-customer {
+ display: flex;
+ align-items: baseline;
+ flex-wrap: wrap;
+ gap: 3px 16px;
+ font-variant-numeric: tabular-nums;
+}
+.career-learning .retry-customer > span:last-child { color: #ade9d2; }
+.career-learning .retry-customer strong { font-size: 15px; }
+.career-learning .career-learning-input input[aria-invalid=true] { border-color: #e9b46b; }
 .case-options {
  display: flex;
  flex-flow: column;
@@ -203,4 +223,157 @@
  margin: 0;
  padding: 0;
  overflow-wrap: anywhere;
+}
+
+/* Keep the actual shop within reach when the desk shares a short screen
+   with the quest panel. The comparison stays above it even after a run. */
+.career-playground[data-trying=true] > header { margin-bottom: 8px; }
+.career-playground[data-trying=true] .career-scenario-layout { gap: 10px; }
+.career-playground[data-trying=true] .career-scenario-controls {
+ display: grid;
+ align-items: stretch;
+ gap: 7px;
+ grid-template-columns: minmax(0, 1fr);
+}
+.career-playground[data-trying=true] .career-scenario-controls label { margin: 0; }
+.career-playground[data-trying=true] .case-actions { display: contents; }
+.career-playground[data-trying=true] .career-scenario-controls button {
+ width: auto;
+ justify-content: center;
+ padding: 6px 10px;
+ min-height: 36px;
+ gap: 6px;
+ margin: 0;
+}
+.career-playground[data-trying=true] .career-scenario-controls select { min-height: 36px; padding: 6px 9px; }
+.career-playground[data-trying=true] .career-scenario-controls [data-testid=next-trial] {
+ display: flex;
+ align-items: center;
+ text-wrap: pretty;
+}
+.career-playground[data-trying=true] .career-scenario-ticket { padding: 8px 12px; }
+.career-playground[data-trying=true] .career-scenario-ticket > div { padding: 2px 0; }
+.career-playground[data-trying=true] .career-scenario-ticket > p {
+ margin-top: 5px;
+ padding-top: 5px;
+ text-wrap: pretty;
+ overflow-wrap: anywhere;
+}
+.career-playground[data-trying=true] .career-scenario-ticket > small {
+ grid-column: 1 / -1;
+ padding-bottom: 5px;
+ margin-bottom: 5px;
+}
+.career-playground[data-trying=true] .career-scenario-ticket > .case-brief {
+ display: block;
+ margin-top: 0;
+ padding: 0;
+ line-height: 1.5;
+}
+.career-playground[data-trying=true] .case-comparison[data-result=match] { color: #126146; }
+.career-playground[data-trying=true] .case-comparison[data-result=difference] { color: #854307; }
+.career-playground[data-trying=true] .case-comparison + p { border-top: 0; padding-top: 0; }
+.career-playground[data-trying=true] :is(.case-options, .career-scenario-ticket):lang(ko) {
+ word-break: keep-all;
+ overflow-wrap: anywhere;
+}
+@container (min-width: 438px) {
+ .career-playground[data-trying=true] .career-scenario-controls:not(:has(.case-options)) {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+ }
+ .career-playground[data-trying=true] .career-scenario-controls label,
+ .career-playground[data-trying=true] .career-scenario-controls:not(:has([data-testid=next-trial])) > button { grid-column: 1 / -1; }
+}
+@container (min-width: 438px) and (max-width: 804px) {
+ .career-playground[data-trying=true] { padding: 10px 12px; }
+ .career-playground[data-trying=true] > header > div {
+  display: flex;
+  align-items: baseline;
+  gap: 3px 12px;
+  flex-wrap: wrap;
+ }
+ .career-playground[data-trying=true] h3 { margin: 0; font-size: 16px; }
+ .career-playground[data-trying=true] .career-scenario-layout { grid-template-columns: minmax(0, 1fr); }
+ .career-playground[data-trying=true] .career-scenario-ticket {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: baseline;
+  gap: 0 18px;
+ }
+ .career-playground[data-trying=true] .career-scenario-ticket > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 0;
+ }
+ .career-playground[data-trying=true] .career-scenario-ticket strong {
+  margin: 0;
+  text-align: start;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+ }
+ .career-playground[data-trying=true] .career-scenario-ticket p { grid-column: 1 / -1; }
+ .career-playground[data-trying=true] .shop-trial { grid-template-columns: minmax(0, 35%) minmax(0, 1fr); }
+ .career-playground[data-trying=true] .shop-trial.bakery-price { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
+ .career-playground[data-trying=true] .shop-trial .trial-art { aspect-ratio: auto; align-items: center; }
+ .career-playground[data-trying=true] .trial-body { padding: 10px; }
+ .career-playground[data-trying=true] .trial-body h4 { font-size: 13px; margin-bottom: 8px; }
+ .career-playground[data-trying=true] .trial-inputs { gap: 6px 10px; }
+ .career-playground[data-trying=true] .trial-dial { flex-basis: 105px; min-width: 0; }
+ .career-playground[data-trying=true] .trial-dial input { min-width: 0; }
+ .career-playground[data-trying=true] .bakery-packing { padding: 10px; border: 0; border-inline-end: 1px solid #6c5742; }
+ .career-playground[data-trying=true] .bakery-packing > header { margin-bottom: 6px; }
+ .career-playground[data-trying=true] .bakery-packing-lane { margin-top: 6px; padding: 6px; }
+ .career-playground[data-trying=true] .bakery-packing-tray { margin-top: 5px; padding-bottom: 4px; }
+ .career-playground[data-trying=true] .clinic-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 8px; }
+ .career-playground[data-trying=true] .clinic-form { padding: 8px; }
+ .career-playground[data-trying=true] .clinic-form > small { margin-bottom: 4px; }
+ .career-playground[data-trying=true] .clinic-form input { min-width: 0; padding: 6px 8px; }
+ .career-playground[data-trying=true] .clinic-field { margin: 5px 0; }
+ .career-playground[data-trying=true] .career-scene-stage { padding: 8px; }
+}
+/* On a wide but shallow desk the quest moves above the window. Reclaim the
+   horizontal space for the receipt before placing the interactive scene. */
+@container (min-width: 680px) {
+ .career-playground[data-trying=true] .career-scenario-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+ }
+ .career-playground[data-trying=true] .career-scenario-ticket { align-self: stretch; }
+ .career-playground[data-trying=true] .career-scenario-ticket strong { font-size: clamp(16px, 2.1cqi, 19px); }
+}
+/* Repeat visitors choose their own test. Keep the list beside the client's
+   receipt, even when the quest panel takes up a quarter of the desktop. */
+.career-playground[data-trying=true] .case-options { margin: 0; }
+.career-playground[data-trying=true] .case-options button {
+ min-width: 0;
+ justify-content: flex-start;
+ text-align: start;
+ overflow-wrap: anywhere;
+}
+@container (min-width: 468px) {
+ .career-playground[data-trying=true] .career-scenario-layout:has(.case-options) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+ }
+ .career-playground[data-trying=true] .career-scenario-layout:has(.case-options) .career-scenario-ticket {
+  display: block;
+  align-self: stretch;
+ }
+ .career-playground[data-trying=true] .career-scenario-layout:has(.case-options) .career-scenario-ticket > div {
+  display: flex;
+  align-items: baseline;
+  gap: 1px 8px;
+  padding: 4px 0;
+ }
+ .career-playground[data-trying=true] .career-scenario-layout:has(.case-options) .career-scenario-ticket strong {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+  font-size: clamp(16px,2.1cqi,19px);
+ }
+ .career-playground[data-trying=true] .case-options:has(button:nth-of-type(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+ }
+ .career-playground[data-trying=true] .case-options > strong { grid-column: 1 / -1; }
+ .career-playground[data-trying=true] .case-options button { padding: 5px 8px; line-height: 1.35; text-wrap: balance; }
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {CAREER_JOBS} from './career-content.ts';
 import {evaluateCareer,exampleSolution} from './career-evaluation.ts';
-import {learningChanges} from './learning-display.ts';
+import {learningChanges,retryCustomer} from './learning-display.ts';
+import {CAREER_SCENARIOS} from './career-playground.ts';
 import {receiptValue} from './career-display.ts';
 
 test('a tracked empty ticket does not hide the effect on a real box of bread',()=>{
@@ -38,6 +39,29 @@ test('learners see actual matching cases only, even if a check is added or reord
    assert.ok(rows.some(row=>row.changed),job.id);
   }
  }
+});
+
+test('a retry follows an affected guest, not a passing control or a hidden check',()=>{
+ for(const job of CAREER_JOBS){
+  const initial=evaluateCareer(job.id,job.files).checks;
+  const solved=evaluateCareer(job.id,exampleSolution(job.id)).checks;
+  assert.equal(retryCustomer(job.id,initial,solved),undefined);
+  assert.equal(retryCustomer(job.id,[],initial),undefined);
+  const visible=CAREER_SCENARIOS[job.id].cases;
+  const guest=retryCustomer(job.id,[...solved].reverse(),initial);
+  assert.ok(guest,job.id);
+  assert.equal(guest.current,initial[visible[guest.index]]);
+  assert.equal(guest.current.passed,false);
+  assert.equal(guest.current.name.en,guest.old.name.en);
+  const hiddenOnly=initial.map((item,i)=>({...item,passed:visible.includes(i)}));
+  assert.equal(retryCustomer(job.id,initial,hiddenOnly),undefined);
+ }
+ const bakery=CAREER_JOBS.find(job=>job.id==='bakery-price')!;
+ const current=evaluateCareer(bakery.id,bakery.files).checks;
+ const prior=current.map((row,i)=>i===2?{...row,actual:'0'}:row);
+ assert.equal(retryCustomer(bakery.id,prior,current,0)?.index,1);
+ assert.equal(retryCustomer(bakery.id,current,current,0)?.index,0);
+ assert.equal(retryCustomer(bakery.id,current,current,1)?.index,1);
 });
 
 test('a transit case stays summarized in highlights, including when the old log is shorter',()=>{

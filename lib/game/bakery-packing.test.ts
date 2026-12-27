@@ -1,10 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bakeryPacking} from './bakery-packing.ts';
+import {bakeryPacking,packingSummary} from './bakery-packing.ts';
 import {CAREER_JOBS} from './career-content.ts';
 import {tryShop} from './shop-trials.ts';
 
 const files=CAREER_JOBS.find(job=>job.id==='bakery-price')!.files;
+
+test('retry summaries count the configured boxes and singles for the selected guest',()=>{
+ const config={'pricing.json':JSON.stringify({unitPrice:1800,packSize:4,packPrice:10800})};
+ const {current}=bakeryPacking(config,6);
+ assert.ok(current);
+ assert.equal(current.total,14400);
+ const summary=packingSummary(current);
+ assert.equal(summary.ko,'1상자 · 낱개 2개');
+ assert.equal(summary.ja,'1箱 · 単品2個');
+ assert.equal(summary.zh,'1盒 · 散装2个');
+ assert.equal(summary.en,'1 box · 2 singles');
+ assert.equal(packingSummary(bakeryPacking(config,9).current!).en,'2 boxes · 1 single');
+});
 
 test('packing shows the actual configuration against the six-roll request without editing it',()=>{
  const before=JSON.stringify(files);

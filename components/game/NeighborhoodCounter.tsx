@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {Apple,Bike,Candy,Carrot,Check,Croissant,Flower2,LockKeyhole,Milk,Store,TriangleAlert} from 'lucide-react';
 import type {ClientCounter} from '@/lib/game/career-counter';
 import type {CareerCheck} from '@/lib/game/career-evaluation';
+import {customerCaseName} from '@/lib/game/career-display';
 import type {Localized} from '@/lib/game/career-content';
 import {MailCounter,RankCounter,ReceiptCounter,RestoreCounter,SettlementCounter} from './PaperCounters';
 
@@ -104,7 +105,7 @@ export function NeighborhoodCounter({data,cases,index,tr,lang,fresh,run}:Props){
  return <section className="neighborhood-counter" data-testid="client-counter" data-kind={data.kind}>
   {stage()}
   <div className="counter-hint" role="status" data-result={fresh?(current.passed?'ok':'warning'):undefined}>
-   {fresh?<>{current.passed?<Check size={16} aria-hidden="true"/>:<TriangleAlert size={16} aria-hidden="true"/>}<b>{current.name[lang]}</b>
+   {fresh?<>{current.passed?<Check size={16} aria-hidden="true"/>:<TriangleAlert size={16} aria-hidden="true"/>}<b>{customerCaseName(current.name,lang)}</b>
     <span>{current.passed?tr('이 조건은 맞아요.','This case works.','この条件は合っています。','此项符合要求。'):tr('의뢰 내용과 달라요.','This differs from the request.','依頼と違います。','与委托要求不符。')}</span></>
     :tr('항목을 눌러 손님 요청과 비교해 보세요.','Pick an item to test it against the request.','項目を選んで、お客さんの依頼と比べましょう。','点击项目，对照委托要求进行测试。')}
   </div>

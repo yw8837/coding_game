@@ -1,4 +1,5 @@
 import {localizedCopy} from './zh.ts';
+import type {Localized} from './career-content.ts';
 type Lang='ko'|'en'|'ja'|'zh';
 const pick=(lang:Lang,ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
 const STAMP=/^D([+-]\d+) (\d{2}:\d{2})$/,LOG_LINE=/^\d{2}:\d{2} (?:INFO|WARN|ERROR) \//;
@@ -23,12 +24,32 @@ export function careerDisplayValue(raw:string,lang:Lang,expected?:string):string
 
 export type ReceiptUnit='won'|'min'|'s'|'km'|'MB'|'px'|'HTTP';
 
-// Attach units only to a known result, never to a price-shaped string, a
-// customer name or a count in the same job. Grading still uses the raw output.
-export function receiptValue(id:string,raw:string,lang:Lang,unit?:ReceiptUnit,expected?:string):string {
- const tr=(ko:string,en:string,ja:string,zh:string)=>pick(lang,ko,en,ja,zh);
- if(raw==='true'||raw==='false'){
-  const yes=raw==='true';
+// Customer-facing labels for cases whose diagnostic names contain data keys.
+// Leave file contents, check identities and the detailed test report intact.
+const customerLabels=new Map<string,Localized>([
+ ['rose available',localizedCopy('판매할 장미','Roses for sale','販売用のバラ','可售玫瑰')],
+ ['tulip available',localizedCopy('판매할 튤립','Tulips for sale','販売用のチューリップ','可售郁金香')],
+ ['lily available',localizedCopy('판매할 백합','Lilies for sale','販売用のユリ','可售百合')],
+ ['apple available',localizedCopy('사과','Apples','りんご','苹果')],
+ ['carrot available',localizedCopy('당근','Carrots','ニンジン','胡萝卜')],
+ ['bread available',localizedCopy('빵','Bread','パン','面包')],
+ ['milk on display',localizedCopy('우유','Milk','牛乳','牛奶')],
+ ['candy on display',localizedCopy('사탕','Candy','キャンディ','糖果')],
+ ['bread money received',localizedCopy('빵집 매출','Bakery sales','パン屋の売上','面包店销售额')],
+ ['craft money received',localizedCopy('공방 매출','Craft sales','工房の売上','手工坊销售额')],
+ ['Keep today copy',localizedCopy('오늘 사본','Today’s copy','今日のコピー','今天的备份')],
+ ['Keep seven-day copy',localizedCopy('7일 전 사본','7-day-old copy','7日前のコピー','7天前的备份')],
+ ['Keep eight-day copy',localizedCopy('8일 전 사본','8-day-old copy','8日前のコピー','8天前的备份')],
+]);
+
+export function customerCaseName(name:Localized,lang:Lang):string{
+ return (customerLabels.get(name.en)??name)[lang];
+}
+
+// The customer sees what happened. The detailed test receipt also shows the
+// raw boolean so the player can connect that behavior with the program.
+function booleanOutcome(id:string,yes:boolean,lang:Lang,sceneIndex?:number):string {
+  const tr=(ko:string,en:string,ja:string,zh:string)=>pick(lang,ko,en,ja,zh);
   let label=yes?tr('예','Yes','はい','是'):tr('아니요','No','いいえ','否');
   switch(id){
    case 'library-loans':
@@ -41,14 +62,41 @@ export function receiptValue(id:string,raw:string,lang:Lang,unit?:ReceiptUnit,ex
     label=yes?tr('진열 중','On display','陳列中','已上架'):tr('진열 안 함','Off display','非表示','已下架');
     break;
    case 'clinic-form':
+    if(sceneIndex===0)return yes?tr('커서 이동','Cursor moves','カーソル移動','光标移动'):tr('커서 그대로','No focus','移動しない','光标不动');
+    if(sceneIndex===1)return yes?tr('빈칸 차단','Blank blocked','空欄を拒否','拦截空值'):tr('빈칸 허용','Blank allowed','空欄を許可','允许留空');
+    if(sceneIndex===2)return yes?tr('예약 전송','Booking sent','予約を送信','预约已发送'):tr('전송 안 됨','Not sent','未送信','未发送');
     label=yes?tr('작동함','Works','動作する','生效'):tr('작동 안 함','Not working','動作しない','未生效');
     break;
    case 'archive-backup':
     label=yes?tr('보관','Kept','保持','保留'):tr('삭제','Removed','削除','删除');
     break;
+   case 'contacts-clean':
+    if(sceneIndex===3)return yes?tr('빈 주소 포함','Blank included','空欄あり','含空地址'):tr('빈 주소 제외','Blank skipped','空欄なし','已跳过空地址');
+    break;
+   case 'workshop-slots':
+    if(sceneIndex===2||sceneIndex===3)return yes?tr('순서 맞음','In order','順番どおり','顺序正确'):tr('순서 어긋남','Out of order','順番が違う','顺序有误');
+    break;
+   case 'photo-cache':
+    if(sceneIndex===3)return yes?tr('계정별 구분','Separate albums','個別表示','按账号分开'):tr('계정 구분 없음','Shared album','共通表示','未区分账号');
+    break;
   }
-  return `${label} (${raw})`;
- }
+  return label;
+}
+
+export function customerOutcome(id:string,sceneIndex:number,raw:string,lang:Lang,unit?:ReceiptUnit,expected?:string):string {
+ if(raw==='true'||raw==='false')return booleanOutcome(id,raw==='true',lang,sceneIndex);
+ if(id==='market-filter'&&sceneIndex<3&&expected===raw&&['apple','carrot','bread'].includes(raw))
+  return booleanOutcome(id,true,lang,sceneIndex);
+ if(raw==='missing')return pick(lang,'목록에 없음','Not in list','一覧にありません','不在列表中');
+ if(!unit&&/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw)))return Number(raw).toLocaleString(lang);
+ return receiptValue(id,raw,lang,unit,expected);
+}
+
+// Attach units only to a known result, never to a price-shaped string, a
+// customer name or a count in the same job. Grading still uses the raw output.
+export function receiptValue(id:string,raw:string,lang:Lang,unit?:ReceiptUnit,expected?:string):string {
+ const tr=(ko:string,en:string,ja:string,zh:string)=>pick(lang,ko,en,ja,zh);
+ if(raw==='true'||raw==='false')return `${booleanOutcome(id,raw==='true',lang)} (${raw})`;
  if(id==='delivery-fees'&&raw==='unavailable')return tr('배달 불가','Out of range','配達圏外','超出配送范围');
  if(!unit||!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))return careerDisplayValue(raw,lang,expected);
  const n=Number(raw).toLocaleString('en-US');

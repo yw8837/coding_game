@@ -10,7 +10,7 @@ import './case-inspection.css';
 import {NeighborhoodCounter} from './NeighborhoodCounter';
 import {EventDesk,PhotoCounter,TransitDesk} from './CustomerEvidence';
 import {careerScenarios,caseTrial,type CaseRun} from '@/lib/game/career-playground';
-import {careerDayLabel,careerDisplayValue} from '@/lib/game/career-display';
+import {careerDayLabel,customerCaseName,customerOutcome} from '@/lib/game/career-display';
 import type {CareerJob} from '@/lib/game/career-content';
 import type {CareerCheck,CareerEvaluation} from '@/lib/game/career-evaluation';
 
@@ -182,7 +182,7 @@ export function CareerPlayground({job,files,evaluation,unsaved=false,completed=f
  const index=Math.min(selected,scene.cases.length-1),check=scene.cases[index];
  const source=JSON.stringify(files),fresh=run?.source===source&&run.selected===index;
  const Icon=({receipt:ReceiptText,access:DoorOpen,list:ListChecks,schedule:Clock,screen:Monitor,network:Radio})[scene.scene];
- const value=(raw:string)=>raw==='true'?tr('예','Yes','はい'):raw==='false'?tr('아니요','No','いいえ'):raw==='missing'?tr('목록에 없음','Not in list','一覧にありません'):raw==='unavailable'?tr('접수 불가','Unavailable','受付不可'):/^-?\d+$/.test(raw)?Number(raw).toLocaleString(lang):careerDisplayValue(raw,lang,check.expected);
+ const value=(raw:string)=>customerOutcome(job.id,index,raw,lang,check.unit,check.expected);
  const select=(index:number)=>onFocusCase({index});
  const runCase=(next:number,replay=true)=>{
   const result=caseTrial(scene,source,next);
@@ -200,19 +200,19 @@ export function CareerPlayground({job,files,evaluation,unsaved=false,completed=f
   job.id==='transit-logs'?<TransitDesk key={files['service.log']} source={files['service.log']} tr={tr} onReport={()=>runCase(0)}/>:
   job.id==='museum-layout'?<MuseumStage {...stageProps} css={files['gallery.css']??''}/>:job.id==='clinic-form'?<ClinicStage key={runs} {...stageProps} observe={i=>runCase(i,false)} html={files['booking.html']??''} play={fresh}/>:job.id==='workshop-slots'?<WorkshopStage {...stageProps} csv={files['schedule.csv']??''}/>:job.id==='tutor-timezone'?<ZoneStage {...stageProps} json={files['timezone.json']??''}/>:<ShopCounter key={index+'-'+runs} job={job} files={files} initial={order??shopTrialForCase(job.id,index)}
    onTrack={onInspect?(trial=>{onFocusCase({index,trial});onInspect();}):undefined}/>;
- return <section className={'career-playground scene-'+scene.scene} data-testid="career-playground" data-inspecting={!!onInspect} data-pinned={compact&&!expanded&&!completed} aria-label={scene.title[lang]}>
+ return <section className={'career-playground scene-'+scene.scene} data-testid="career-playground" data-inspecting={!!onInspect} data-trying={!!onInspect&&!scene.unavailable} data-pinned={compact&&!expanded&&!completed} aria-label={scene.title[lang]}>
   <header><Icon size={22}/><div><small>{completed?tr('내가 전달한 버전','Your delivered version','提出した版'):tr('고객의 화면 · 현재 파일로 실행','Client screen · run current files','お客さんの画面 · 現在のファイルで実行')}</small><h3>{scene.title[lang]}</h3></div>{!onInspect&&<button type="button" className="outline-button" data-testid="career-scenario-toggle" aria-expanded={expanded} aria-controls={'scene-content-'+job.id} onClick={()=>setVisibility({compact,open:!expanded})}>{expanded?tr('접기','Collapse','閉じる'):tr('직접 시험하기','Try it','自分で試す')}</button>}</header>
   {compact&&!expanded&&!completed&&order&&<TrackedOrder job={job} files={files} trial={order} unsaved={unsaved}/>}
   {compact&&!expanded&&!completed&&!order&&<div className="career-pinned" data-testid="career-pinned" aria-live="polite" data-ok={!unsaved&&check.passed}>
    {unsaved?tr('저장하면 손님 화면이 바뀌어요.','Save your draft to refresh the client screen.','保存するとお客さんの画面が更新されます。','保存草稿后会更新顾客画面。')
     :scene.unavailable?tr('파일 형식을 고치면 이 상황을 다시 볼 수 있어요.','Repair the file format to replay this case.','ファイル形式を直すとこの場面を再現できます。','修复文件格式后可再次查看此情境。')
-    :<><span>{check.name[lang]}</span><b>{original&&original.actual!==check.actual&&<>{value(original.actual)} → </>}{value(check.actual)}{!check.passed&&<> ≠ {value(check.expected)}</>}</b>
+    :<><span>{customerCaseName(check.name,lang)}</span><b>{original&&original.actual!==check.actual&&<>{value(original.actual)} → </>}{value(check.actual)}{!check.passed&&<> ≠ {value(check.expected)}</>}</b>
       <span>{check.passed?<><Check size={14} aria-hidden="true"/>{tr('이 조건 통과','This case passes','この条件は合格','此项通过')}</>:<><TriangleAlert size={14} aria-hidden="true"/>{tr('요청과 다름','Differs from request','依頼と違います','与委托不符')}</>}</span></>}
   </div>}
   <div id={'scene-content-'+job.id} className="career-scenario-layout" hidden={!expanded}>
    <CareerCaseControls jobId={job.id} lang={lang} scene={scene} index={index} run={run} source={source} guided={guided}
     value={value} onRun={runCase} onSelect={select} onInspect={onInspect} attempts={attempts}
-    brief={guided&&!firstJob&&onInspect?job.brief[lang]:undefined}/>
+    chooseCase={guided&&!firstJob&&!!onInspect}/>
    {stage}
   </div>
  </section>;

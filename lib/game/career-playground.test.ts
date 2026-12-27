@@ -1,9 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
+import {customerNotes} from './career-customer-notes.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {CAREER_SCENARIOS,careerScenarios,caseTrial,inspectionState} from './career-playground.ts';
 import {tryShop,shopTrialForCase,type ShopTrial} from './shop-trials.ts';
+
+test('each client describes an incident in four languages without pasting the contract or solution',()=>{
+ assert.deepEqual(Object.keys(customerNotes).sort(),CAREER_JOBS.map(job=>job.id).sort());
+ for(const job of CAREER_JOBS){
+  const note=customerNotes[job.id];
+  for(const lang of ['ko','en','ja','zh'] as const){
+   assert.ok(note[lang].trim().length>10,job.id+' '+lang);
+   assert.notEqual(note[lang],job.request[lang]);
+   assert.notEqual(note[lang],job.brief[lang]);
+   assert.doesNotMatch(note[lang],/[{}<>]|\.json|"\w+"\s*:/);
+   if(lang!=='ko')assert.doesNotMatch(note[lang],/[가-힣]/);
+  }
+  assert.match(note.zh,/\p{Script=Han}/u);
+  assert.match(note.ja,/\p{Script=Hiragana}/u);
+ }
+});
 
 test('all eighteen client scenes expose real failing starter cases and working delivered cases',()=>{
  assert.equal(Object.keys(CAREER_SCENARIOS).length,18);

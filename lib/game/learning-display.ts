@@ -1,4 +1,5 @@
 import type {CareerCheck} from './career-evaluation.ts';
+import {CAREER_SCENARIOS} from './career-playground.ts';
 
 /** Show the changed source lines rather than implying a draft has been saved. */
 export function changedSource(before:string,after:string):string {
@@ -21,4 +22,19 @@ export function learningChanges(before:readonly CareerCheck[],after:readonly Car
  const selected=tracked&&pairs.find(pair=>identity(pair.current)===identity(tracked));
  const changed=pairs.filter(pair=>pair.changed&&pair!==selected);
  return selected?[selected,...changed.slice(0,1)]:changed.slice(0,2);
+}
+
+/** Choose a real customer who still needs help. Only use cases already
+ * available on the counter. Never leak a hidden grading check into a hint. */
+export function retryCustomer(jobId:string,before:readonly CareerCheck[],after:readonly CareerCheck[],focus?:number){
+ const cases=CAREER_SCENARIOS[jobId]?.cases;
+ if(!cases)return;
+ const failures=cases.flatMap((checkIndex,index)=>{
+  const current=after[checkIndex];
+  if(!current||current.passed||current.name.en==='File format')return [];
+  const old=before.find(item=>item.name.en===current.name.en);
+  return old?[{index,old,current,changed:old.actual!==current.actual}]:[];
+ });
+ const pinned=failures.find(item=>item.index===focus);
+ return pinned?.changed?pinned:failures.find(item=>item.changed)??pinned??failures[0];
 }

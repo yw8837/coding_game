@@ -2,8 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
 import {evaluateCareer,exampleSolution} from './career-evaluation.ts';
-import {careerDayLabel,careerDisplayValue} from './career-display.ts';
+import {careerDayLabel,careerDisplayValue,customerCaseName,customerOutcome,receiptValue} from './career-display.ts';
+import {careerScenarios} from './career-playground.ts';
 
+test('customer labels describe stock and sales without renaming the underlying records',()=>{
+ const labels=[
+  ['florist-stock','판매할 장미','Roses for sale','販売用のバラ','可售玫瑰'],
+  ['market-filter','사과','Apples','りんご','苹果'],
+  ['festival-report','빵집 매출','Bakery sales','パン屋の売上','面包店销售额'],
+  ['archive-backup','오늘 사본','Today’s copy','今日のコピー','今天的备份'],
+ ];
+ for(const [id,...names] of labels){
+  const files=CAREER_JOBS.find(item=>item.id===id)!.files;
+  const {cases}=careerScenarios(id,files)!;
+  const before=JSON.stringify(cases);
+  assert.deepEqual((['ko','en','ja','zh'] as const).map(lang=>customerCaseName(cases[0].name,lang)),names);
+  assert.equal(JSON.stringify(cases),before);
+ }
+ assert.equal(customerOutcome('market-filter',1,'carrot','ko',undefined,'carrot'),'진열 중');
+ assert.equal(customerOutcome('market-filter',1,'apple','ko',undefined,'carrot'),'apple');
+ assert.equal(receiptValue('market-filter','carrot','ko'),'carrot');
+ assert.equal(customerOutcome('contacts-clean',3,'true','zh'),'含空地址');
+ assert.equal(customerOutcome('workshop-slots',2,'false','ja'),'順番が違う');
+ assert.equal(customerOutcome('photo-cache',3,'true','en'),'Separate albums');
+});
+
+test('shop screens report what changed, while receipts keep the raw program output',()=>{
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const results=new Set<string>();
+  for(const mark of ['true','false']){
+   for(const index of [0,1,2]){
+    const outcome=customerOutcome('clinic-form',index,mark,lang);
+    assert.doesNotMatch(outcome,/^(?:Yes|No|true|false|예|아니요|はい|いいえ|是|否)$/);
+    if(lang!=='ko')assert.doesNotMatch(outcome,/[가-힣]/);
+    results.add(outcome);
+   }
+   for(const id of ['library-loans','bike-hours','market-filter','archive-backup']){
+    const outcome=customerOutcome(id,0,mark,lang);
+    assert.equal(receiptValue(id,mark,lang),outcome+' ('+mark+')');
+   }
+  }
+  assert.equal(results.size,6);
+ }
+ assert.equal(customerOutcome('clinic-form',1,'false','en'),'Blank allowed');
+ assert.equal(customerOutcome('library-loans',0,'true','ko'),'대출 가능');
+ assert.equal(customerOutcome('museum-layout',0,'320','en','px'),'320px');
+ assert.equal(customerOutcome('bakery-price',0,'12600','ko','won'),'12,600 ₩');
+ assert.equal(customerOutcome('workshop-slots',1,'30','ja','min'),'30分');
+ assert.equal(customerOutcome('contacts-clean',0,'missing','zh'),'不在列表中');
+});
 test('day stamps read as plain words in every language while the judged string stays untouched',()=>{
  const cases:[string,string,string,string][]=[
   ['D+1 08:00','다음 날 08:00','Next day 08:00','翌日 08:00'],['D-1 23:00','전날 23:00','Previous day 23:00','前日 23:00'],

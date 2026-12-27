@@ -1,7 +1,17 @@
 import {careerCodeMode} from './career-code.ts';
 import {bakeryRule} from './career-evaluation.ts';
+import {localizedCopy} from './zh.ts';
 
 export type BreadPacking={size:number;boxes:number;singles:number};
+
+export function packingSummary({boxes,singles}:BreadPacking){
+ return localizedCopy(
+  `${boxes}상자 · 낱개 ${singles}개`,
+  `${boxes} ${boxes===1?'box':'boxes'} · ${singles} ${singles===1?'single':'singles'}`,
+  `${boxes}箱 · 単品${singles}個`,
+  `${boxes}盒 · 散装${singles}个`,
+ );
+}
 
 /** A visual explanation of configuration, never an inference about authored JavaScript. */
 export function bakeryPacking(files:Record<string,string>,quantity:number){

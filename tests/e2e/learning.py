@@ -52,6 +52,28 @@ def open_contracts(p, lang):
     return p.locator('.pc-window[data-active=true]')
 
 
+def expect_shop_in_view(page, get, name):
+    """The customer view must remain discoverable without a scroll on a short desk."""
+    stages={'shop-trial':('bakery-price','library-loans','delivery-fees'),
+            'career-scene-stage':('clinic-form','workshop-slots','museum-layout','tutor-timezone'),
+            'event-desk':('community-api',),'photo-counter':('photo-cache',),'transit-desk':('transit-logs',)}
+    visible=get(next((stage for stage,jobs in stages.items() if name in jobs),'client-counter'))
+    expect(visible).to_be_in_viewport()
+    # IntersectionObserver respects the game window and all intermediate scroll clips.
+    height=visible.evaluate("""node=>new Promise(resolve=>{
+        const observer=new IntersectionObserver(([entry])=>{
+            observer.disconnect()
+            resolve(entry.intersectionRect.height)
+        })
+        observer.observe(node)
+    })""")
+    assert height>=128, (name,height,page.viewport_size)
+    expect(get('career-inspect')).to_be_in_viewport(ratio=0.98)
+    expect(get('career-scenario-result')).to_be_in_viewport(ratio=0.98)
+    for choice in get('case-options').get_by_role('button').all():
+        expect(choice).to_be_in_viewport(ratio=0.98)
+
+
 def check_first_choice(browser, lang):
     """A first-time player can start at any open pin, including on a short desktop."""
     opened=[]
@@ -79,12 +101,51 @@ def check_first_choice(browser, lang):
             wait_saved(p,'accepted.length',1)
             expect(get('career-scenario-select')).to_be_focused()
             expect(get('career-inspect')).to_be_disabled()
-            get('career-scenario-run').click()
+            accepted=state(p)
+            expect_shop_in_view(p,get,name)
+            p.keyboard.press('Tab')
+            expect(get('career-scenario-run')).to_be_focused()
+            p.keyboard.press('Enter')
             expect(get('career-scenario-result')).to_have_class('career-scenario-ticket mismatched')
-            get('career-inspect').click()
+            expect_shop_in_view(p,get,name)
+            assert state(p)==accepted
+            p.keyboard.press('Tab')
+            expect(get('career-inspect')).to_be_focused()
+            p.keyboard.press('Enter')
             wait_saved(p,'inspected.length',1)
             field=get('career-learning-input')
             pinned=get('career-pinned')
+            expect(field).to_be_focused()
+            expect(get('career-learning-apply')).to_be_disabled()
+            field.fill('???')
+            field.press('Enter')
+            feedback=get('career-learning-feedback')
+            expect(feedback).to_have_attribute('data-retry','true')
+            expect(feedback).to_be_in_viewport(ratio=0.98)
+            expect(field).to_be_focused()
+            expect(field).to_be_in_viewport(ratio=0.99)
+            expect(field).to_have_attribute('aria-invalid','true')
+            expect(get('career-deliver')).to_have_count(0)
+            assert state(p)['credits']==before['credits'] and state(p)['xp']==before['xp']
+            field.fill('')
+            expect(field).to_have_attribute('aria-invalid','false')
+            if name=='bakery-price':
+                # Four per box is valid input, but changes the price for this customer.
+                field.fill('4')
+                get('career-learning-apply').click()
+                customer=get('retry-customer')
+                expect(customer).to_be_in_viewport(ratio=0.99)
+                expect(customer).to_contain_text('12,600')
+                expect(customer).to_contain_text('14,400')
+                expect(get('retry-packing')).to_have_text({
+                    'ko':'1상자 · 낱개 2개','ja':'1箱 · 単品2個','en':'1 box · 2 singles','zh':'1盒 · 散装2个'
+                }[lang])
+                expect(field).to_be_focused()
+                expect(field).to_have_attribute('aria-invalid','false')
+                expect(get('career-deliver')).to_have_count(0)
+                p.screenshot(path=str(out/f'{lang}-customer-retry.png'),animations='disabled')
+                field.fill('')
+                expect(customer).to_have_count(0)
             for i in range(2):
                 expect(field).to_be_focused()
                 expect(field).to_be_in_viewport(ratio=0.99)
@@ -232,6 +293,13 @@ def try_follow_up(p, w, lang, name):
 
 def inspect(p,w,lang,name,index):
     get=w.get_by_test_id
+    # Exercise both the top quest strip and the right-hand quest panel with
+    # three, four, five and six cases. Restore the campaign view before edits.
+    short={'library-loans':(960,640),'bike-hours':(960,640),'market-filter':(1024,600),
+           'community-api':(1024,600),'festival-report':(960,640)}.get(name)
+    original=p.viewport_size
+    if short:
+        p.set_viewport_size({'width':short[0],'height':short[1]})
     entry=get('career-job-'+name)
     if not entry.is_visible():
         w.locator('.career-list-toggle').click()
@@ -267,6 +335,10 @@ def inspect(p,w,lang,name,index):
         expect(options.first).to_be_focused()
         count=options.count()
         assert count>=3 and get('career-scenario-actual').count()==0
+        expect(get('customer-note')).to_be_visible()
+        expect(get('case-comparison')).to_have_count(0)
+        if short:
+            expect_shop_in_view(p,get,name)
         expect(get('case-options').locator('[data-result=unknown]')).to_have_count(count)
         if lang!='ko':
             assert not re.search('[가-힣]',receipt.inner_text()+get('case-options').inner_text()),(lang,name,receipt.inner_text())
@@ -276,6 +348,10 @@ def inspect(p,w,lang,name,index):
             expect(options.nth(1)).to_be_focused()
             p.keyboard.press('Enter')
             expect(options.nth(1)).to_have_attribute('data-result','match')
+            expect(get('customer-note')).to_have_count(0)
+            expect(get('case-comparison')).to_have_count(0)
+            previous_name=options.nth(1).inner_text()
+            previous_result=get('career-scenario-actual').inner_text()
             expect(get('loan-meter')).to_contain_text('3 + 1 = 4')
             expect(inspect).to_be_disabled()
             p.keyboard.press('Shift+Tab')
@@ -287,9 +363,16 @@ def inspect(p,w,lang,name,index):
                 break
             expect(options.nth(i)).to_have_attribute('data-result','match')
             expect(receipt).to_have_class('career-scenario-ticket matched')
+        if short:
+            expect_shop_in_view(p,get,name)
+            p.set_viewport_size(original)
         if name=='library-loans':
             expect(options.nth(1)).to_have_attribute('data-result','match')
             expect(get('loan-meter')).to_contain_text('2 + 1 = 3')
+            comparison=get('case-comparison')
+            expect(comparison).to_have_attribute('data-result','match')
+            expect(comparison).to_contain_text(previous_name)
+            expect(comparison).to_contain_text(previous_result)
             p.screenshot(path=str(out/f'{lang}-library-cases.png'),animations='disabled')
         if name=='delivery-fees':
             sliders=get('shop-trial').get_by_role('slider')
@@ -549,6 +632,28 @@ def edit(p,w,lang,name,index):
     return len(options)
 
 
+def watch_preview(page):
+    # A reload of the iframe on screen briefly wipes the player's design while typing.
+    # A completed preview must remain painted until its replacement is ready.
+    page.get_by_test_id('project-preview').evaluate("""front=>{
+        const host=front.parentElement
+        const problems=window.previewProblems=[]
+        const observer=new MutationObserver(records=>{
+            const shown=host.querySelectorAll('[data-testid="project-preview"]')
+            if(shown.length!==1 || shown[0].inert)problems.push('missing active preview')
+            if(records.some(r=>r.attributeName==='srcdoc' && r.target===front))
+                problems.push('reloaded the visible document')
+            if(host.querySelectorAll('iframe').length>2)problems.push('unbounded frame count')
+            for(const frame of host.querySelectorAll('iframe')){
+                if(frame.getAttribute('sandbox')!=='allow-scripts allow-forms')problems.push('sandbox')
+                if(frame!==shown[0] && !frame.inert)problems.push('second focus target')
+            }
+            front=shown[0]
+        })
+        observer.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['srcdoc','data-testid']})
+    }""")
+
+
 def exercise_list_tools(browser, seed, lang, kind):
     """Fork the actual pre-release save. The normal custom website run remains untouched."""
     size={'width':1024 if lang in ('ja','zh') else 1280,'height':720}
@@ -627,6 +732,9 @@ def exercise_list_tools(browser, seed, lang, kind):
         names={'ko':'내 프로젝트','en':'My project','ja':'私のプロジェクト','zh':'我的项目'}
         authored=field.input_value().replace(names[lang],'Night routes')
         assert 'Night routes' in authored
+        watch_preview(page)
+        for text in ['Night','Night ro','Night rout']:
+            field.fill(authored.replace('Night routes',text))
         field.fill(authored)
         preview=page.frame_locator('[data-testid="project-preview"]')
         # A finished edit can have the same row count as the old document.
@@ -667,6 +775,10 @@ def exercise_list_tools(browser, seed, lang, kind):
         get('project-list-apply').click()
         expect(get('release-build')).to_be_disabled()
         expect(rows).to_have_count(12)
+        expect(preview.get_by_role('heading',name='Night routes',exact=True)).to_be_visible()
+        problems=page.evaluate('window.previewProblems')
+        assert not problems,problems
+        expect(page.locator('.authored-preview-viewport iframe')).to_have_count(1)
         assert state(page)['credits']==seed['credits']
         assert not errors,errors
         print(lang,kind,'list rules, undo, preview, retest passed',flush=True)
