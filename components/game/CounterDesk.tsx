@@ -105,7 +105,7 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
  const bakery=id==='bakery-price',special=mode==='special';
  const text=drafts[mode]??'',tickets=counterRequests(id,mode);
  const firstMiss=run?.orders.findIndex(row=>row.miss)??-1;
- const shown=run?.orders[selected]?.miss?selected:firstMiss;
+ const shown=run?.orders[selected]?.miss?selected:-1;
  const bad=run?.orders[shown];
  const passed=run?.orders.filter(row=>!row.miss).length??0;
  const units=run?.orders.reduce((sum,row)=>sum+row.amount,0)??0;
@@ -196,7 +196,14 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
     tr('번호를 눌러 다른 팀도 볼 수 있어요. 실행하면 모든 팀의 수량을 하나씩 검사해요.','Pick a range to see the other orders. Run checks every size for every group.','番号で他の注文も見られます。実行すると全組の数量を一つずつ確認します。','点击编号可查看其他订单。运行时会逐一检查每组的所有数量。')):
     run.problem?issue(run.problem,tr):<>
      <strong>{passed} / {tickets.length}</strong>{' '}
-     {bad?<span>{comparison(bad,shown+1,tr)}</span>:bakery?
+     {bad?<span>{comparison(bad,shown+1,tr)}</span>:firstMiss>=0?
+      <button type="button" data-testid="counter-return-to-error" onClick={()=>{
+       selectTicket(firstMiss);
+       field.current?.focus({preventScroll:true});
+      }}>
+       {tr('이 묶음은 통과했어요. 다시 볼 주문','This batch passed. Revisit','この組は合格。見直す注文','这批已通过。查看错单')} #{ticketNumber(firstMiss+1)}
+       <ArrowRight size={15} aria-hidden="true"/>
+      </button>:bakery?
       tr(`빵 ${units}개 포장 · 예산 초과 0건`,`${units} rolls packed. No one went over budget!`,`パン${units}個を包装。予算オーバーは0件！`,`共打包 ${units} 个面包，没有一单超出预算！`):
       tr(`독자 ${units}명 안내 · 중복 배정 0건`,`${units} readers seated. No double bookings!`,`読者${units}人を案内。重複は0件！`,`共安排 ${units} 位读者入座，没有重复安排！`)}
     </>}
