@@ -171,8 +171,8 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
  };
  const sample=example?.request;
  const labels=bakery?
-  [['total',tr('빵값','Rolls','パン代','面包总价'),example?.total?won(example.total):''],['budget',tr('예산','Budget','予算','预算'),sample?.kind==='rolls'?won(sample.budget):''],['fee',tr('포장비','Wrap fee','包装料','包装费'),sample?.kind==='rolls'?won(sample.fee):'']]:
-  [['taken',tr('착석','Seated','着席','已坐'),sample?.kind==='seats'?String(sample.taken):''],['party',tr('추가 인원','New group','追加人数','新增人数'),example?String(example.amount):''],['reserved',tr('예약석','Reserved','予約席','预留座位'),sample?.kind==='seats'?String(sample.reserved):'']];
+  [['total',tr('빵값','Roll cost','パン代','面包总价'),example?.total?won(example.total):''],['budget',tr('예산','To spend','予算','预算'),sample?.kind==='rolls'?won(sample.budget):''],['fee',tr('포장비','Gift wrap','包装料','包装费'),sample?.kind==='rolls'?won(sample.fee):'']]:
+  [['taken',tr('착석','Seated','着席','已坐'),sample?.kind==='seats'?String(sample.taken):''],['party',tr('추가 인원','New group','追加人数','新增人数'),example?String(example.amount):''],['reserved',tr('예약석','Held seats','予約席','预留座位'),sample?.kind==='seats'?String(sample.reserved):'']];
  const nextLabel=bakery?tr('선물 포장','Gift wrap','ギフト包装','礼品包装'):tr('예약석','Reserved seats','予約席','预留座位');
  return <article className={styles.desk} data-testid="counter-desk" data-mode={mode}>
   <div className={styles.top}>

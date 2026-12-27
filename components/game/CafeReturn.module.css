@@ -52,6 +52,14 @@
  grid-template-columns: minmax(0, 1fr);
  gap: 14px;
 }
+/* Keep the field still when a ticket explanation wraps onto another line. */
+.scene.demoVisit:has(> article[data-mode]) {
+ --counter-top: max(14px, 50dvh - 23rem);
+ top: var(--counter-top);
+ translate: -50% 0;
+ max-height: calc(100dvh - var(--counter-top) - 14px);
+ scrollbar-gutter: stable;
+}
 .demoVisit [data-slot="dialog-header"] { padding-right: 36px; }
 .demoVisit [data-slot="dialog-title"] { color: #ffdda1; line-height: 1.35; }
 .demoVisit [data-slot="dialog-description"] { color: #d1e4d6; line-height: 1.5; }

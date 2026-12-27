@@ -47,6 +47,15 @@ def compact_counter(page, view, extra, demo):
         page.set_viewport_size(viewport)
 
 
+def field_position(rule):
+    """Compare the field with both the viewport and its desk. A resizing dialog can move either."""
+    return rule.evaluate("""el => {
+        const {top, left, width} = el.getBoundingClientRect()
+        const desk = el.closest("article").getBoundingClientRect()
+        return [top, top - desk.top, left, width]
+    }""")
+
+
 def correct_visible_order(page, get, bakery):
     """The first edit must preserve the failed customer without validating the whole queue."""
     viewport = page.viewport_size
@@ -62,12 +71,7 @@ def correct_visible_order(page, get, bakery):
         expect(preview).to_have_attribute('data-decision', 'decline')
         rule.scroll_into_view_if_needed()
         label = values.inner_text()
-        def cursor_position():
-            return rule.evaluate("""el => {
-                const y = el.getBoundingClientRect().top
-                return [y, y - el.closest("article").getBoundingClientRect().top]
-            }""")
-        position = cursor_position()
+        position = field_position(rule)
         rule.press('Home')
         for _ in range(rule.input_value().index('<')+1):
             rule.press('ArrowRight')
@@ -79,7 +83,7 @@ def correct_visible_order(page, get, bakery):
         assert values.inner_text() == label
         expect(get('counter-ticket').first).to_have_attribute('data-status', 'preview')
         expect(get('counter-recheck')).to_contain_text('₩13,600' if bakery else '2 + 1 = 3')
-        after = cursor_position()
+        after = field_position(rule)
         assert max(abs(a-b) for a,b in zip(position, after))<1, (label, position, after)
         expect(get('counter-save')).to_have_count(0)
         rule.fill('badName')
@@ -203,11 +207,21 @@ def exercise_counter(page, view, job, lang, out, *, demo=False):
     expect(result).to_contain_text('₩500' if bakery else '0 + 1 + 3')
     preview = get('counter-preview')
     expect(preview).to_have_attribute('data-decision','accept')
-    rule.fill(extra)
-    expect(preview).to_have_attribute('data-decision','decline')
-    expect(get('counter-values')).to_contain_text('#01')
-    expect(get('counter-result')).to_have_attribute('data-status','ready')
-    expect(get('counter-save')).to_have_count(0)
+    viewport = page.viewport_size
+    try:
+        page.set_viewport_size({'width':390, 'height':844})
+        rule.focus()
+        rule.scroll_into_view_if_needed()
+        before = field_position(rule)
+        rule.fill(extra)
+        expect(preview).to_have_attribute('data-decision', 'decline')
+        expect(get('counter-values')).to_contain_text('#01')
+        expect(result).to_have_attribute('data-status', 'ready')
+        expect(get('counter-save')).to_have_count(0)
+        after = field_position(rule)
+        assert max(abs(a-b) for a,b in zip(before, after)) < 1, (lang, job, before, after)
+    finally:
+        page.set_viewport_size(viewport)
     rule.fill('total + (fee ? 500 : 0) <= budget' if bakery else 'party + taken + (reserved ? 1 : 0) <= 3')
     rule.press('Enter')
     expect(result).to_have_attribute('data-status','retry')
