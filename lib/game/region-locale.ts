@@ -18,7 +18,7 @@ export function regionLocaleResponse(request:Request):Response{
 }
 
 type FetchLocale=(url:string,init:RequestInit)=>Promise<Response>;
-export const REGION_LOCALE_TIMEOUT_MS=1200;
+export const REGION_LOCALE_TIMEOUT_MS=2000;
 /** Cloudflare owns this same-origin diagnostic path. Read only the country field;
  * never persist or return its diagnostic body (which can also contain an IP). */
 export function traceLanguage(body:string):Language|null{
@@ -28,28 +28,33 @@ export function traceLanguage(body:string):Language|null{
 }
 /** Same-origin lookup. Timeout/abort resolve to browser fallback even if fetch ignores abort. */
 export async function fetchRegionLanguage(fetchLocale:FetchLocale,signal:AbortSignal,timeoutMs=REGION_LOCALE_TIMEOUT_MS):Promise<Language|null>{
+ // The host can answer with no country or hang. Give the edge its own deadline.
+ const lookup=async(path:'/api/locale'|'/cdn-cgi/trace'):Promise<Language|null>=>{
+  if(signal.aborted)return null;
+  const controller=new AbortController();
+  let finish!:(value:null)=>void;
+  const stopped=new Promise<null>(resolve=>{finish=resolve;});
+  const cancel=()=>{controller.abort();finish(null);};
+  signal.addEventListener('abort',cancel,{once:true});
+  const timer=setTimeout(cancel,timeoutMs);
+  const read=async():Promise<Language|null>=>{
+   const response=await fetchLocale(path,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal});
+   if(!response.ok||controller.signal.aborted)return null;
+   if(path==='/cdn-cgi/trace'){
+    return response.headers.get('Content-Type')?.startsWith('text/plain')?traceLanguage(await response.text()):null;
+   }
+   const value:unknown=await response.json();
+   const language=value&&typeof value==='object'&&!Array.isArray(value)?(value as {language?:unknown}).language:null;
+   return language==='ko'||language==='en'||language==='ja'||language==='zh'?language:null;
+  };
+  try{
+   const result=await Promise.race([stopped,read()]);
+   return controller.signal.aborted?null:result;
+  }catch{return null;}
+  finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
+ };
+ const primary=await lookup('/api/locale');
  if(signal.aborted)return null;
- const controller=new AbortController();let finish!:(value:null)=>void;
- const stopped=new Promise<null>(resolve=>{finish=resolve;});
- const cancel=()=>{controller.abort();finish(null);};
- signal.addEventListener('abort',cancel,{once:true});
- const timer=setTimeout(cancel,timeoutMs);
- try{
-  const result=await Promise.race([stopped,(async()=>{
-   const init:RequestInit={method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal};
-   try{
-    const response=await fetchLocale('/api/locale',init);
-    if(response.ok){
-     const value:unknown=await response.json();
-     const language=value&&typeof value==='object'&&!Array.isArray(value)?(value as {language?:unknown}).language:null;
-     if(language==='ko'||language==='en'||language==='ja'||language==='zh')return language;
-    }
-   }catch{/* Some hosting proxies omit request.cf. Use the visitor's edge below. */}
-   if(controller.signal.aborted)return null;
-   // Fetch in the browser: a server-side trace would locate the server instead.
-   const edge=await fetchLocale('/cdn-cgi/trace',init);
-   return edge.ok&&edge.headers.get('Content-Type')?.startsWith('text/plain')?traceLanguage(await edge.text()):null;
-  })()]);
-  return signal.aborted?null:result;
- }catch{return null;}finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
+ // Browser only. A server-side trace would locate the server, not the visitor.
+ return primary??lookup('/cdn-cgi/trace');
 }

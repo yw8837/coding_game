@@ -66,6 +66,43 @@ test('hosting without request.cf uses visitor edge country without returning dia
  assert.equal(traceLanguage('loc=JP\r\n'),'ja');
  assert.equal(await fetchRegionLanguage(async url=>url==='/api/locale'?Response.json({language:null}):new Response('loc=KR',{headers:{'Content-Type':'text/html'}}),new AbortController().signal),null);
 });
+test('a stalled host cannot exhaust the visitor edge timeout or replace its answer later',async()=>{
+ const requests:string[]=[];
+ let host:AbortSignal|undefined,respond!:(v:Response)=>void;
+ const answer=await fetchRegionLanguage((url,init)=>{
+  requests.push(url);
+  if(url==='/api/locale'){
+   host=init.signal as AbortSignal;
+   return new Promise<Response>(resolve=>{respond=resolve;});
+  }
+  assert.equal(init.signal?.aborted,false);
+  return Promise.resolve(new Response('loc=CN\n'));
+ },new AbortController().signal,15);
+ assert.equal(host?.aborted,true);
+ assert.equal(answer,'zh');
+ assert.deepEqual(requests,['/api/locale','/cdn-cgi/trace']);
+ respond(Response.json({language:'en'}));
+});
+test('a manual choice while the edge lookup is pending cancels even a non-cooperative fetch',async()=>{
+ let started!:()=>void,answer!:(v:Response)=>void,edge:AbortSignal|undefined;
+ const queried=new Promise<void>(resolve=>{started=resolve;});
+ const store=createLocaleStore({readPreference:()=>null,writePreference:()=>{},browserLanguages:()=>['fr-FR'],
+  regionLanguage:signal=>fetchRegionLanguage((url,init)=>{
+   if(url==='/api/locale')return Promise.resolve(Response.json({language:null}));
+   edge=init.signal as AbortSignal;
+   started();
+   return new Promise<Response>(resolve=>{answer=resolve;});
+  },signal)});
+ const pending=store.restore();
+ await queried;
+ await store.setPreference('ko');
+ await pending;
+ assert.equal(edge?.aborted,true);
+ answer(new Response('loc=CN\n'));
+ await Promise.resolve();
+ assert.equal(store.getLanguage(),'ko');
+ assert.equal(store.getPreference(),'ko');
+});
 test('desktop never calls region endpoint, retaining Steam then OS then browser order',async()=>{
  for(const [platform,expected] of [[{steamLanguage:'koreana',osLanguages:['ja-JP']},'ko'],[{steamLanguage:'french',osLanguages:['ja-JP']},'ja'],[null,'en']] as const){
   let regions=0;const store=createLocaleStore({readPreference:()=>null,writePreference:()=>{},browserLanguages:()=>['en-US'],isDesktop:()=>true,platformInfo:async()=>platform,regionLanguage:async()=>{regions++;return 'ko';}});

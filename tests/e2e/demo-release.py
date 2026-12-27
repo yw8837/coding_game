@@ -43,6 +43,46 @@ with sync_playwright() as pw:
    reports.append({'mockRegionLanguage':region,'mockEdgeCountry':edge_country,'browser':browser_locale,'detected':expected,'manualChoiceSurvivesReload':True})
    context.close()
 
+  # Neither leg of an ordinary slow fallback may spend the other's budget.
+  # Settings must work while the second request is still outstanding.
+  for manual in [False,True]:
+   context=browser.new_context(locale='fr-FR',timezone_id='Europe/Paris',viewport={'width':1280,'height':720})
+   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page.add_init_script("""(()=>{
+    const request=window.fetch.bind(window)
+    const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+    window.fetch=async (input,init)=>{
+      const path=new URL(input,location.href).pathname
+      if(path==='/api/locale'){
+        await delay(700)
+        return Response.json({language:null})
+      }
+      if(path==='/cdn-cgi/trace'){
+        window.edgeStarted=true
+        init.signal.addEventListener('abort',()=>{window.edgeAborted=true},{once:true})
+        if(MANUAL)await new Promise(resolve=>{window.answerEdge=resolve})
+        else await delay(720)
+        window.edgeAnswered=true
+        return new Response('loc=CN\\n')
+      }
+      return request(input,init)
+    }
+   })()""".replace('MANUAL',json.dumps(manual)))
+   page.goto(base,wait_until='domcontentloaded')
+   page.wait_for_function('window.edgeStarted===true')
+   if manual:
+    page.get_by_test_id('title-settings').click()
+    page.get_by_role('combobox',name='Language').select_option('ja')
+    assert page.evaluate('window.edgeAborted===true && !window.edgeAnswered')
+    page.evaluate('window.answerEdge()')
+   page.wait_for_function('window.edgeAnswered===true')
+   expect(page.locator('html')).to_have_attribute('lang','ja' if manual else 'zh')
+   choice=page.evaluate("localStorage.getItem('codeshift-language')")
+   assert (choice=='ja' if manual else choice in (None,'auto')),choice
+   assert not errors,errors
+   reports.append({'delayedRegionalFallback':True,'manualDuringDetection':manual,'detected':'ja' if manual else 'zh'})
+   context.close()
+
   context=browser.new_context(locale='en-US',viewport={'width':1366,'height':768},accept_downloads=True)
   page=context.new_page();page.set_default_timeout(10000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(base,wait_until='networkidle');page.get_by_test_id('title-settings').click();page.get_by_role('combobox',name='Language').select_option('en');page.keyboard.press('Escape')
