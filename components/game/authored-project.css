@@ -65,8 +65,41 @@
 .career-main:has(.authored-grid) { container-type: size; }
 @container (min-width: 710px) {
  .authored-grid[data-preview-expanded=false] .authored-preview-viewport {
-  --preview-height: clamp(280px, calc(100cqh - 224px), 490px);
+  --preview-height: clamp(340px, calc(100cqh - 224px), 490px);
  }
+ /* Returning from the full preview centers the textarea. Use available
+    space above it for the current tab without pushing the last line out. */
+ .authored-grid[data-preview-expanded=false] .career-code-input > textarea {
+  scroll-margin-block-start: clamp(0px, 100cqh - 306px, 100px);
+ }
+ /* The project.json list editor can be longer than the entire window. */
+ .authored-grid[data-preview-expanded=false] .authored-preview {
+  position: sticky;
+  top: 0;
+ }
+}
+
+/* Leave room for the code and a 360px phone in a short or narrow window. */
+@container (min-width: 710px) and ((max-height: 465px) or (max-width: 820px)) {
+ .authored-grid[data-preview-expanded=false] .career-file-tabs button { min-height: 32px; padding: 4px 7px; }
+ .authored-grid[data-preview-expanded=false] .career-editor-tools { padding: 3px 5px; gap: 4px; }
+ .authored-grid[data-preview-expanded=false] .career-editor-tools > span { flex-basis: auto; }
+ .authored-grid[data-preview-expanded=false] .career-editor-tools > button { min-height: 30px; padding: 4px 6px; }
+ .authored-grid[data-preview-expanded=false] .authored-file-purpose { margin: 2px 0; padding-inline: 9px; font-size: 12px; line-height: 1.4; }
+ .authored-grid[data-preview-expanded=false] .authored-preview { padding-block: 6px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview-viewport { margin-block: 5px; }
+ .authored-grid[data-preview-expanded=false] .authored-preview > p { line-height: 1.4; margin: 4px 0 0; }
+ .authored-grid[data-preview-expanded=false] .authored-preview h3 { margin: 0; font-size: 13px; }
+}
+
+/* Move supporting text below the working area. Keep the file tabs and
+   actions in their usual keyboard order. */
+@container (min-width: 710px) and (max-height: 406px) {
+ .authored-grid[data-preview-expanded=false] > section { display: flex; flex-direction: column; }
+ .authored-grid[data-preview-expanded=false] .career-code-input { flex: none; }
+ .authored-grid[data-preview-expanded=false] .authored-file-purpose,
+ .authored-grid[data-preview-expanded=false] .career-code-input ~ *,
+ .authored-grid[data-preview-expanded=false] .authored-preview > p { order: 1; }
 }
 
 /* Fit the live page and the way back to code in the same window. The

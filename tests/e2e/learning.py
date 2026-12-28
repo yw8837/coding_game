@@ -833,6 +833,38 @@ def check_project_workspace(page, field, lang, authored):
     print(lang,'preview, wrapped repair and jump link',measurement,flush=True)
 
 
+def check_return_to_code(page, field):
+    """Keep both panes usable after closing an enlarged preview, including below the list tools."""
+    get=page.get_by_test_id
+    original_size=page.viewport_size
+    # The narrow desktop puts the quest above the window. At 1024 it sits alongside it.
+    for name,width,height in [('project.json',1024,600),('style.css',1024,720),('index.html',960,640)]:
+        page.set_viewport_size({'width':width,'height':height})
+        if name=='project.json':
+            expect(get('project-list-tools')).to_be_visible()
+        else:
+            get('project-file-'+name).click()
+        expect(get('project-file-'+name)).to_have_attribute('aria-pressed','true')
+        source=field.input_value()
+        get('project-open-preview').click()
+        expect(field).to_be_hidden()
+        expect(get('project-expand')).to_be_focused()
+        get('project-expand').click()
+        expect(field).to_be_focused()
+        expect(field).to_have_value(source)
+        # Measure before any action can scroll a clipped element back into view.
+        expect(field).to_be_in_viewport(ratio=.995)
+        expect(get('project-open-preview')).to_be_in_viewport(ratio=.98)
+        if name!='project.json':
+            expect(get('project-file-'+name)).to_be_in_viewport(ratio=.98)
+        frame=get('project-preview')
+        expect(frame).to_be_in_viewport(ratio=.995)
+        code,view=field.bounding_box(),frame.bounding_box()
+        assert view['x']>=code['x']+code['width']-1 and abs(view['width']-360)<1, (code,view)
+        assert view['height']>=340 and code['height']>=320, (code,view)
+    page.set_viewport_size(original_size)
+
+
 def exercise_list_tools(browser, seed, lang, kind):
     """Fork the actual pre-release save. The normal custom website run remains untouched."""
     size={'width':1024 if lang in ('ja','zh') else 1280,'height':720}
@@ -1007,6 +1039,7 @@ def exercise_list_tools(browser, seed, lang, kind):
         problems=page.evaluate('window.previewProblems')
         assert not problems,problems
         expect(page.locator('.authored-preview-viewport iframe')).to_have_count(1)
+        check_return_to_code(page,field)
         assert state(page)['credits']==seed['credits']
         assert not errors,errors
         print(lang,kind,'list rules, undo, preview, retest passed',flush=True)
