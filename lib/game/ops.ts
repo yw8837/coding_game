@@ -7,6 +7,8 @@ import {OPS_ROOTS,DB_MARKER,OPS_JOBS,opsJob,opsJobs,opsFolder,opsStartFiles,opsD
 /** Curriculum stages 3–4. Player scripts and queries only ever run inside the
  * restricted interpreters; nothing here touches the host. */
 export type OpsRun={hash:string;passed:boolean;output:string};
+// One transient event per actual check, including repeated failures of identical source.
+type OpsCommandResult={output:string;error:boolean;checkedOpsJob?:string};
 export type OpsProgress={accepted:string[];completed:string[];runs:Record<string,OpsRun>};
 export type OpsAction={type:'ops-accept'|'ops-restore';id:string};
 export function createOps():OpsProgress{return {accepted:[],completed:[],runs:{}};}
@@ -86,7 +88,7 @@ function scriptFiles(s:GameState,cwd:string,canRead:(path:string)=>boolean):Reco
  for(const [path,content] of Object.entries(s.machines[s.machine].files))if(path.startsWith(prefix)&&canRead(path)){files[path.slice(prefix.length)]=content;files[path]=content;}
  return files;
 }
-export function dispatchPython(s:GameState,args:readonly string[],resolve:(cwd:string,path:string)=>string,canRead:(path:string)=>boolean=()=>true):{output:string;error:boolean}{
+export function dispatchPython(s:GameState,args:readonly string[],resolve:(cwd:string,path:string)=>string,canRead:(path:string)=>boolean=()=>true):OpsCommandResult{
  const m=s.machines[s.machine];
  if(!args.length)return {output:'Python 3.12.0 [simulated]\n대화형 모드 대신 python3 파일.py 또는 python3 -c "코드"를 사용하세요.',error:false};
  let source:string,filename='<string>',path:string|null=null;
@@ -99,12 +101,13 @@ export function dispatchPython(s:GameState,args:readonly string[],resolve:(cwd:s
  const run=runPython(source,{files:scriptFiles(s,m.cwd,canRead),filename});
  const parts=[run.stdout.replace(/\n$/,'')];
  if(run.error)parts.push(formatPyError(run.error,filename));
- let output=parts.filter(part=>part!=='').join('\n'),error=!run.ok;
+ let output=parts.filter(part=>part!=='').join('\n');
+ const error=!run.ok;
  const job=path&&s.machine==='local'?OPS_JOBS.find(item=>item.track==='python'&&path===opsFolder(item)+'/'+item.main) as PythonJob|undefined:undefined;
  if(job&&(s.gameplay.ops?.accepted??[]).includes(job.id)){
   const mismatch=run.ok?pythonMismatch(job,source):{label:datasetLabel(0),summary:'실행 중 오류 — '+(run.error?.type??'Error')};
   output=[output,...report(s,job,source,mismatch,run.stdout)].filter(Boolean).join('\n');
-  error=!!mismatch;
+  return {output,error:!!mismatch,checkedOpsJob:job.id};
  }
  return {output,error};
 }
@@ -139,7 +142,7 @@ function sqlMismatch(job:SqlJob,sql:string):Mismatch|null{
  return null;
 }
 const SQLITE_HELP='.help            이 도움말\n.tables          표 목록\n.schema [표]      표 구조(CREATE TABLE)\n.read FILE       파일의 SQL 실행';
-export function dispatchSqlite(s:GameState,args:readonly string[],stdin:string|null,resolve:(cwd:string,path:string)=>string):{output:string;error:boolean}{
+export function dispatchSqlite(s:GameState,args:readonly string[],stdin:string|null,resolve:(cwd:string,path:string)=>string):OpsCommandResult{
  const m=s.machines[s.machine];
  if(args[0]==='--version'||args[0]==='-version')return {output:'3.45.1 2024-01-30 [simulated]',error:false};
  if(!args[0])return {output:'사용법: sqlite3 <db 파일> "SELECT ...;"  또는  sqlite3 <db 파일> < query.sql',error:true};
@@ -160,11 +163,16 @@ export function dispatchSqlite(s:GameState,args:readonly string[],stdin:string|n
  const outcome=executeSql(db,sql);
  const shown=outcome.results.map(result=>result.columns.length?formatSqlResult(result,'column'):'').filter(Boolean);
  if(!outcome.ok)shown.push(outcome.error);
- let output=shown.join('\n\n'),error=!outcome.ok;
+ let output=shown.join('\n\n');
+ const error=!outcome.ok;
  if(s.machine!=='local'||!(s.gameplay.ops?.accepted??[]).includes(job.id))return {output,error};
  const deliverable=from===opsFolder(job)+'/'+job.main;
- if(deliverable){const mismatch=outcome.ok?sqlMismatch(job,sql):{label:datasetLabel(0),summary:'쿼리 오류 — '+(outcome.ok?'':outcome.error)};output=[output,...report(s,job,sql,mismatch,output)].filter(Boolean).join('\n');error=!!mismatch;}
- else if(outcome.ok&&outcome.results.length&&!sqlMismatch(job,sql))output+=`\n✔ 결과가 맞아요! 이 쿼리를 ${job.main}에 저장하고 sqlite3 ${job.db} < ${job.main} 로 납품하세요.`;
+ if(deliverable){
+  const mismatch=outcome.ok?sqlMismatch(job,sql):{label:datasetLabel(0),summary:'쿼리 오류 — '+(outcome.ok?'':outcome.error)};
+  output=[output,...report(s,job,sql,mismatch,output)].filter(Boolean).join('\n');
+  return {output,error:!!mismatch,checkedOpsJob:job.id};
+ }
+ if(outcome.ok&&outcome.results.length&&!sqlMismatch(job,sql))output+=`\n✔ 결과가 맞아요! 이 쿼리를 ${job.main}에 저장하고 sqlite3 ${job.db} < ${job.main} 로 납품하세요.`;
  return {output,error};
 }
 export {OPS_JOBS,opsJob,opsJobs,opsFolder};

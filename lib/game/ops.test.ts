@@ -77,6 +77,11 @@ test('python3 runs the player script, shows a CPython-like error, then completes
   for(const hint of job.hints)assert.ok(!output.includes(hint[lang]),'Failed runs must not open hints');
  }
  assert.equal(broken.state.gameplay.ops.completed.length,0);assert.equal(broken.state.gameplay.ops.runs[job.id].passed,false);
+ assert.equal(broken.checkedOpsJob,job.id);
+ assert.equal(run(broken.state,'pwd').checkedOpsJob,undefined);
+ const retry=run(broken.state,'python3 receipt.py');
+ assert.equal(retry.checkedOpsJob,job.id);
+ assert.deepEqual(retry.state.gameplay.ops,broken.state.gameplay.ops);
  assert.match(translateTerminalOutput('python3 receipt.py',broken.output,'en'),/── Job check ──\n✘ visible data: line 1 differs\n {2}expected: Croissant x3 = 10,500/);
  const hardcoded=edit(broken.state,folder+'/receipt.py',runPython(job.reference,{files:job.data[0]}).stdout.split('\n').filter(Boolean).map(line=>`print(${JSON.stringify(line)})`).join('\n'));
  const cheat=run(hardcoded,'python3 receipt.py');assert.equal(cheat.error,true);assert.match(cheat.output,/✔ 공개 데이터 결과 일치\n✘ 숨은 데이터 #1/);
@@ -120,9 +125,13 @@ test('sqlite3 explores the database, nudges inline answers and completes via que
  assert.match(run(s,'sqlite3 cafe.db "SELECT nme FROM menu;"').output,/no such column: nme/);
  const inline=run(s,'sqlite3 cafe.db "SELECT name, price FROM menu WHERE available = 1;"');assert.match(inline.output,/✔ 결과가 맞아요! 이 쿼리를 query\.sql에 저장하고 sqlite3 cafe\.db < query\.sql 로 납품하세요\.$/);
  assert.equal(inline.state.gameplay.ops.completed.includes(job.id),false);
+ assert.equal(inline.checkedOpsJob,undefined);
  assert.match(translateTerminalOutput('sqlite3 cafe.db "x"',inline.output,'ja'),/結果は正解です/);
  const broken=run(s,'sqlite3 cafe.db < query.sql');assert.equal(broken.error,true);assert.match(broken.output,/✘ 공개 데이터: 열 개수가 달라요 \(기대 2개, 실제 1개\)/);
  const viaRead=run(s,'sqlite3 cafe.db ".read query.sql"');assert.equal(viaRead.error,true);
+ assert.equal(broken.checkedOpsJob,job.id);
+ assert.equal(viaRead.checkedOpsJob,job.id);
+ assert.equal(run(broken.state,'sqlite3 cafe.db .tables').checkedOpsJob,undefined);
  s=edit(s,folder+'/query.sql',job.reference);const done=run(s,'sqlite3 cafe.db < query.sql');
  assert.equal(done.error,false,done.output);assert.match(done.output,/★ 의뢰 완료! \+240 cr · \+110 XP$/);assert.ok(done.state.gameplay.ops.completed.includes(job.id));
  assert.match(run(s,'sqlite3 nope.db .tables').output,/unable to open database/);

@@ -72,6 +72,30 @@ test('delivered work supplies real results but never writes the player’s intro
  assert.equal(JSON.stringify(state),before);
 });
 
+test('CR-10 title, navigation and the delivery list alone never publish a website',()=>{
+ const state=delivered(opened(),'bakery-price');
+ for(const language of ['ko','en','ja','zh'] as const){
+  const files=deliveredStartFiles(state,'website',language);
+  const source=files['index.html'].replace(/<h1>.*?<\/h1>/,'<h1>Night</h1>');
+  for(const fragment of [
+   '<h1>Night</h1>', '<h2><em>Projects</em></h2>', '<nav><a href="#home">Home</a></nav>',
+   '<h3>Works</h3><p>&nbsp;&#8203;</p>', '<a href="#shop">Next</a>',
+  ]){
+   files['index.html']=source.replace('<p></p>',fragment);
+   const draft=evaluateRelease(files,true,'website');
+   assert.equal(draft.passed,false,fragment);
+   assert.equal(draft.preview.authored?.storyIssue,'body',fragment);
+   assert.throws(()=>buildAuthoredHtml(files,language));
+   assert.ok(buildAuthoredHtml(files,language,undefined,undefined,{draft:true}).includes('Night'));
+  }
+  for(const note of ['<p>月</p>','<section><strong>Hi!</strong></section>','<blockquote>My first order.</blockquote>']){
+   files['index.html']=source.replace('<p></p>',note);
+   assert.equal(evaluateRelease(files,true,'website').passed,true,note);
+   assert.ok(buildAuthoredHtml(files,language).includes(note));
+  }
+ }
+});
+
 test('every portfolio entry tells the selected client’s story and shows one human-readable outcome',()=>{
  for(const option of ['care','craft']){
   let state=opened();

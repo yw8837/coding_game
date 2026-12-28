@@ -37,7 +37,7 @@ export type GameState = {
  notice:string;logs:string[];history:{command:string;output:string;error:boolean;machine:MachineId;cwd:string;notice?:TerminalNotice}[];
 };
 export type Action = LabAction|CareerAction|OpsAction|FinaleAction|{type:'equip-loadout';slot:LoadoutSlot;id:string}|{type:'file-hint-seen'}|{type:'genericfile-edit';path:string;content:string}|{type:'practice-submit'|'practice-draft';id:string;answer:string}|{type:'inspect-preview';mobile:boolean;quantity:number}|{type:'serve-customer';customer:number;quantity:number}|{type:'celebrate-opening'}|{type:'accept'}|{type:'discover';what:'search'|'repo'|'preview'}|{type:'edit';path:string;content:string}|{type:'test-result';hash:string;checks:Check[];designChoice?:DesignId|null;designPassed?:boolean}|{type:'open-pr'}|{type:'merge-pr'}|{type:'deploy'}|{type:'next-mission'}|{type:'install-server'}|{type:'request-tests'}|{type:'clear-notice'}|{type:'read-message';id:string}|{type:'claim-bonus';id:string}|{type:'buy-cosmetic';id:string}|{type:'equip-cosmetic';id:string}|{type:'choose-design';id:string};
-export type CommandResult={state:GameState;output:string;error:boolean;openFile?:string};
+export type CommandResult={state:GameState;output:string;error:boolean;openFile?:string;checkedOpsJob?:string};
 
 function machine(language:Language,server=false):Machine{return {cwd:HOME,tools:server?[]:['git'],updated:false,files:{[HOME+'/welcome.txt']:welcomeNote(language,server)},dirs:['/','/home',HOME],dependencies:[],pythonDeps:[],processes:{frontend:false,backend:false},frontendRoot:null,backendRoot:null,backendSource:null,cloned:false};}
 export function createGame(language:Language='ko'):GameState{return {gameplay:createGameplay(),version:1,mission:0,accepted:false,credits:120,xp:0,completed:[],badges:[],machine:'local',machines:{local:machine(language),server:machine(language,true)},serverReady:false,discovered:{search:false,repo:false,preview:false},repo:null,tests:null,testRequest:0,orders:[],localOrders:[],apiEvidence:{menu:false,order:false},notice:'',logs:['[system] 워크스테이션이 시작되었습니다.'],history:[]};}
@@ -287,7 +287,7 @@ function recordTerminal(s:GameState,input:string,output:string,error:boolean,mac
 }
 
 export function runCommand(state:GameState,input:string,edition:GameEdition='full',language:Language='ko'):CommandResult{
- let s=clone(state);s.notice='';const origin=s.machine,cwd=s.machines[origin].cwd;let error=false;let output='';let openFile:string|undefined;
+ let s=clone(state);s.notice='';const origin=s.machine,cwd=s.machines[origin].cwd;let error=false;let output='';let openFile:string|undefined,checkedOpsJob:string|undefined;
  const fail=(text:string)=>{error=true;output=text;};
  let args:string[],redirect:ReturnType<typeof parseTerminalInput>['redirect']=null,stdin:string|null=null;try{const parsed=parseTerminalInput(input,tokenize);args=tokenize(parsed.command);redirect=parsed.redirect;stdin=parsed.stdin;}catch(e){args=[];const message=(e as Error).message;fail(message.startsWith('shell:')?message:'shell: '+message);}
  if(!editionAllowsCommand(state,args,redirect,edition,stdin)){
@@ -379,8 +379,8 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
  else if(cmd==='ssh'){if(!s.serverReady)fail('ssh: connect to host mono-server port 22: Connection refused\n서버 앱에서 Ubuntu를 먼저 준비하세요.');else if(a[0]!=='dev@mono-server')fail('ssh: Could not resolve hostname. 지원 주소: dev@mono-server');else{s.machine='server';output='Welcome to Ubuntu 24.04 LTS [simulated]\nConnected to mono-server. exit로 내 PC에 돌아갑니다.';}}
  else if(cmd==='exit'){if(s.machine==='server'){s.machine='local';output='Connection to mono-server closed.';}else output='작업실을 종료하려면 창을 닫으세요. 진행 상황은 자동 저장됩니다.';}
  else if(cmd==='pip'||cmd==='pip3'){if(requireTool('python3-pip')){if(a.join(' ')!=='install -r requirements.txt')fail('지원 명령: pip install -r requirements.txt');else if(!m.files[m.cwd+'/requirements.txt'])fail("ERROR: Could not open requirements file: No such file or directory");else{if(!m.pythonDeps.includes(m.cwd))m.pythonDeps.push(m.cwd);output='Successfully installed flask-3.0.0 [simulated]';}}}
- else if(cmd==='python3'){if(requireTool('python3')){if(a[0]==='--version')output='Python 3.12.0 [simulated]';else if(a[0]!=='server.py'){const result=dispatchPython(s,a,resolvePath,path=>editionAllowsPath(edition,path,'/home/dev',s));output=result.output;error=result.error;}else if(!m.files[m.cwd+'/server.py'])fail("python3: can't open file 'server.py': [Errno 2] No such file or directory");else if(!m.pythonDeps.includes(m.cwd))fail("ModuleNotFoundError: No module named 'flask'");else if(m.processes.backend)fail('Address already in use\nPort 8000 is in use. pkill python3로 종료하세요.');else{try{parseBackend(m.files[m.cwd+'/server.py']);m.processes.backend=true;m.backendRoot=m.cwd;m.backendSource=m.files[m.cwd+'/server.py'];if(s.machine==='server'){s.orders=[];s.apiEvidence={menu:false,order:false};}else s.localOrders=[];output=` * Running on http://${s.machine==='server'?'mono-server':'localhost'}:8000\n[게임] 백그라운드 실행. pkill python3로 종료.`;log(s,`[${s.machine}:8000] Python API 시작`);}catch(e){fail((e as Error).message);}}}}
- else if(cmd==='sqlite3'){if(requireTool('sqlite3')){const result=dispatchSqlite(s,a,stdin,resolvePath);output=result.output;error=result.error;}}
+ else if(cmd==='python3'){if(requireTool('python3')){if(a[0]==='--version')output='Python 3.12.0 [simulated]';else if(a[0]!=='server.py'){const result=dispatchPython(s,a,resolvePath,path=>editionAllowsPath(edition,path,'/home/dev',s));output=result.output;error=result.error;checkedOpsJob=result.checkedOpsJob;}else if(!m.files[m.cwd+'/server.py'])fail("python3: can't open file 'server.py': [Errno 2] No such file or directory");else if(!m.pythonDeps.includes(m.cwd))fail("ModuleNotFoundError: No module named 'flask'");else if(m.processes.backend)fail('Address already in use\nPort 8000 is in use. pkill python3로 종료하세요.');else{try{parseBackend(m.files[m.cwd+'/server.py']);m.processes.backend=true;m.backendRoot=m.cwd;m.backendSource=m.files[m.cwd+'/server.py'];if(s.machine==='server'){s.orders=[];s.apiEvidence={menu:false,order:false};}else s.localOrders=[];output=` * Running on http://${s.machine==='server'?'mono-server':'localhost'}:8000\n[게임] 백그라운드 실행. pkill python3로 종료.`;log(s,`[${s.machine}:8000] Python API 시작`);}catch(e){fail((e as Error).message);}}}}
+ else if(cmd==='sqlite3'){if(requireTool('sqlite3')){const result=dispatchSqlite(s,a,stdin,resolvePath);output=result.output;error=result.error;checkedOpsJob=result.checkedOpsJob;}}
  else if(cmd==='ps')output=['PID  COMMAND',...(m.processes.frontend?['1042 node vite --port 5173']:[]),...(m.processes.backend?['2081 python3 server.py']:[])].join('\n');
  else if(cmd==='pkill'){if(a[0]==='node'){m.processes.frontend=false;output='node process stopped. Port 5173 released.';}else if(a[0]==='python3'){m.processes.backend=false;m.backendSource=null;if(s.machine==='server'){s.orders=[];s.apiEvidence={menu:false,order:false};}else s.localOrders=[];output='python3 process stopped. Port 8000 released.';}else fail('지원 명령: pkill node / pkill python3');}
  else if(cmd==='curl'){const url=a.find(x=>x.startsWith('http'));if(!url)fail('사용법: curl http://mono-server:8000/api/menu');else{const result=apiRequest(s,'GET',url,'');s=result.state;output=`HTTP ${result.status||'CONNECTION ERROR'}\n`+JSON.stringify(result.data,null,2);error=result.status===0||result.status>=400;}}
@@ -395,7 +395,7 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
   m.files[target]=text;output='';
  }
  if(edition==='full')syncLabWorkspace(s);
- }catch(e){s=clone(state);s.notice='';openFile=undefined;fail((e as Error).message);}
+ }catch(e){s=clone(state);s.notice='';openFile=undefined;checkedOpsJob=undefined;fail((e as Error).message);}
  if(edition==='demo'&&(cmd==='help'||cmd==='man'))output=output.split('\n').filter(line=>!line.startsWith('LAB ')&&!line.startsWith('SQL ')).join('\n');
  if(!error&&origin==='local'&&s.repo){
   if(cmd==='pwd'&&cwd===s.repo.root)s.gameplay.exploration.pwd=true;
@@ -405,14 +405,14 @@ export function runCommand(state:GameState,input:string,edition:GameEdition='ful
  if(edition==='full'){invalidateRelease(s);invalidateStudio(s);}
  let notice:TerminalNotice|undefined;
  if(JSON.stringify({...s,history:[]}).length>WORKSPACE_SAVE_BUDGET_CHARS){
-  s=clone(state);s.notice='';openFile=undefined;
+  s=clone(state);s.notice='';openFile=undefined;checkedOpsJob=undefined;
   fail(TERMINAL_FULL);
   notice='full';
  }
  const displayed=terminalOutput(output);
  if(displayed!==output)notice='truncated';
  recordTerminal(s,input,displayed,error,origin,cwd,notice);
- return {state:s,output:displayed,error,...(openFile?{openFile}:{})};
+ return {state:s,output:displayed,error,...(openFile?{openFile}:{}),...(checkedOpsJob?{checkedOpsJob}:{})};
 }
 
 export function apiRequest(state:GameState,method:string,address:string,body:string):{state:GameState;status:number;data:unknown}{

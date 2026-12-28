@@ -291,6 +291,24 @@ def check_missed_case(page, track, lang, folder, source, solution, run, prefix, 
     expect(editor).to_be_in_viewport(ratio=.35)
     capture(page,prefix+'-reminder')
     assert state(page)['history'] == previous['history']
+    # Moving between windows or looking around is not a new job check.
+    page.get_by_test_id('virtual-file-terminal').click()
+    command(page, 'pwd')
+    task = page.locator('[data-task-app="editor"]')
+    task.click()
+    expect(reminder.locator('code')).to_have_text(lost)
+    # Re-running unchanged source is a new check, even with the same hash.
+    page.get_by_test_id('virtual-file-terminal').click()
+    rerun = command(page, run, error=True)
+    assert rerun == result
+    task.click()
+    expect(editor).to_have_value(partial)
+    expect(reminder).to_have_count(0)
+    assert payment(state(page)) == payment(before)
+    # Only an explicit repair link pins the new result again.
+    lab = open_job(page, lang, track, job)
+    lab.get_by_test_id('ops-fix-source').click()
+    expect(reminder.locator('code')).to_have_text(lost)
     editor.fill(solution)
     page.wait_for_function("([k,path,body])=>JSON.parse(localStorage.getItem(k)).machines.local.files[path]===body",
                            arg=[key,folder+'/'+source,solution])

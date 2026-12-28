@@ -204,6 +204,11 @@ export function AuthoredProject({props,mode,onBack,onLetter,onStudio}:Props){
     'Your title is set. In project.json, use description to tell visitors how this list helps them.',
     'タイトルが決まりました。project.json の description に、この一覧が誰の役に立つのか書いてみましょう。',
     '标题已定。在 project.json 的 description 中写一句话，告诉访客这份清单能帮他们做什么。');
+   if(page.storyIssue==='body'&&page.hasCatalog)return tr(
+    '목록 위에 내 이야기를 더해 보세요. 제목이나 메뉴 밖의 <p>에 한 줄을 쓰거나 사진을 넣으면 돼요.',
+    'Tell visitors about this collection. Write a line in a <p> outside the headings and navigation, or add a photo.',
+    'どんな作品集ですか？ 見出しやメニューの外にある <p> に一言書くか、写真を入れましょう。',
+    '向访客介绍一下你的作品集吧。在标题和导航之外的 <p> 里写一句话，或者放一张照片。');
    if(page.storyIssue==='body')return tr('제목이 바뀌었어요. 이제 소개를 쓰거나 직접 고른 사진을 넣어 보세요.','Your title is in place. Add your own introduction or a photo.','タイトルが変わりました。次は紹介文を書くか、自分で選んだ写真を入れましょう。','标题已修改。接下来写一段介绍，或添加自己选的照片。');
    return tr('h1 안에 내 작품의 이름을 적어 보세요.','Give your project a name inside h1.','h1 の中にあなたの作品名を書いてください。','把自己的作品名称写在 h1 里。');
   }

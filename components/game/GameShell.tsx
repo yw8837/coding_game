@@ -194,6 +194,9 @@ export default function GameShell({edition='full',initialTitleLanguage}:{edition
   else if(r.state.gameplay.career.release.published&&!previous.gameplay.career.release.published)feedback('release');
   else if(progress||currentTask(r.state,edition).id!==task)feedback(progress?.tier==='milestone'?'opening':'success');
   else if(command.trim())feedback('command');
+  // A repeated check must retire the old result without moving the caret.
+  if(r.checkedOpsJob)setEditorTarget(target=>target?.check&&target.check.jobId===r.checkedOpsJob
+   ?{...target,check:undefined}:target);
   if(r.openFile){noteWorkContext(workContextForFile(r.openFile));setEditorTarget({file:r.openFile,token:Date.now()});setApp('editor');setTerminalOpen(false);hideCompactSidebar();}
   if(r.state.testRequest!==before)void testRef.current(r.state);
  },[update,feedback,setApp,showProgress,edition,celebrate,noteWorkContext,hideCompactSidebar]);

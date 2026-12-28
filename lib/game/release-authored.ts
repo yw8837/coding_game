@@ -204,15 +204,28 @@ const TAGS=new Set('html head body title meta link main header footer nav sectio
 const VOID=new Set(['meta','link','img','br','hr']);
 const ATTRIBUTES=new Set(['id','class','title','lang','dir','role','aria-label','aria-labelledby','aria-describedby','aria-hidden','data-app','alt','src','width','height','loading','href','rel','charset','name','content','datetime','open']);
 const textEntities=(value:string)=>value.replace(/&(#x[0-9a-f]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);/gi,(_,entity:string)=>{if(entity[0]==='#'){const n=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):'';}return ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '} as Record<string,string>)[entity.toLowerCase()];});
-type HtmlResult={valid:boolean;bodyHtml:string;title:string;text:string;widgets:Set<string>;diagnostics:string[];issueSpan?:SourceSpan};
+// Only player-written copy outside headings and navigation can introduce a catalog.
+const STRUCTURAL_TEXT=new Set(['h1','h2','h3','h4','h5','h6','nav','a']);
+type HtmlResult={valid:boolean;bodyHtml:string;title:string;text:string;introduction:string;widgets:Set<string>;diagnostics:string[];issueSpan?:SourceSpan};
 /** Strict tokenization plus canonical serialization. No original markup reaches the browser. */
 function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResult{
  let token:SourceSpan|undefined;
- const bad=(message:string):HtmlResult=>({valid:false,bodyHtml:'',title:'',text:'',widgets:new Set(),diagnostics:[message],issueSpan:token});
+ const bad=(message:string):HtmlResult=>({valid:false,bodyHtml:'',title:'',text:'',introduction:'',widgets:new Set(),diagnostics:[message],issueSpan:token});
  if(!safeText(source,20000))return bad('index.html must fit within 20,000 characters.');
- let position=0,html='',title='',text='',inHead=false,inTitle=false,bodySeen=false,bodyClosed=false;const stack:string[]=[],widgets=new Set<string>();
+ let position=0,html='',title='',text='',introduction='',inHead=false,inTitle=false,bodySeen=false,bodyClosed=false;const stack:string[]=[],widgets=new Set<string>();
  while(position<source.length){
-  if(source[position]!=='<') {const end=source.indexOf('<',position),value=textEntities(source.slice(position,end<0?source.length:end));if(inTitle)title+=value;else if(!inHead){html+=escape(value);text+=value+' ';}position=end<0?source.length:end;continue;}
+  if(source[position]!=='<'){
+   const next=source.indexOf('<',position),end=next<0?source.length:next;
+   const value=textEntities(source.slice(position,end));
+   if(inTitle)title+=value;
+   else if(!inHead){
+    html+=escape(value);
+    text+=value+' ';
+    if(!stack.some(tag=>STRUCTURAL_TEXT.has(tag)))introduction+=value;
+   }
+   position=end;
+   continue;
+  }
   const marker=/^<\/?[a-z0-9-]+>?|^<!--/i.exec(source.slice(position));
   token={start:position,end:position+(marker?.[0].length??1)};
   if(source.startsWith('<!--',position)){const end=source.indexOf('-->',position+4);if(end<0)return bad('Close the HTML comment with -->.');position=end+3;continue;}
@@ -270,7 +283,7 @@ function passiveHtml(source:string,assets:Record<string,AuthoredAsset>):HtmlResu
  // Body fragments also work, keeping standard HTML visible without mandatory boilerplate.
  const heading=/<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/.exec(html);if(!heading)return bad('Add an <h1> with your own project title.');const headingText=textEntities(heading[1].replace(/<[^>]*>/g,'')).trim();
  if(!headingText||headingText.length>120)return bad('Use a project title of 1–120 characters.');
- return {valid:true,bodyHtml:html,title:headingText||title.trim(),text:text.trim(),widgets,diagnostics:[]};
+ return {valid:true,bodyHtml:html,title:headingText||title.trim(),text:text.trim(),introduction,widgets,diagnostics:[]};
 }
 
 const CSS_PROPERTIES=new Set('color background background-color font-family font-size font-weight font-style line-height letter-spacing text-align text-decoration text-transform white-space overflow-wrap word-break width max-width min-width height min-height max-height margin margin-top margin-right margin-bottom margin-left margin-block margin-inline padding padding-top padding-right padding-bottom padding-left padding-block padding-inline display flex flex-direction flex-wrap flex-grow flex-shrink flex-basis align-items align-content align-self justify-content gap row-gap column-gap grid-template-columns grid-template-rows grid-column grid-row border border-color border-width border-style border-top border-right border-bottom border-left border-radius box-shadow opacity box-sizing overflow overflow-x overflow-y list-style list-style-type object-fit object-position aspect-ratio cursor position top right bottom left inset z-index transform transform-origin vertical-align text-indent border-collapse border-spacing table-layout'.split(' '));
@@ -378,7 +391,12 @@ export function validateAuthoredRelease(files:Record<string,string>,expectedForm
  const missingDescription=format==='webapp'&&projectValid&&product.items.length>0&&!product.description;
  const starterTitles=[...Object.values(START_WORDS).map(words=>words.title),'Untitled'];
  const starterBodies=Object.values(START_WORDS).map(words=>words.body);
- const ownText=starterBodies.reduce((text,placeholder)=>text.replaceAll(placeholder,''),html.text.replace(html.title,''));
+ // Catalogs were added after the original authored format. Preserve the
+ // existing pass criteria for published freeform sites and studio snapshots.
+ const body=format==='website'&&catalog
+  ?html.introduction.replace(/[\p{Cf}\uFE00-\uFE0F]/gu,'')
+  :html.text.replace(html.title,'');
+ const ownText=starterBodies.reduce((text,placeholder)=>text.replaceAll(placeholder,''),body);
  const titleReady=html.valid&&!starterTitles.some(title=>title.toLowerCase()===html.title.toLowerCase());
  const authored=titleReady&&(ownText.trim().length>0||/<img\s/.test(html.bodyHtml)&&assets.valid||format==='webapp'&&parsed.authored);
  const storyIssue=authored?undefined:!titleReady?'title':missingDescription?'description':'body';
