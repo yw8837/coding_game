@@ -1,11 +1,13 @@
 import handler from "vinext/server/fetch-handler";
 import {regionLocaleResponse} from "../lib/game/region-locale";
+import { withDocumentLanguage } from "../lib/game/document-language";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 export default {
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
-    if (new URL(request.url).pathname === '/api/locale') return regionLocaleResponse(request);
+    const url = new URL(request.url);
+    if (url.pathname === '/api/locale') return regionLocaleResponse(request);
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.
@@ -25,6 +27,8 @@ export default {
         },
       };
     }
-    return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    return withDocumentLanguage(url, request.headers.get("accept-language"), () =>
+      runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx))
+    );
   },
 };

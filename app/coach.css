@@ -100,8 +100,26 @@
 .coach-action:has(.coach-customer-review){padding-block:16px}
 .coach-check-feedback{padding-left:20px;font-size:12px;line-height:1.8}
 .coach-check-feedback small{display:block;color:#b1c7d7}
-@container(max-width:820px){.coach-layout:has(.coach-source-editor){grid-template-columns:1fr}.coach-code-surface{height:300px}}
-@media(max-width:760px){.coach-layout:has(.coach-source-editor){grid-template-columns:1fr}.coach-code-surface{height:300px}}
+/* The preview remains live in both layouts. Only stacked panels need a shortcut. */
+.coach-preview-jump {
+ display: var(--coach-jump, none);
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+ min-height: 36px;
+ padding: 6px 10px;
+ border: 1px solid #639e9e;
+ border-radius: 5px;
+ color: #cbf2e7;
+ background: #173d43;
+ font-size: 12px;
+ line-height: 1.4;
+}
+.coach-preview-jump:hover { background: #27535b; }
+.coach-preview-jump:focus-visible { outline: 2px solid #ffdf9e; outline-offset: 2px; }
+.coach-play > .coach-preview-jump { margin-bottom: 8px; scroll-margin-top: 6px; }
+@container(max-width:820px){.coach-layout:has(.coach-source-editor){grid-template-columns:1fr;--coach-jump:inline-flex}.coach-code-surface{height:300px}}
+@media(max-width:760px){.coach-layout:has(.coach-source-editor){grid-template-columns:1fr;--coach-jump:inline-flex}.coach-code-surface{height:300px}}
 
 .coach-saved-preview{display:block;width:100%;height:440px;border:0;background:#f5f2e9}
 
@@ -163,6 +181,7 @@
 @container (min-width:660px) and (max-width:820px) {
  .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(.coach-source-editor) {
   grid-template-columns:minmax(247px,.9fr) minmax(0,1.45fr);
+  --coach-jump: none;
   column-gap:12px;
  }
  .cafe-coach:is([data-stage=sign],[data-stage=size]) .coach-layout:has(.coach-source-editor):not(:has(.counter-trial))>.coach-action { order:0; }
@@ -200,6 +219,7 @@
 @container (min-width:700px) and (max-width:820px) {
  .cafe-coach:is([data-stage=rule],[data-stage=route],[data-stage=keep]) .coach-layout:has(.coach-source-editor) {
   grid-template-columns:minmax(255px,.9fr) minmax(0,1.25fr);
+  --coach-jump: none;
   gap:12px;
  }
  .cafe-coach:is([data-stage=rule],[data-stage=route],[data-stage=keep]) .coach-layout:has(.coach-source-editor):not(:has(.counter-trial))>.coach-action { order:0; }
@@ -211,6 +231,22 @@
  .coach-source-actions kbd { display: none; }
  .coach-source-actions { gap: 6px; }
  .coach-source-actions .coach-text-button { margin-left: 0; }
+}
+/* Keep the line being edited next to Save when returning from the phone.
+   The two width measurements can grow by several lines on a small screen. */
+@container (width < 660px) {
+ .cafe-coach[data-stage=size] .coach-source-editor { display: flex; flex-direction: column; }
+ .cafe-coach[data-stage=size] .coach-source-editor > .menu-fit { order: 1; margin-block: 8px; }
+ .cafe-coach .coach-code-surface { height: clamp(144px, 25vh, 236px); }
+}
+@container (width < 440px) {
+ .cafe-coach .coach-source-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: 6px;
+ }
+ .coach-source-actions .coach-preview-jump { padding-inline: 3px; }
+ .coach-source-actions .coach-text-button { justify-self: center; }
 }
 
 /* The preview can fill an entire phone. Put the check before it in a single column. */
@@ -230,7 +266,7 @@
  .coach-source-editor .coach-hint > .coach-text-button { min-height: 36px; padding-block: 6px; }
  .cafe-coach .coach-source-editor { overflow: clip; }
  .cafe-coach .coach-source-actions {
-  position: sticky; top: -14px; z-index: 4; background: #102230; padding-block: 4px;
+  position: sticky; top: 0; z-index: 4; background: #102230; padding-block: 4px;
   border-bottom: 1px solid #354e60;
  }
  .cafe-coach .coach-source-actions :is(.primary-button,.outline-button) { min-height: 36px; padding: 7px; }

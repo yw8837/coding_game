@@ -24,6 +24,46 @@ def source(p):
     return p.get_by_test_id('coach-source-input').locator('textarea')
 
 
+def check_stacked_result(p, lang, stage):
+    """At 150%, a preview visit should never save, test, or select a new edit."""
+    get = p.get_by_test_id
+    editor = source(p)
+    jump, back = get('coach-view-result'), get('coach-back-to-code')
+    expect(get('cafe-coach')).to_have_attribute('data-stage', stage)
+    expect(jump).to_be_hidden()
+    expect(back).to_be_hidden()
+    caret = '(e) => [e.selectionStart, e.selectionEnd, e.selectionDirection]'
+    before = (editor.input_value(), editor.evaluate(caret), state(p))
+    zoom = p.add_style_tag(content='html{zoom:1.5}')
+    try:
+        get('coach-source-editor').scroll_into_view_if_needed()
+        expect(jump).to_be_in_viewport(ratio=.98)
+        if lang in ('ja', 'zh'):
+            jump.press('Enter')
+        else:
+            jump.click()
+        expect(back).to_be_focused()
+        expect(back).to_be_in_viewport(ratio=.98)
+        if stage == 'sign':
+            result = p.frame_locator('[data-testid="coach-saved-preview"]').locator('h1')
+        else:
+            result = get({'size': 'coach-phone-fit', 'rule': 'counter-trial-charged',
+                          'route': 'kitchen-get', 'keep': 'kitchen-count'}[stage])
+        expect(result).to_be_in_viewport(ratio=.96)
+        p.screenshot(path=str(out / f'{lang}-{stage}-result-150pct.png'), animations='disabled')
+        if lang in ('ja', 'zh'):
+            p.keyboard.press('Space')
+        else:
+            back.click()
+        expect(editor).to_be_focused()
+        expect(jump).to_be_in_viewport(ratio=.98)
+        expect(editor).to_be_in_viewport(ratio=.92)
+        assert before == (editor.input_value(), editor.evaluate(caret), state(p))
+    finally:
+        zoom.evaluate('(el)=>el.remove()')
+    expect(jump).to_be_hidden()
+
+
 def compare_cafe_previews(p, lang, *, heading=None):
     """Saving, delivering and changing which file is visible are separate actions."""
     get = p.get_by_test_id
@@ -1362,6 +1402,7 @@ with sync_playwright() as pw:
                 return Math.abs(top.top)<1 && Math.abs(dock.bottom-innerHeight)<1
             }""")
             zoom_style.evaluate('(el)=>el.remove()')
+            check_stacked_result(p, lang, 'sign')
             source(p).press('Control+s')
             expect(p.get_by_test_id('coach-save-reminder')).to_have_count(0)
             assert_repair_target(p, 'style.css')
@@ -1378,6 +1419,7 @@ with sync_playwright() as pw:
             expect(fit.locator('span').first).to_have_attribute('data-ok', 'false')
             write(p, css.replace('width: 960px', 'width: 100%'), save=False)
             expect(fit.locator('span[data-ok=true]')).to_have_count(2)
+            check_stacked_result(p, lang, 'size')
             assert p.get_by_test_id('coach-hint').count() == 0
             check_example(p, 'size', lang)
             write(p, css.replace('width: 960px', 'width: 130%'))
@@ -1458,6 +1500,7 @@ with sync_playwright() as pw:
             expect(p.get_by_test_id('counter-save-check')).to_have_count(0)
             expect(p.get_by_test_id('compare-total')).to_have_attribute('data-ok', 'false')
             p.screenshot(path=str(out / f'{lang}-checkout-probe.png'), animations='disabled')
+            check_stacked_result(p, lang, 'rule')
             assert_counter_order(p, 5000, 2, 13500, 'mismatch')
             assert state(p)['machines']['local']['files'][state(p)['repo']['root']+'/app.js'] == broken
             assert state(p)['completed'] == [0] and state(p)['gameplay']['servedCustomers'] == 0
@@ -1659,6 +1702,7 @@ with sync_playwright() as pw:
             expect(kitchen).to_have_attribute('data-mode', 'draft')
             expect(p.get_by_test_id('kitchen-get')).to_have_text('200')
             expect(p.get_by_test_id('kitchen-count')).to_have_text('0')
+            check_stacked_result(p, lang, 'route')
             click(p, 'coach-apply')
             assert p.get_by_test_id('coach-hint').count() == 0
             assert p.get_by_test_id('coach-apply').is_disabled()
@@ -1674,6 +1718,7 @@ with sync_playwright() as pw:
             assert state(p)['apiEvidence'] == {'menu': False, 'order': False}
             expect(p.get_by_test_id('kitchen-explanation')).to_be_in_viewport(ratio=0.99)
             p.screenshot(path=str(out / f'{lang}-kitchen-draft.png'), animations='disabled')
+            check_stacked_result(p, lang, 'keep')
             click(p, 'coach-apply')
             expect(kitchen).to_have_attribute('data-mode', 'connect')
             expect(p.get_by_test_id('kitchen-walk')).to_have_count(0)
@@ -1875,6 +1920,7 @@ with sync_playwright() as pw:
                 'threeTestBaskets': True, 'testBasketKeyboardClear': True, 'noTestOrderWrites': True,
                 'phoneViewport360AfterScaling': True, 'menuFirstTrackerAndResume': True, 'sourceSaveAndCheckShortcuts': True,
                 'hintLevels': 2, 'sourceFocusPreserved': True, 'viewport1366And150pct': True,
+                'stackedResultVisits': ['sign', 'size', 'rule', 'route', 'keep'],
                 'contextCuesAndProgress': True, 'dayAndNightRush': not demo, 'paperOrderCannotGrantStamp': not demo,
                 'overflowEdge': True, 'deliveryVisible': True, 'orderContinuity': True,
                 'mapCardsAndSelection': not demo, 'errors': errors, 'functionalTestOnly': True})

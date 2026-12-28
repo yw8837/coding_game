@@ -2,6 +2,7 @@
 
 import {ArchiveRestore,Ban,BookOpen,Check,Clock3,Croissant,HardDrive,Mail,MailWarning,Medal,Palette,ReceiptText,Undo2} from 'lucide-react';
 import type {CounterProps} from './NeighborhoodCounter';
+import {visibleAddress} from '@/lib/game/career-display';
 
 const amount=(value:number|string)=>typeof value==='number'||/^\d+$/.test(value)?Number(value).toLocaleString('en-US'):value;
 
@@ -22,7 +23,7 @@ export function MailCounter({data,cases,pick,tr}:CounterProps<'contacts-clean'>)
   </div>
   <div className="counter-source">
    {addresses===null?<span>{tr('주소 목록을 읽을 수 없어요.','Couldn’t read the mailing list.','宛先リストを読み取れません。','无法读取收件人列表。')}</span>:
-    addresses.slice(0,4).map((address,i)=><code key={i}>{address.trim()?address.replace(/^ +| +$/g,s=>'␣'.repeat(s.length)):'∅'}</code>)}
+    addresses.slice(0,4).map((address,i)=><code key={i}>{visibleAddress(address)}</code>)}
    {addresses&&addresses.length>4&&<span>+ {addresses.length-4}</span>}
    {cases[0].actual==='missing'&&cases[1].actual==='missing'&&<span>{tr('두 주소의 표기를 확인하세요.','Check both address formats.','両方のアドレス表記を確認しましょう。','请核对两个地址的写法。')}</span>}
   </div>

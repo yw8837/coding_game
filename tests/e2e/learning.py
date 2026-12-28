@@ -595,6 +595,7 @@ def try_program(p,w,lang,name):
 
 def edit(p,w,lang,name,index):
     get=w.get_by_test_id
+    clues={}
     for _ in range(len(values[name])+1):
         test=get('career-learning-test')
         if test.is_visible():
@@ -606,7 +607,53 @@ def edit(p,w,lang,name,index):
             draft=field.input_value()
             if get('career-learning-help').get_attribute('aria-expanded')!='true':
                 get('career-learning-help').click()
-            expect(get('career-learning-clue')).to_be_visible()
+            clue=get('career-learning-clue')
+            expect(clue).to_be_visible()
+            expect(get('career-learning-evidence')).to_be_in_viewport(ratio=0.97)
+            key=clue.get_attribute('data-step')
+            assert key and field.get_attribute('id')=='learning-'+name+'-'+key
+            evidence=get('career-learning-evidence').inner_text().strip()
+            assert evidence and evidence not in clues.values(),(lang,name,key,evidence)
+            clues[key]=evidence
+            readings=get('career-clue-readings')
+            expect(readings).to_be_in_viewport(ratio=0.97)
+            expect(w.locator('.clue-source')).to_be_in_viewport(ratio=0.97)
+            outcomes=readings.locator('dd')
+            assert 1<=outcomes.count()<=2
+            if name=='contacts-clean' and key=='trim':
+                expect(outcomes).to_have_text(['␣LUNA@example.test␣'])
+            if name=='community-api' and key=='persist':
+                assert '/api/' not in evidence and 'GET' not in evidence
+                expect(outcomes).to_have_text(['201 Created','0'])
+                p.screenshot(path=str(out/f'{lang}-signup-evidence.png'),animations='disabled')
+            if name=='bakery-price' and key=='packSize':
+                # Short windows must show the actual observation, and a
+                # keyboard return must leave the player's draft intact.
+                original=p.viewport_size
+                get('career-learning-help').press('Enter')
+                expect(clue).to_have_count(0)
+                expect(field).to_be_focused()
+                p.set_viewport_size({'width':360,'height':640})
+                saved=state(p)
+                get('career-learning-help').click()
+                expect(get('career-learning-evidence')).to_be_in_viewport(ratio=0.97)
+                expect(readings).to_be_in_viewport(ratio=0.97)
+                expect(get('career-learning-help')).to_be_in_viewport(ratio=0.97)
+                expect(field).to_be_in_viewport(ratio=0.97)
+                if field.get_attribute('aria-invalid')=='true':
+                    expect(feedback).to_be_in_viewport(ratio=0.97)
+                    assert feedback.inner_text().strip() not in clue.inner_text()
+                expect(w.locator('.clue-source')).to_be_in_viewport(ratio=0.97)
+                p.screenshot(path=str(out/f'{lang}-short-clue.png'),animations='disabled')
+                get('career-learning-help').press('Enter')
+                expect(field).to_be_focused()
+                expect(field).to_be_in_viewport(ratio=0.97)
+                expect(field).to_have_value(draft)
+                assert state(p)==saved
+                p.set_viewport_size(original)
+                get('career-learning-help').click()
+                expect(clue).to_be_visible()
+                expect(get('career-learning-evidence')).to_have_text(evidence)
             expect(field).to_have_value(draft)
             assert get('career-learning-apply').is_disabled()==(not draft.strip())
             step=w.locator('.career-learning-progress [aria-current=step]').get_attribute('data-testid')
@@ -615,6 +662,10 @@ def edit(p,w,lang,name,index):
             field.fill(value)
             field.press('Enter')
             expect(feedback).to_have_class(re.compile(r'\bdone\b'))
+            if name=='community-api' and key=='persist':
+                expect(outcomes).to_have_text(['201 Created','1'])
+            if name=='contacts-clean' and key in ('trim','lowercase'):
+                expect(outcomes).to_have_text(['LUNA@example.test' if key=='trim' else 'luna@example.test'])
             action=get('career-learning-next').or_(get('career-learning-test'))
             expect(action).to_be_focused()
             expect(action).to_be_in_viewport(ratio=0.99)
@@ -643,6 +694,7 @@ def edit(p,w,lang,name,index):
             expect(get('career-learning-input')).to_be_in_viewport(ratio=0.99)
     else:
         raise AssertionError('No bounded completion: '+name)
+    assert len(clues)==len(values[name]),(lang,name,list(clues))
     wait_saved(p,'proofs.'+name+'.passed',True)
     expect(get('career-deliver')).to_be_disabled()
     jump=get('career-impact-reply')
@@ -1221,6 +1273,7 @@ with sync_playwright() as pw:
                 exercise_list_tools(b,before_release,lang,kind)
             assert not errors,errors
             reports.append(dict(language=lang,jobs=18,typedLearningPathWithManualHelp=True,firstJobPins=first_pins,
+                distinctStepClues=sum(map(len,values.values())),liveClueResults=True,
                 savedCounterRules=['bakery-price','library-loans'],regularAndSpecial=True,
                 realClientScenarios=18,alternatePrograms=list(programs),correctedCaseRuns=cases,simulationPaysNoRewards=True,
                 unmarkedCaseChoices=17,workingControlCompared=True,keyboardFeedback=True,

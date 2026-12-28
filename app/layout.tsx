@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { documentLanguage } from "@/lib/game/document-language";
 import { demoMetadata, SITE_ORIGIN } from "./site-preview";
 import "./globals.css";
 import "./repair.css";
@@ -35,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko">
+    <html lang={documentLanguage()}>
       <body className="antialiased">{children}</body>
     </html>
   );

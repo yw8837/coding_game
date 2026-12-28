@@ -1,6 +1,19 @@
 import type {CareerCheck} from './career-evaluation.ts';
 import {CAREER_SCENARIOS} from './career-playground.ts';
 
+/** Reuse only observations that are visible at this customer's counter.
+ * Match names explicitly so a file error or a missing case cannot relabel
+ * another check. Keep the target, pass flag and grading hints out of the UI. */
+export function clueObservations(jobId:string,checks:readonly CareerCheck[],names:readonly string[]){
+ const cases=CAREER_SCENARIOS[jobId]?.cases;
+ if(!cases)return [];
+ const visible=cases.map(index=>checks[index]);
+ return names.flatMap(name=>{
+  const current=visible.find(row=>row?.name.en===name);
+  return current?[current]:[];
+ });
+}
+
 /** Show the changed source lines rather than implying a draft has been saved. */
 export function changedSource(before:string,after:string):string {
  const oldLines=before.split('\n'),newLines=after.split('\n');let start=0,end=newLines.length,oldEnd=oldLines.length;

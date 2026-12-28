@@ -5,6 +5,37 @@ import {CAREER_JOBS} from './career-content.ts';
 import {careerScenarios} from './career-playground.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {CAREER_CODE_FILE} from './career-code.ts';
+import {customerOutcome} from './career-display.ts';
+
+test('a clean duplicate cannot hide a malformed address in either editor',()=>{
+ const id='contacts-clean';
+ const source=CAREER_JOBS.find(job=>job.id===id)!.files;
+ const view=(files:Record<string,string>)=>careerScenarios(id,files)!.cases;
+ const script=(body:string)=>view({...source,[CAREER_CODE_FILE]:'function solve(input) { '+body+' }'});
+ for(const cases of [
+  view(source),
+  view({...source,'contacts.csv':source['contacts.csv'].replace('Luna, LUNA@example.test \nLuna again,luna@example.test','Luna again,luna@example.test\nLuna, LUNA@example.test ')}),
+  script('return input.emails;'),
+  script('return ["luna@example.test", "jun@example.test", " LUNA@example.test "];'),
+ ]){
+  assert.equal(cases[0].passed,false);
+  assert.equal(cases[0].actual,' LUNA@example.test ');
+  assert.equal(cases[1].passed,true);
+  for(const lang of ['ko','en','ja','zh'] as const){
+   assert.equal(customerOutcome(id,cases[0],cases[0].actual,lang),'␣LUNA@example.test␣');
+  }
+ }
+ const config=JSON.parse(source['clean.json']);
+ const configure=(settings:object)=>view({...source,'clean.json':JSON.stringify({...config,...settings})});
+ assert.equal(configure({trim:true})[0].actual,'LUNA@example.test');
+ assert.equal(configure({lowercase:true})[0].actual,' luna@example.test ');
+ const normalized=configure({trim:true,lowercase:true});
+ assert.equal(normalized[0].passed,true);
+ assert.equal(normalized[2].passed,false);
+ assert.equal(script('return ["jun@example.test"];')[0].actual,'missing');
+ assert.equal(script('return [0, null];')[0].passed,false);
+ assert.equal(script('return ["luna@example.test", " JUN@example.test "];')[1].passed,false);
+});
 
 test('Windows and demo load the same global game styles in the same order',()=>{
  const styles=(file:string)=>{

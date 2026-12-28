@@ -2,7 +2,98 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAREER_JOBS} from './career-content.ts';
 import {evaluateCareer} from './career-evaluation.ts';
-import {applyLearningStep,careerLearningSteps,learningInput,learningProgress,restoreLearningFile} from './career-learning.ts';
+import {applyLearningStep,careerLearningSteps,learningFormatHint,learningInput,learningProgress,restoreLearningFile} from './career-learning.ts';
+import {LEARNING_CLUES} from './career-step-clues.ts';
+import {clueObservations} from './learning-display.ts';
+
+test('each client step has its own localized evidence, separate from the answer and the post-edit explanation',()=>{
+ const scripts={ko:/[가-힣]/,en:/[a-z]/i,ja:/[あ-んア-ン]/,zh:/[\u4e00-\u9fff]/};
+ assert.deepEqual(Object.keys(LEARNING_CLUES).sort(),CAREER_JOBS.map(job=>job.id).sort());
+ for(const job of CAREER_JOBS){
+  const steps=careerLearningSteps(job.id);
+  const clues=LEARNING_CLUES[job.id];
+  assert.deepEqual(Object.keys(clues).sort(),steps.map(step=>step.id).sort(),job.id);
+  for(const lang of ['ko','en','ja','zh'] as const){
+   const seen=new Set<string>();
+   for(const step of steps){
+    const clue=clues[step.id].question[lang].trim();
+    const key=[job.id,step.id,lang].join('/');
+    assert.match(clue,scripts[lang],key);
+    assert.ok(!seen.has(clue),key);
+    seen.add(clue);
+    assert.notEqual(clue,step.title[lang],key);
+    assert.notEqual(clue,step.why[lang],key);
+    assert.notEqual(clue,job.hints[0][lang],key);
+    const input=learningInput(step,step.correct,job.act);
+    if(/^\d+$/.test(input))assert.ok(!clue.replaceAll(',','').match(/\d+/g)?.includes(input),key);
+    else assert.ok(!clue.includes(input),key);
+    assert.doesNotMatch(clue,/\b(?:true|false)\b|email\.(?:trim|toLowerCase)\(|\/api\/events|\bGET\b|\bERROR\b|\b503\b/,key);
+   }
+  }
+ }
+});
+
+test('the community center follows the list address, method, then evidence of a saved signup',()=>{
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const clues=LEARNING_CLUES['community-api'];
+  assert.match(clues['read.path'].question[lang],/\/api\//);
+  assert.doesNotMatch(clues['read.method'].question[lang],/\/api\//);
+  assert.doesNotMatch(clues.persist.question[lang],/\/api\/|\bPOST\b|201/);
+ }
+ const id='community-api',job=CAREER_JOBS.find(j=>j.id===id)!;
+ const observe=(files:Record<string,string>)=>clueObservations(id,evaluateCareer(id,files).checks,LEARNING_CLUES[id].persist.cases).map(c=>c.actual);
+ assert.deepEqual(observe(job.files),['201','0']);
+ const settings=JSON.parse(job.files['routes.json']);
+ settings.persist=true;
+ assert.deepEqual(observe({'routes.json':JSON.stringify(settings)}),['201','1']);
+ settings.write.path='/changed';
+ assert.deepEqual(observe({'routes.json':JSON.stringify(settings)}),['404','0']);
+ assert.deepEqual(observe({'routes.json':'{'}),[]);
+});
+
+test('every guided clue points to visible, current customer results, without revealing private grading cases',()=>{
+ for(const job of CAREER_JOBS){
+  const {checks}=evaluateCareer(job.id,job.files);
+  for(const [step,clue] of Object.entries(LEARNING_CLUES[job.id])){
+   const key=job.id+'/'+step;
+   const rows=clueObservations(job.id,checks,clue.cases);
+   assert.deepEqual(rows.map(row=>row.name.en),clue.cases,key);
+   assert.equal(new Set(rows).size,rows.length,key);
+   assert.deepEqual(clueObservations(job.id,[],clue.cases),[],key);
+  }
+ }
+ const bakery=CAREER_JOBS.find(job=>job.id==='bakery-price')!;
+ const checks=evaluateCareer(bakery.id,bakery.files).checks;
+ assert.ok(checks.some(row=>row.name.en==='Rolls in one box'));
+ assert.deepEqual(clueObservations(bakery.id,checks,['Rolls in one box']),[]);
+});
+
+test('receipt and route briefs give enough evidence to derive the settings without dictating them',()=>{
+ const delivery=CAREER_JOBS.find(job=>job.id==='delivery-fees')!;
+ const invoice=CAREER_JOBS.find(job=>job.id==='bookstore-invoice')!;
+ const [fee,distance]=careerLearningSteps(delivery.id);
+ const [coupon,order]=careerLearningSteps(invoice.id);
+ const [direction]=careerLearningSteps('school-sort');
+ const booking=careerLearningSteps('clinic-form')[2];
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const route=[delivery.request[lang],fee.title[lang],distance.title[lang]].join(' ');
+  const receipt=[invoice.request[lang],coupon.title[lang],order.title[lang]].join(' ');
+  assert.match(route,/19,999/);
+  assert.match(route,/11\s*km|十一公里/);
+  assert.doesNotMatch(route,/20,?000|2만|10\s*km|freeAt|maxKm/i);
+  assert.match(receipt,/13,000/);
+  assert.match(receipt,/2,000/);
+  assert.doesNotMatch(receipt,/15,?000|discountMin|discountBeforeTax|\btrue\b|\bfalse\b/i);
+  assert.doesNotMatch(booking.title[lang],/\bsubmit\b/i);
+  assert.doesNotMatch(direction.title[lang],/\b(?:asc|desc)\b/);
+  const format=learningFormatHint(direction,2)[lang];
+  assert.match(format,/asc.*desc/);
+  assert.doesNotMatch(format,/세 글자|three-letter|3文字|三个字母/);
+ }
+ assert.equal(fee.correct,19_999+1);
+ assert.equal(distance.correct,11-1);
+ assert.equal(coupon.correct,13_000+2_000);
+});
 
 for(const job of CAREER_JOBS)test(`${job.id}: incremental learning edits solve the real contract`,()=>{
  let files={...job.files};const starter=JSON.stringify(job.files),steps=careerLearningSteps(job.id);
@@ -56,6 +147,14 @@ test('turning on every switch still sends a duplicate until the identifying colu
 test('the bakery gives receipt evidence before the repair and confirms its numeric result afterwards',()=>{
  const job=CAREER_JOBS.find(job=>job.id==='bakery-price')!;
  const before=evaluateCareer(job.id,job.files);
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const brief=job.title[lang]+' '+job.request[lang];
+  assert.match(brief,/13,600/);
+  assert.match(brief,/1,800/);
+  assert.match(brief,/8|eight|八/);
+  assert.doesNotMatch(brief,/여섯|六|\bsix\b|\b6\b|10,?000/i);
+  assert.match(LEARNING_CLUES[job.id].packPrice.question[lang],/13,600/);
+ }
  for(const name of ['6 rolls total','Price of one box']){
   assert.equal(before.checks.find(c=>c.name.en===name)?.expected,'13,600 − 2 × 1,800');
  }

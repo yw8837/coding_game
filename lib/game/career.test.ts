@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {act,createGame,runCommand,type GameState} from './engine.ts';
 import {CAREER_JOBS} from './career-content.ts';
+import {careerCodeSpec} from './career-code.ts';
 import {exampleSolution} from './career-evaluation.ts';
 import {careerFiles,careerFresh,careerRoot,careerUnlocked,createCareer} from './career.ts';
 import {readSave} from './save.ts';
@@ -38,6 +39,48 @@ test('eighteen commissions pay once across reload while cafe progress stays comp
  assert.deepEqual(s.completed,[0,1,2]);assert.equal(s.gameplay.openingCelebrated,true);
  for(const job of CAREER_JOBS){s=act(s,{type:'career-accept',id:job.id});s=act(s,{type:'career-deliver',id:job.id,choice:'craft'});}
  assert.equal(s.credits,8320);assert.equal(s.xp,3020);assert.ok(Object.values(s.gameplay.career.choices).every(v=>v==='care'));
+});
+
+test('replaying desk actions without editing never delivers a contract in any available mode',()=>{
+ let s=act(afterCafe(),{type:'career-upgrade',id:'recovery-kit'});
+ const progress=(state:GameState)=>({
+  completed:[...state.gameplay.career.completed],choices:{...state.gameplay.career.choices},
+  credits:state.credits,xp:state.xp,ending:state.gameplay.career.ending,
+ });
+ let attempts=0;
+ for(const job of CAREER_JOBS){
+  const {id}=job;
+  assert.ok(careerUnlocked(s,job),id);
+  const before=progress(s);
+  s=act(s,{type:'career-accept',id});
+  s=act(s,{type:'career-inspect',id});
+  const hasCode=Boolean(careerCodeSpec(id));
+  const modes:('config'|'javascript')[]=hasCode?['config','javascript','config']:['config'];
+  for(const mode of modes){
+   if(hasCode)s=act(s,{type:'career-code-mode',id,mode});
+   s=act(s,{type:'career-checkpoint',id});
+   assert.ok(s.gameplay.career.checkpoints[id],id);
+   for(const choice of job.choices){
+    s=act(s,{type:'career-restore',id});
+    s=act(s,{type:'career-accept',id});
+    s=act(s,{type:'career-test',id});
+    assert.equal(s.gameplay.career.proofs[id]?.passed,false,id+'/'+mode);
+    s=act(s,{type:'career-deliver',id,choice:choice.id});
+    s=act(s,{type:'career-ending'});
+    assert.deepEqual(progress(s),before,id+'/'+mode+'/'+choice.id);
+    attempts++;
+   }
+  }
+  s=readSave(JSON.stringify(s));
+  assert.deepEqual(progress(s),before,id);
+  // Play through with real edits so later districts are reached normally.
+  s=deliver(s,id);
+  assert.ok(s.gameplay.career.completed.includes(id),id);
+  assert.equal(s.credits,before.credits+job.credits);
+  assert.equal(s.xp,before.xp+job.xp);
+ }
+ // Two replies per contract, including both sides of the 12 mode round trips.
+ assert.equal(attempts,18*2+12*2*2);
 });
 
 test('delivery requires inspection, a fresh passed proof and a valid customer reply',()=>{

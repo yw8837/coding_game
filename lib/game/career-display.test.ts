@@ -10,6 +10,20 @@ function casesFor(id:string){
  return careerScenarios(id,files)!.cases;
 }
 
+test('bookshop tickets identify the input and amount under review, leaving the threshold for the player to find',()=>{
+ const [,bill,,discount]=casesFor('bookstore-invoice');
+ assert.equal(bill.name.en,'Invoice at 15,000 boundary');
+ assert.equal(discount.name.en,'No discount at 14,999');
+ for(const lang of ['ko','en','ja','zh'] as const){
+  const a=customerCaseName(bill.name,lang),b=customerCaseName(discount.name,lang);
+  assert.match(a,/15,000/);
+  assert.match(b,/14,999/);
+  assert.doesNotMatch(a+b,/경계|없음|boundary|no discount|境界|割引なし|门槛|无折扣/i);
+ }
+ assert.equal(bill.expected,'14300');
+ assert.equal(discount.expected,'0');
+});
+
 test('customer labels describe stock and sales without renaming the underlying records',()=>{
  const labels=[
   ['florist-stock','판매할 장미','Roses for sale','販売用のバラ','可售玫瑰'],

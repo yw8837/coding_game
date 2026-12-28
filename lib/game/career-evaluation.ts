@@ -5,7 +5,7 @@ import {readCareerCsv,sameRecords,csvNumber,type Row} from './career-csv.ts';
 import {marketScene,schoolScene,invoiceScene} from './career-shop-scenes.ts';
 import type {ReceiptUnit} from './career-display.ts';
 import {careerCheckCopy} from './career-check-copy.ts';
-import {archiveCounter,festivalCounter,type ClientCounter} from './career-counter.ts';
+import {archiveCounter,festivalCounter,observedAddress,type ClientCounter} from './career-counter.ts';
 import {CAREER_JOBS,L,type Localized} from './career-content.ts';
 import {careerCodeMode,careerCodeSpec,evaluateCareerCode} from './career-code.ts';
 /** `hint` is a localized next step, set only on failed JavaScript-mode checks. */
@@ -124,8 +124,8 @@ export function evaluateCareer(id:string,files:Record<string,string>):CareerEval
      seen.add(identity);emails.push(email);
     }
     counter={kind:id,to:emails};
-    add('Luna 정리한 주소','Luna normalized address','Lunaの整理したアドレス','luna@example.test',emails.find(email=>email==='luna@example.test')??'missing');
-    add('Jun 정리한 주소','Jun normalized address','Junの整理したアドレス','jun@example.test',emails.find(email=>email==='jun@example.test')??'missing');
+    add('Luna 정리한 주소','Luna normalized address','Lunaの整理したアドレス','luna@example.test',observedAddress(emails,'luna@example.test'));
+    add('Jun 정리한 주소','Jun normalized address','Junの整理したアドレス','jun@example.test',observedAddress(emails,'jun@example.test'));
     add('발송 대상 수','Recipient count','宛先数',2,emails.length);
     add('빈 주소 포함','Contains blank address','空欄を含む',false,emails.some(e=>!e.trim()));
     add('원본 연락처 표 유지','Keep original contact table','元の連絡先表を維持',true,unchanged('contacts.csv',['name','email']));break;

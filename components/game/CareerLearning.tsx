@@ -13,6 +13,7 @@ import {bakeryPacking,packingSummary} from '@/lib/game/bakery-packing';
 import {shopTrialForCase} from '@/lib/game/shop-trials';
 import type {CustomerFocus} from './CareerPlayground';
 import {TrackedOrder} from './ShopTrial';
+import {CareerClue} from './CareerClue';
 import {alignCareerField,focusCareerField} from './career-focus';
 
 type RetryGuest=NonNullable<ReturnType<typeof retryCustomer>>;
@@ -85,6 +86,15 @@ export function CareerLearning({job,files,onEdit,onTest,onReply,onCodeMode,simpl
  </section>;
  const questionId='career-question-'+job.id;
  const feedbackId='career-feedback-'+job.id;
+ const toggleClue=()=>{
+  setHelp(!help);
+  if(help)requestAnimationFrame(()=>{
+   if(field.current){
+    focusCareerField(field.current);
+    field.current.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+   }
+  });
+ };
  const retry=state.supported&&(notice==='input'||notice==='same'||notice==='wrong'||notice==='rejected');
  const guest=notice==='wrong'&&savedCode&&saved?.before
   ?retryCustomer(job.id,saved.before,evaluation.checks,focus?.trial?undefined:focus?.index)
@@ -132,12 +142,7 @@ export function CareerLearning({job,files,onEdit,onTest,onReply,onCodeMode,simpl
     {retry&&feedback}
     {step.addressRule&&<p className="career-learning-safe" data-testid="address-example"><code>{step.addressRule==='trim'?'" LUNA@example.test " → "LUNA@example.test"':'"Jun@Example.test" → "jun@example.test"'}</code><br/>{tr('email은 명단의 각 주소예요. 식이 여러 주소에서 예시처럼 작동하면 설정이 켜져요.','email stands for each address. The switch turns on when your expression works across the list.','email は各行のアドレスです。式が複数のアドレスで例のように動くと設定が有効になります。','email 表示每行的地址。表达式在多个地址上都能正确转换时，对应设置就会开启。')}</p>}
     {step.expression&&<p className="career-learning-safe">{tr('식을 바꾸면 그 뜻에 맞게 다음 설정이 저장돼요.','Your expression sets the following property.','式の意味に合わせて次の設定が保存されます。','输入的表达式会转换为下面的设置。')} <code>{JSON.stringify(step.id)+': '+JSON.stringify(state.current)}</code></p>}
-    <p className="career-learning-safe">{tr('다른 값을 써도 괜찮아요. 보상이 줄지 않고 언제든 다시 바꿀 수 있어요.','Trying another value is safe. Rewards stay the same and you can change it again.','別の値も試せます。報酬は減らず、いつでも変えられます。')}</p>
-    <button type="button" className="career-text-button" data-testid="career-learning-help" aria-expanded={help} onClick={()=>setHelp(!help)}>{tr('단서 · 어디를 볼까?','Clue · where should I look?','手がかり · どこを見よう？','线索 · 从哪里看起？')}</button>
-    {help&&<div className="career-learning-help" data-testid="career-learning-clue">
-     <p>{job.hints[0][language]}</p><p>{learningFormatHint(step,job.act)[language]}</p>
-     <details><summary>{tr('손님이 보낸 파일 살펴보기','Inspect the client’s files','依頼人のファイルを見る','查看客户的文件')}</summary>{Object.entries(files).map(([name,source])=><div key={name}><strong>{name}</strong><p>{job.fileDescriptions[name]?.[language]}</p><pre>{source}</pre></div>)}</details>
-    </div>}
+    <CareerClue job={job} step={step} files={files} checks={evaluation.checks} open={help} showFormat={notice!=='input'} onToggle={toggleClue}/>
    </>}
    {!retry&&feedback}
    {savedCode&&<div className="career-learning-saved" data-testid="career-learning-saved">
@@ -163,6 +168,6 @@ export function CareerLearning({job,files,onEdit,onTest,onReply,onCodeMode,simpl
    {actions}
    {!evaluation.passed&&<div className="career-learning-recovery"><p>{tr('다른 부분도 요청과 달라요. 직접 편집하거나 아래 파일을 하나씩 복구할 수 있어요. 복구하면 이 파일의 수정도 처음부터 합니다.','Another part differs from the request. Edit directly or restore a file below. Restoring starts that file’s edits over.','他の部分も依頼と違います。直接編集するか下のファイルを復元できます。復元するとそのファイルの修正をやり直します。')}</p><button type="button" onClick={onCodeMode}>{tr('코드 직접 편집','Edit code directly','コードを直接編集')}</button>{Object.keys(job.files).map(file=><button type="button" key={file} onClick={()=>restore(file)}>{file} · {tr('처음으로','Restore','最初に戻す')}</button>)}</div>}
   </div>}
-  <details className="career-learning-output" open={!simple}><summary>{tr('지금 파일로 나온 결과','Results from the current files','現在のファイルから出た結果')}</summary><div className="career-table-scroll"><table><thead><tr><th scope="col">{tr('확인할 것','Check','確認すること')}</th><th scope="col">{tr('요청','Expected','依頼')}</th><th scope="col">{tr('지금 결과','Now','現在')}</th></tr></thead><tbody>{evaluation.checks.map((check,i)=><tr key={i} className={check.passed?'passed':'failed'}><th scope="row">{check.name[language]}</th><td>{resultText(check.expected,check.expected)}</td><td>{resultText(check.actual,check.expected)}</td></tr>)}</tbody></table></div></details>
+  <details className="career-learning-output" open={!simple}><summary>{tr('지금 파일로 나온 결과','Results from the current files','現在のファイルから出た結果')}</summary><div className="career-table-scroll"><table><thead><tr><th scope="col">{tr('확인할 것','Check','確認すること')}</th><th scope="col">{tr('요청','Expected','依頼')}</th><th scope="col">{tr('지금 결과','Now','現在')}</th></tr></thead><tbody>{evaluation.checks.map((check,i)=><tr key={i} className={check.passed?'passed':'failed'}><th scope="row">{customerCaseName(check.name,language)}</th><td>{resultText(check.expected,check.expected)}</td><td>{resultText(check.actual,check.expected)}</td></tr>)}</tbody></table></div></details>
  </section>;
 }

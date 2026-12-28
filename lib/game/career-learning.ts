@@ -39,29 +39,59 @@ export const CAREER_LEARNING:Record<string,CareerLearningStep[]>={
  'clinic-form':[
   h('label','for','name','guest',L('이름표를 누르면 커서가 가야 할 입력칸의 id는 무엇인가요?','What is the id of the field that should get the cursor when someone clicks Name?','「名前」を押したとき、カーソルを移す入力欄の id は何ですか？','点击姓名标签时，光标应该移到哪个输入框？请找出它的 id。'),L('label의 for와 input의 id가 같으면 이름표가 해당 칸을 가리킵니다.','Matching label for and input id connects the label to its field.','labelのforとinputのidが同じなら、そのラベルが入力欄を指します。')),
   h('input','required',true,false,L('이름이 비어 있으면 예약을 멈출까요?','Stop bookings when the name is empty?','名前が空なら予約を止めますか？'),L('required는 이 칸이 필수라는 표시입니다. 빈 이름은 제출할 수 없어요.','required marks a mandatory field. An empty name cannot be submitted.','requiredは必須欄の印です。空の名前では送信できません。')),
-  h('button','type','submit','button',L('예약 버튼을 제출하는 버튼으로 바꿔 주세요.','Make the booking button submit the form.','予約ボタンを送信ボタンにしましょう。'),L('submit은 폼을 제출합니다. button은 혼자 누를 수 있지만 폼 제출을 맡지 않아요.','submit sends the form. button can be clicked but does not submit it.','submitはフォームを送信します。buttonは押せても送信は担当しません。')),
+  h('button','type','submit','button',L(
+   "이름을 다 적고 눌렀는데 접수가 안 돼요. 폼을 보내는 버튼의 종류는 무엇일까요?",
+   "The patient filled in a name and clicked Book. Which button type will send the form?",
+   "名前を入れて予約を押しても受け付けられません。フォームを送るボタンの種類は何でしょう？",
+   "患者填好姓名并点击预约后，表单还是没发出去。该用哪种按钮类型？",
+  ),L('submit은 폼을 제출합니다. button은 혼자 누를 수 있지만 폼 제출을 맡지 않아요.','submit sends the form. button can be clicked but does not submit it.','submitはフォームを送信します。buttonは押せても送信は担当しません。')),
  ],
  'market-filter':[
   j('filter.json','operator','>','>=',L('마지막 당근과 품절 우유를 구분할 비교 기호는 무엇일까요?','Which comparison separates the last carrot from the sold-out milk?','最後のニンジンと売り切れの牛乳を見分ける比較記号は？','哪种比较符号能区分最后一根胡萝卜和售罄的牛奶？'),L('>는 초과입니다. stock > 0이면 재고 0인 milk가 빠집니다.','> means greater than. stock > 0 excludes milk with no stock.','>はより大きいという意味。stock > 0なら在庫0のmilkを除けます。')),
   j('filter.json','requireFresh',true,false,L('사탕은 재고가 남았는데 왜 진열하면 안 될까요?','The candy is still in stock. What else should decide whether it goes on sale?','飴には在庫があります。売ってよいかは他に何で決まりますか？','糖果还有库存。还有什么条件会影响它能否出售？'),L('두 조건을 모두 만족해야 합니다. 재고가 있어도 신선하지 않은 candy는 빠져요.','Both conditions must hold. Candy is excluded even with stock because it is not fresh.','両方の条件が必要です。在庫があっても新鮮でないcandyは除きます。')),
  ],
  'school-sort':[
-  j('sort.json','direction','desc','asc',L('높은 점수부터: desc 또는 asc 중 하나를 입력하세요.','Highest scores first: enter desc or asc.','高い点数から並べます。descかascを入力しましょう。'),L('desc는 큰 값부터 줄어드는 순서입니다. 동점일 때는 기존 name 규칙을 씁니다.','desc orders large values first. The existing name rule breaks ties.','descは大きい値から減る順です。同点では既存のnameルールを使います。')),
+  j('sort.json','direction','desc','asc',L(
+   "미나가 가장 높은 점수를 받았는데 꼴찌로 떠요. 어느 방향으로 정렬해야 할까요?",
+   "Mina has the highest score but appears last. Which sorting direction would put her first?",
+   "ミナが最高得点なのに最下位です。どちらの向きに並べれば1位になりますか？",
+   "米娜的分数最高，却排在最后。按哪个方向排序，才能让她排在第一？",
+  ),L('desc는 큰 값부터 줄어드는 순서입니다. 동점일 때는 기존 name 규칙을 씁니다.','desc orders large values first. The existing name rule breaks ties.','descは大きい値から減る順です。同点では既存のnameルールを使います。')),
  ],
  'workshop-slots':[
   c('schedule.csv','id','B','start','10:00','09:45',L('앞 수업과 겹치지 않으려면 B를 언제 시작할까요?','When can class B start without overlapping the previous class?','前の授業と重ならないためにBはいつ始めますか？'),L('끝나는 시각과 시작하는 시각이 같으면 겹치지 않습니다. B는 10:00부터 11:00까지 60분이에요.','Matching an end and a start avoids overlap. B runs 60 minutes from 10:00 to 11:00.','終了と開始が同じなら重なりません。Bは10:00から11:00まで60分です。')),
  ],
  'delivery-fees':[
-  j('delivery.json','freeAt',20000,25000,L('무료 배달을 시작하는 주문 금액을 입력하세요.','Enter the order amount for free delivery.','無料配達になる注文額を入力しましょう。'),L('freeAt 이상인 주문은 배달비가 0입니다. 딱 20,000원도 포함해요.','Orders at or above freeAt cost zero for delivery, including exactly 20,000.','freeAt以上なら配達料は0です。ちょうど20,000も含みます。')),
-  j('delivery.json','maxKm',10,20,L('배달 가능한 마지막 거리를 km로 입력하세요.','Enter the maximum delivery distance in km.','配達できる最長距離をkmで入力しましょう。'),L('10km까지는 받고 11km는 거절합니다. 무료 주문도 거리 한도를 먼저 확인해요.','Accept through 10km and reject 11km. Check the distance cap even for free orders.','10kmまでは受け、11kmは断ります。無料注文も先に距離上限を確認します。')),
+  j('delivery.json','freeAt',20000,25000,L(
+   "배달 구역 안에서 배달비가 처음 사라지는 주문 금액은 얼마일까요?",
+   "Inside the delivery area, what is the smallest order that gets free delivery?",
+   "配達範囲内で、配達料が初めて無料になる注文金額はいくらですか？",
+   "在配送范围内，订单金额最低要达到多少才能免配送费？",
+  ),L('freeAt 이상인 주문은 배달비가 0입니다. 딱 20,000원도 포함해요.','Orders at or above freeAt cost zero for delivery, including exactly 20,000.','freeAt以上なら配達料は0です。ちょうど20,000も含みます。')),
+  j('delivery.json','maxKm',10,20,L(
+   "아무리 많이 주문해도 더 멀리 갈 수 없어요. 마지막으로 배달할 수 있는 집은 몇 km 떨어져 있나요?",
+   "A bigger order cannot extend the route. How many kilometres away is the furthest house you can serve?",
+   "注文金額が増えても配達範囲は広がりません。配達できる一番遠い家は何km先ですか？",
+   "再大的订单也不能扩大配送范围。最远能送到多少公里外的住户？",
+  ),L('10km까지는 받고 11km는 거절합니다. 무료 주문도 거리 한도를 먼저 확인해요.','Accept through 10km and reject 11km. Check the distance cap even for free orders.','10kmまでは受け、11kmは断ります。無料注文も先に距離上限を確認します。')),
  ],
  'museum-layout':[
   css('width','100%','960px',L('작은 화면과 넓은 화면에 모두 맞는 너비는 어떻게 정할까요?','How can the width adapt to both narrow and wide screens?','狭い画面と広い画面の両方に合う幅はどう指定しますか？'),L('%는 사용할 수 있는 화면 너비의 비율입니다. 작은 화면에서는 작은 너비가 됩니다.','% is a share of available screen width. A smaller screen produces a smaller width.','%は使える画面幅の割合です。小さい画面なら幅も小さくなります。')),
   css('box-sizing','border-box','content-box',L('안쪽 여백 때문에 전시가 화면 밖으로 밀리지 않게 하려면?','How can padding fit without pushing the gallery beyond the screen?','内側の余白で展示が画面からはみ出さないようにするには？'),L('border-box는 여백을 이미 정한 너비에 포함합니다. 여백 때문에 화면 밖으로 더 커지지 않아요.','border-box includes padding in the chosen width. Padding no longer adds extra overflow.','border-boxは余白を指定幅に含めます。余白で画面外に広がらなくなります。')),
  ],
  'bookstore-invoice':[
-  j('invoice.json','discountMin',15000,18000,L('할인을 시작할 금액을 입력하세요.','Enter the amount at which the discount starts.','割引を始める金額を入力しましょう。'),L('15,000원 이상이면 2,000원을 할인합니다. 할인액 자체는 이미 맞아요.','At 15,000 or more, subtract 2,000. The discount amount is already correct.','15,000以上なら2,000引きます。割引額自体は合っています。')),
-  j('invoice.json','discountBeforeTax',true,false,L('할인 후에 세금을 계산할까요? true 또는 false.','Calculate tax after the discount? true or false.','割引後に税を計算しますか？trueかfalse。'),L('할인을 먼저 빼야 실제로 낸 금액에 세금이 붙습니다. 계산 순서도 결과를 바꿔요.','Subtract the discount first so tax applies to the paid amount. Calculation order changes results.','先に割引を引くと、支払う額に税が付きます。計算の順序も結果を変えます。')),
+  j('invoice.json','discountMin',15000,18000,L(
+   "쿠폰을 쓸 수 있는 가장 작은 주문의 할인 전 상품값은 얼마일까요?",
+   "What is the smallest subtotal that qualifies, before the coupon is taken off?",
+   "クーポンを使える最小の注文で、割引前の商品代金はいくらでしょう？",
+   "刚好能用券的订单，优惠前商品总额是多少？",
+  ),L('15,000원 이상이면 2,000원을 할인합니다. 할인액 자체는 이미 맞아요.','At 15,000 or more, subtract 2,000. The discount amount is already correct.','15,000以上なら2,000引きます。割引額自体は合っています。')),
+  j('invoice.json','discountBeforeTax',true,false,L(
+   "쿠폰을 쓴 반에 세금이 200원 더 붙었어요. 세금을 계산하기 전에 쿠폰을 뺄까요?",
+   "The class paid 200 too much in tax. Should the coupon come off before tax is calculated?",
+   "クラスに税金が200ウォン多くかかりました。税金を計算する前にクーポンを引きますか？",
+   "班里被多收了 200 韩元税款。应该在算税之前先扣掉优惠券吗？",
+  ),L('할인을 먼저 빼야 실제로 낸 금액에 세금이 붙습니다. 계산 순서도 결과를 바꿔요.','Subtract the discount first so tax applies to the paid amount. Calculation order changes results.','先に割引を引くと、支払う額に税が付きます。計算の順序も結果を変えます。')),
  ],
  'community-api':[
   j('routes.json','read.path','/api/events','/events',L('행사 목록 화면은 어느 주소로 요청하고 있나요?','Which address does the event list request?','行事一覧の画面はどのアドレスに要求していますか？'),L('클라이언트가 요청하는 주소와 서버 설정의 주소가 같아야 목록을 찾을 수 있어요.','The requested address must match the server setting to find the list.','要求するアドレスとサーバー設定が同じなら一覧が見つかります。')),
@@ -103,6 +133,12 @@ function readOrWrite(source:string,step:CareerLearningStep,value?:Value):{value:
 
 export function careerLearningSteps(id:string):CareerLearningStep[]{return CAREER_LEARNING[id]??[];}
 export function learningFormatHint(step:CareerLearningStep,act:number):Localized {
+ if(step.file==='sort.json'&&step.id==='direction')return L(
+  'asc는 낮은 점수부터, desc는 높은 점수부터 보여 줘요. 동점 규칙은 그대로 두세요.',
+  'asc puts low scores first. desc puts high scores first. Keep the tie rule as it is.',
+  'asc は点数の低い順、desc は高い順です。同点のルールはそのままにします。',
+  'asc 按分数从低到高排列，desc 从高到低。保留原来的同分规则。',
+ );
  if(step.target.kind==='css'&&step.target.property==='width')return L('너비 값만 입력해요. px는 고정 길이이고 %는 화면에 맞춰 바뀌어요. 절반은 50%예요.','Enter only the width. Pixels stay fixed. Percentages follow the screen. Half is 50%.','幅の値だけを書きます。px は固定で、% は画面幅とともに変わります。半分なら 50% です。','只填宽度值。px 表示固定宽度，% 会随屏幕变化。一半是 50%。');
  if(step.target.kind==='css')return L('box-sizing 값만 입력해요. content-box와 border-box 중 어느 쪽이 여백을 포함하는지 비교해 보세요.','Enter only the box-sizing value. Compare content-box and border-box to see which includes padding.','box-sizing の値だけを書きます。content-box と border-box のどちらが内側の余白を含むか、比べてみましょう。','只填 box-sizing 的值。比较 content-box 和 border-box，看看哪个会把内边距算在宽度内。');
  if(step.addressRule==='trim')return L('email에는 매번 다른 주소가 들어와요. 문자열의 trim()은 양끝의 공백만 지워요. 메서드는 변수 뒤에 점을 찍어 호출합니다.','email holds a different address each time. The string method trim() removes surrounding spaces. Call a method after the variable with a dot.','email には毎回別のアドレスが入ります。文字列の trim() は前後の空白を取り除きます。メソッドは変数の後にドットを付けて呼びます。','email 每次代表不同的地址。字符串方法 trim() 会去掉两端的空格。用点号在变量后调用方法。');
@@ -112,7 +148,7 @@ export function learningFormatHint(step:CareerLearningStep,act:number):Localized
  if(act===3)return L('입력란에 표시된 키와 콜론 뒤에 값을 써요. 글자는 큰따옴표로 감싸고 숫자와 true 또는 false는 그대로 써요.','Use the key shown in the field, a colon, then your value. Quote text. Leave numbers and true or false unquoted.','欄にあるキーとコロンの後に値を書きます。文字列は二重引用符で囲み、数値とtrue・falseはそのまま書きます。','输入框内显示的键名后写冒号和值。文本用双引号，数字和 true、false 不加引号。');
  if(Array.isArray(step.correct))return L('대괄호 안에 요일 약자를 큰따옴표로 써요. 예를 들어 수요일은 ["wed"]예요.','Put quoted weekday codes in brackets. For example, Wednesday is ["wed"].','角括弧に曜日の略称を二重引用符で書きます。例：水曜は ["wed"] です。','把星期的英文缩写用双引号括起来，放在方括号里。例如星期三写作 ["wed"]。');
  if(typeof step.correct==='boolean')return L('이 규칙을 켜려면 true, 끄려면 false예요. 손님 사례 하나가 어떻게 달라질지 예상해 보세요.','Use true to turn the rule on or false to turn it off. Predict what will change for one customer.','規則を使うならtrue、使わないならfalseです。1人のお客さんの結果を予想しましょう。','true 开启规则，false 关闭规则。先预测一位客户会看到什么变化。');
- if(typeof step.correct==='number')return L('단위와 쉼표를 빼고 숫자를 써요. 결과 표에서 한 사례를 골라 손으로 계산한 값과 비교해 보세요.','Write a number without units or commas. Pick a case in the results and compare it with your own calculation.','単位と桁区切りを除いて数字を書きます。結果を1件選び、自分の計算と比べましょう。','输入不带单位和逗号的数字。在结果里选一个例子，和自己的计算比较。');
+ if(typeof step.correct==='number')return L('쉼표와 단위를 빼고 숫자만 써요. 직접 계산한 값과 비교해 보세요.','Use digits only. Compare the result with your own calculation.','単位と桁区切りを除いて数字を書きます。結果を1件選び、自分の計算と比べましょう。','输入不带单位和逗号的数字。在结果里选一个例子，和自己的计算比较。');
  return L('파일을 펼쳐 현재 표기를 확인하세요. 바꾸려는 값만 입력한 뒤 요청과 결과를 비교해 보세요.','Open the files to see the current notation. Enter just the value you want to change, then compare the result with the request.','ファイルを開いて現在の表記を確認し、変えたい値だけを入力して結果と依頼を比べましょう。','展开文件查看当前写法，只输入想修改的值，再将结果与客户的要求比较。');
 }
 export function learningInput(step:CareerLearningStep,value:Value,act:number):string{if(step.addressRule)return value===true?(step.addressRule==='trim'?'email.trim()':'email.toLowerCase()'):'email';if(act===3){if(step.expression)return value===step.correct?step.expression.correct:step.expression.wrong;if(step.target.kind==='json')return JSON.stringify(step.target.path.at(-1))+': '+JSON.stringify(value);if(step.target.kind==='css')return step.target.property+': '+String(value)+';';}return typeof value==='string'?value:JSON.stringify(value);}

@@ -14,8 +14,14 @@ export function careerDayLabel(day:number,lang:Lang):string {
 function lines(raw:string):string[]|null {
  try{const value:unknown=JSON.parse(raw);return Array.isArray(value)&&value.every(item=>typeof item==='string')?value:null;}catch{return null;}
 }
+/** Keep outer whitespace visible on both the mail desk and its test receipt. */
+export function visibleAddress(address:string):string{
+ return address.trim()?address.replace(/^\s+|\s+$/g,spaces=>'␣'.repeat(spaces.length)):'∅';
+}
+
 /** Display-only wording for evaluator strings. Pass/fail always compares the raw strings, never this text. */
 export function careerDisplayValue(raw:string,lang:Lang,expected?:string):string {
+ if((expected==='luna@example.test'||expected==='jun@example.test')&&raw.trim().toLowerCase()===expected)return visibleAddress(raw);
  const report=formatCheckValue(raw,lang,expected);
  if(report!==undefined)return report;
  const stamp=STAMP.exec(raw);
@@ -41,6 +47,9 @@ const customerLabels=new Map<string,Localized>([
  ['candy on display',localizedCopy('사탕','Candy','キャンディ','糖果')],
  ['bread money received',localizedCopy('빵집 매출','Bakery sales','パン屋の売上','面包店销售额')],
  ['craft money received',localizedCopy('공방 매출','Craft sales','工房の売上','手工坊销售额')],
+ // Name the two receipts without grading the coupon policy in the picker.
+ ['Invoice at 15,000 boundary',localizedCopy('15,000원 주문 청구액','Bill for a 15,000 order','15,000ウォンの注文の請求額','15,000 韩元订单的应付金额')],
+ ['No discount at 14,999',localizedCopy('14,999원 주문 할인액','Discount on a 14,999 order','14,999ウォンの注文の割引額','14,999 韩元订单的优惠金额')],
  ['Keep today copy',localizedCopy('오늘 사본','Today’s copy','今日のコピー','今天的备份')],
  ['Keep seven-day copy',localizedCopy('7일 전 사본','7-day-old copy','7日前のコピー','7天前的备份')],
  ['Keep eight-day copy',localizedCopy('8일 전 사본','8-day-old copy','8日前のコピー','8天前的备份')],

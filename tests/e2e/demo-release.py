@@ -23,6 +23,7 @@ with sync_playwright() as pw:
    page=context.new_page()
    page.goto(base+query,wait_until='domcontentloaded')
    title=page.locator('.pc-title-screen')
+   expect(page.locator('html')).to_have_attribute('lang',lang)
    expect(title).to_have_attribute('lang',lang)
    expect(title).to_have_attribute('aria-busy','true')
    headline,start,preparing={
@@ -39,7 +40,7 @@ with sync_playwright() as pw:
    preview='/about' if lang=='ko' else '/about/'+lang
    assert page.get_by_test_id('title-trailer').get_attribute('href')==preview+'#trailer-title'
    assert '?l='+store+'&' in page.get_by_test_id('title-steam').get_attribute('href')
-   reports.append({'firstPaint':lang,'browser':device,'url':query,'controlsWaiting':True,'linksLocalized':True})
+   reports.append({'firstPaint':lang,'documentLanguage':lang,'browser':device,'url':query,'controlsWaiting':True,'linksLocalized':True})
    context.close()
   # A supported device language wins, even when traveling. Only unsupported
   # locales fall back to regional hints. A manual choice wins on the next visit.
@@ -159,6 +160,7 @@ with sync_playwright() as pw:
   for path,lang in [('/about','ko'),('/about/en','en'),('/about/ja','ja'),('/about/zh','zh')]:
    page=browser.new_page(viewport={'width':1280,'height':720})
    page.goto(base+path,wait_until='networkidle')
+   expect(page.locator('html')).to_have_attribute('lang',lang)
    cases=page.locator('#requests ol > li')
    assert cases.count()==4
    assert 'pricing.json' in cases.nth(3).inner_text()

@@ -1,7 +1,7 @@
 'use client';
 import {localizedCopy} from '@/lib/game/zh';
 import {useDeferredValue,useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref} from 'react';
-import {Check,Coffee,ArrowRight,Code2,Plus,Minus,TerminalSquare,ChevronDown,ChevronUp} from 'lucide-react';
+import {Check,Coffee,ArrowRight,ArrowLeft,Code2,Plus,Minus,TerminalSquare,ChevronDown,ChevronUp,Smartphone,ReceiptText,CookingPot} from 'lucide-react';
 import {useLanguage,t} from '@/lib/game/i18n';
 import {act,projectFiles,calculateTotal,missionStarter} from '@/lib/game/engine';
 import {cafeService} from '@/lib/game/cafe-backend';
@@ -150,6 +150,11 @@ export function CafeCoach(props:GameProps){
  const latestFailedCheck=failures.length?state.tests:null;
  const report=useRef<HTMLUListElement>(null);
  const sourceEditor=useRef<CafeSourceHandle>(null);
+ const backToCode=useRef<HTMLButtonElement>(null);
+ const viewCustomer=()=>{
+  backToCode.current?.focus({preventScroll:true});
+  backToCode.current?.scrollIntoView({block:'start',inline:'nearest'});
+ };
  const jumpStage=useRef<CoachStage|null>(null);
  const checked=state.mission===0?currentMissionChecks(state)?.checks:undefined;
  const phoneOK=checked?.[1]?.passed??facts.size,desktopOK=checked?.[2]?.passed??facts.size;
@@ -307,6 +312,9 @@ export function CafeCoach(props:GameProps){
   />:<div className="coach-layout">
    {menuRepair&&failureReport}
    {stage==='prepare'?<section className="coach-play coach-shell" data-testid="coach-terminal" aria-label={tr('내 PC 터미널','Your PC terminal','自分のPCのターミナル')}><header><TerminalSquare size={16}/><strong>{tr('내 PC 터미널','YOUR PC TERMINAL','自分のPCのターミナル')}</strong><span>{tr('직접 입력 · Enter로 실행','Type it · Enter to run','自分で入力 · Enterで実行')}</span></header>{shell}</section>:<section className="coach-play"><div className="coach-character"><CharacterPortrait name={state.mission===0?'지우':'민서'}/><p data-testid="coach-request" role="status">{state.mission===0?jiwooRequest(facts)[lang]:state.mission===1?checkoutRequest??(facts.rule?tr('계산은 이제 맞아요. 손님의 주문과 파일 검사로 확인하고 지우에게 전달해 주세요.','The calculation is correct now. Verify it with customer orders and file checks, then send it to Jiwoo.','計算はもう合っています。お客さんの注文とファイル検査で確かめ、ジウに届けましょう。'):tr('세 잔 주문이에요. 한 잔 4,500원이라 정상 합계는 13,500원인데 계산대는 다르게 보여요.','Three cups at 4,500 each should cost 13,500. Your checkout shows something else.','3杯の注文です。1杯4,500なので正しい合計は13,500。でもレジの表示が違います。')):facts.route&&facts.keep?tr('주소와 주문 보관 설정이 맞아요. 실제 메뉴와 주문 요청으로 확인한 뒤 전달해 주세요.','The address and order storage settings match. Verify the menu and order requests, then deliver.','アドレスと注文保存設定は合っています。実際のメニューと注文で確かめて提出しましょう。'):tr('메뉴가 손님에게 가고, 주문은 카페에 남아야 해요. 길과 주문함을 하나씩 고쳐 봐요.','The menu needs to reach the customer, and orders need to stay at the cafe. Fix one at a time.','メニューはお客さんへ、注文はお店へ。道と注文箱を1つずつ直しましょう。')}</p></div>
+   {repair&&<button ref={backToCode} type="button" className="coach-preview-jump" data-testid="coach-back-to-code" onClick={()=>sourceEditor.current?.resume()}>
+    <ArrowLeft size={15} aria-hidden="true"/>{tr('코드로 돌아가기','Back to code','コードに戻る','返回代码')}
+   </button>}
    {state.mission===0?<CafePhone width={stage==='size'?phoneWidth:360} onWidth={setPhoneWidth} focusMenu={stage==='size'} files={phoneFiles} draft={!!livePhone} onCompare={chooseSaved}/>
     :stage==='rule'?<CounterTrial source={previewDraft??fs['app.js']??''} replay={replay} onReturn={()=>setReplay(null)} onCheckDraft={dirty&&!testing&&previewDraft===edit?.draft?checkOrderDraft:undefined}/>
     :state.mission===1?<div className="coach-receipt"><Coffee size={30}/><small>{tr('카페 계산대','CAFE CHECKOUT','カフェのレジ')}</small><h2>{reviewingCustomers?tr('내가 건넨 첫 주문','Your first served order','渡した最初の注文','你完成的第一单'):stage==='serve'&&customer?tr(`손님 ${state.gameplay.servedCustomers+1}: ${customer.quantity}잔 부탁해요.`,`Customer ${state.gameplay.servedCustomers+1}: ${customer.quantity} cups, please.`,`お客さん${state.gameplay.servedCustomers+1}：${customer.quantity}杯ください。`,`顾客${state.gameplay.servedCustomers+1}：请给我${customer.quantity}杯。`):tr('커피 세 잔 주세요.','Three coffees, please.','コーヒーを3杯ください。')}</h2><p>{receipt.price.toLocaleString()} × {receipt.prepared}</p><span data-testid="coach-order-target">{tr('주문서 목표 금액','Order target total','注文の目標金額')}: {receipt.total.toLocaleString()}</span><strong data-testid="coach-total">{total===null?'—':total.toLocaleString()}</strong><span>{tr('현재 파일로 계산한 합계','Total calculated by your current file','現在のファイルで計算した合計')}</span>{((stage==='serve'&&!reviewingCustomers)||stage==='inspect')&&<div className="coach-counter"><button aria-label={tr('한 잔 빼기','Remove one cup','1杯減らす')} onClick={()=>{setQuantity(q=>Math.max(0,q-1));setError('');}}><Minus/></button><b>{quantity}</b><button aria-label={tr('한 잔 더하기','Add one cup','1杯増やす')} data-testid="coach-add-cup" onClick={()=>{setQuantity(q=>Math.min(9,q+1));setError('');}}><Plus/></button></div>}</div>:<CafeKitchen
@@ -325,7 +333,7 @@ export function CafeCoach(props:GameProps){
    {repair&&<>
     {retryMessage}
     {!menuRepair&&failureReport}
-    <CafeSourceEditor repairRef={sourceEditor} comparing={comparing} phoneWidth={phoneWidth} starter={missionStarter(state,repair.file)} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={()=>{setPhoneWidth(360);setReplay(null);onTest();}} testing={testing}/></>}
+    <CafeSourceEditor repairRef={sourceEditor} onViewCustomer={viewCustomer} comparing={comparing} phoneWidth={phoneWidth} starter={missionStarter(state,repair.file)} html={fs['index.html']} key={stage} stage={stage} file={repair.file} source={fs[repair.file]??''} hints={repair.hints} onPreview={draft=>setEdit({stage,source:fs[repair.file],draft})} onSave={saveRepair} onTest={()=>{setPhoneWidth(360);setReplay(null);onTest();}} testing={testing}/></>}
    {stage==='serve'&&customer&&(reviewingCustomers?<section className="coach-customer-review" data-testid="coach-customer-review">
     <h2 ref={customerReview} tabIndex={-1}>{tr('다른 주문에도 맞을까요?','Does it work for other orders?','別の注文でも合うかな？','其他订单也算对了吗？')}</h2>
     <p>{tr('저장한 계산 규칙으로 나온 영수증이에요. 메뉴와 잔 수가 바뀌어도 금액이 맞는지 보세요.','These receipts use your saved rule. See whether the total stays correct when the drink and cup count change.','保存したルールで計算したレシートです。飲み物や杯数が変わっても金額が合うか見てみましょう。','这些小票由你保存的规则计算得出。看看饮品和杯数变化后，金额是否仍然正确。')}</p>
@@ -354,8 +362,12 @@ export function CafeCoach(props:GameProps){
  </article>;
 }
 
-type CafeSourceHandle={locate:()=>void;viewLine:(line:number,code:string)=>void};
-function CafeSourceEditor({repairRef,comparing,phoneWidth,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{repairRef:Ref<CafeSourceHandle>;comparing:boolean;phoneWidth:CafePhoneWidth;starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:CoachRepair['hints'];onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean}){
+type CafeSourceHandle={locate:()=>void;resume:()=>void;viewLine:(line:number,code:string)=>void};
+function CafeSourceEditor({repairRef,onViewCustomer,comparing,phoneWidth,starter,html,stage,file,source,hints,onPreview,onSave,onTest,testing}:{
+ repairRef:Ref<CafeSourceHandle>;onViewCustomer:()=>void;comparing:boolean;phoneWidth:CafePhoneWidth;
+ starter:string|undefined;html:string;stage:CoachStage;file:string;source:string;hints:CoachRepair['hints'];
+ onPreview:(draft:string)=>void;onSave:(source:string)=>void;onTest:()=>void;testing:boolean;
+}){
  const lang=useLanguage(),tr=(ko:string,en:string,ja:string,zh?:string)=>localizedCopy(ko,en,ja,zh)[lang];
  const [draft,setDraft]=useState(source),[hintLevel,setHintLevel]=useState(0),[draftBase,setDraftBase]=useState(source);
  const smart=useCodeControls(),lines=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null);
@@ -403,7 +415,16 @@ function CafeSourceEditor({repairRef,comparing,phoneWidth,starter,html,stage,fil
   smart.ref.current?.select(start,start+code.length);
   surface.current?.scrollIntoView({block:'nearest',inline:'nearest'});
  };
- useImperativeHandle(repairRef,()=>({locate,viewLine}));
+ // The draft stays mounted while visiting the result. Don't call locate here:
+ // it selects the suggested repair and would replace the player's selection.
+ const resume=()=>{
+  surface.current?.querySelector('textarea')?.focus({preventScroll:true});
+  surface.current?.scrollIntoView({block:'end',inline:'nearest'});
+ };
+ useImperativeHandle(repairRef,()=>({locate,viewLine,resume}));
+ const [ResultIcon,resultLabel]=stage==='rule'?[ReceiptText,tr('영수증 보기','Receipt','レシートを見る','查看小票')] as const
+  :stage==='route'||stage==='keep'?[CookingPot,tr('주방 보기','Kitchen','厨房を見る','查看后厨')] as const
+  :[Smartphone,tr('손님 화면','Customer phone','お客さんの画面','顾客手机')] as const;
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Accept a saved or externally changed source only when no local draft would be lost.
  useEffect(()=>{if(draft===draftBase||draft===source){setDraft(source);setDraftBase(source);}},[source,draft,draftBase]);
  return <section className="coach-source-editor" data-testid="coach-source-editor" aria-label={tr('직접 고치는 코드','Source to repair','自分で直すコード')}>
@@ -414,6 +435,9 @@ function CafeSourceEditor({repairRef,comparing,phoneWidth,starter,html,stage,fil
   <div className="coach-source-actions">
    <button className="primary-button" data-testid="coach-apply" aria-keyshortcuts="Control+s Meta+s" disabled={!dirty||testing} onClick={save}>{comparing?tr('초안 저장','Save draft','下書きを保存','保存草稿'):tr('저장','Save','保存','保存')} <kbd>Ctrl S</kbd></button>
    <button className="outline-button" data-testid="coach-source-test" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={dirty||testing} onClick={check}>{testing?tr('확인 중…','Checking…','確認中…','正在检查…'):tr('결과 검사','Check result','結果を検査','检查结果')} <kbd>Ctrl ↵</kbd></button>
+   <button type="button" className="coach-preview-jump" data-testid="coach-view-result" onClick={onViewCustomer}>
+    <ResultIcon size={15} aria-hidden="true"/>{resultLabel}
+   </button>
   <button className="coach-text-button" data-testid="coach-hint-toggle" aria-expanded={hintLevel>0} onClick={()=>setHintLevel(hintLevel?0:1)}>{hintLevel?tr('도움말 닫기','Hide the hint','ヒントを閉じる'):tr('도움말 보기','Show a hint','ヒントを見る')}</button>
   </div>
   {saveReminder&&dirty&&<p role="status" data-testid="coach-save-reminder">{tr('아직 초안이에요. Ctrl+S로 저장한 뒤 다시 검사하세요.','This is a draft. Save with Ctrl+S before checking.','まだ下書きです。Ctrl+Sで保存してから検査しましょう。','当前为草稿。请按 Ctrl+S 保存后再检查。')}</p>}

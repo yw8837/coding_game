@@ -18,6 +18,12 @@ This document describes the release branch. Confirm live availability against St
 
 ### Contract screens and error recovery
 
+The guided editor looks up evidence by client and step in `career-step-clues.ts`. One or two public customer cases show the current result of the saved files. They are labeled separately from the requested result and never include hidden checks. Syntax help stays separate. Opening a clue scrolls its observation into view. Closing it returns keyboard focus to the draft. Neither action edits the file or grants progress. A successful edit reveals the explanation for that step. The bakery quotes eight rolls and two singles. The bookshop labels identify two receipts without disclosing which one qualifies for the coupon. The contacts job shows leading and trailing spaces as `␣`. A clean duplicate cannot mask an untrimmed or uppercase address in either the settings or JavaScript path.
+
+In the stacked café layout, the result shortcut moves to the phone, receipt or kitchen. Returning focuses the existing editor without selecting a suggested replacement. Tests cover unsaved changes, the selection range, saved results and the absence of an extra reward. Side-by-side layouts keep both views visible without the extra buttons.
+
+On the web, the first title and the root document use the same language for each request. An explicit supported language in the first `lang` query value takes precedence over the browser language. The four introduction pages use their route language. Saved player preferences apply after the game loads.
+
 The museum uses the same CSS reader for the editor, customer screen and delivery. The supported gallery has a single `.gallery` rule. Its width can use pixels, a percentage or the smaller of two lengths with `min()`. The optional cap can use pixels, a percentage or `none`. The file supplies the padding and box model. Only active declarations count. The gallery must occupy the available width up to 900px, including 16px on each side. Phone, tablet and desktop cases use 320, 768 and 1200px. A separate slider previews every integer width in that range without changing the selected case, the proof or the save.
 
 The clinic reads one label, text input and button in a single form as data. It checks the actual label reference, name field, required state and submit behavior. It never mounts player markup in the game. Only the current proof counts for delivery.
