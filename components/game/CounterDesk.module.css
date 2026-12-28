@@ -114,7 +114,72 @@
 .actions { margin-top: 10px; }
 .actions button + button { margin-left: auto; }
 .desk .actions button:disabled { color: var(--mint); opacity: 1; background: transparent; border-color: transparent; }
+.desk .actions [data-testid="counter-reports-open"], .desk .proof > button {
+ color: #112b25; background: var(--mint); border-color: var(--mint); font-weight: 700;
+}
+.desk .actions [data-testid="counter-reports-open"]:hover, .desk .proof > button:hover { background: #cbf6d4; }
+.reports { overflow-wrap: anywhere; }
+.message, .suspect, .yourRule, .verdict, .stamp {
+ display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap;
+}
+.message {
+ align-items: flex-start; flex-wrap: nowrap; margin-block: 12px 6px; gap: 8px;
+ color: #fff0cf; font-size: 16px; line-height: 1.5;
+}
+.message svg { margin-top: 2px; flex: none; color: #ffca79; }
+.suspect, .yourRule { font-size: 13px; color: #d2e1da; min-width: 0; }
+.suspect code, .yourRule code { font: 600 14px/1.5 var(--mono); color: #ffda9b; white-space: pre-wrap; }
+.yourRule { margin-top: 3px; }
+.yourRule code { color: var(--mint); }
+.desk .slip {
+ align-items: flex-start; flex-direction: column; gap: 1px;
+ min-width: 0; padding: 6px 10px 8px; background: var(--paper); color: #453322;
+ border: none; border-bottom: 3px dashed #bf9968; font-variant-numeric: tabular-nums;
+ text-align: left; overflow-wrap: anywhere;
+}
+.desk .slip b { font-size: 16px; }
+.desk .slip span { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.desk .slip:enabled:hover { background: #fff9ec; }
+.desk .slip[aria-pressed="true"] { background: var(--mint); color: #112b25; border-color: #3b8971; }
+.desk .slip:disabled { opacity: .86; }
+.desk .slip[aria-pressed="true"]:disabled { opacity: 1; }
+.tariff { margin-top: 6px; font-size: 13px; color: #d2e1da; }
+.reports .input label { flex-wrap: wrap; font-weight: 600; }
+.reports .input input {
+ padding: 5px; min-width: 58px; width: 70px; flex: 1 1 64px; max-width: 136px; min-height: 38px;
+ text-align: center; border-radius: 4px; background: #061713; color: #f3ffec;
+ border: 1px solid #739589; font: 600 16px/1.4 var(--mono); caret-color: var(--mint);
+}
+.reports .input input:focus-visible { outline: 2px solid #ffdc9b; outline-offset: 2px; }
+.proof { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; scroll-margin: 7px; }
+.proof:not(:empty) { color: #ffda9b; padding: 8px 10px; background: #162f2c; border-left: 3px solid currentColor; }
+.proof[data-status="found"] { color: var(--mint); background: #18382f; }
+.proof > button { margin-left: auto; }
+.math, .verdict { width: 100%; font-variant-numeric: tabular-nums; }
+.math { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; color: var(--paper); font-size: 14px; }
+.math .pack { margin: 0; padding: 0; }
+.verdict { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 10px; color: #ecf6f0; }
+.verdict b { font-weight: 750; text-align: right; }
+.verdict code { color: #ffda9b; font: 600 14px/1.4 var(--mono); white-space: pre-wrap; }
+.verdict code:last-of-type { color: var(--mint); }
+.stamp { gap: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+ .stamp { animation: certify .25s cubic-bezier(.2,.9,.3,1.2) both; }
+ .proof .verdict { animation: stamp .18s ease-out both; }
+}
+@keyframes certify { from { transform: scale(1.12) rotate(-3deg); opacity: .2; } to { transform: none; opacity: 1; } }
 @container counter (max-width: 405px) {
+ .desk .slip { font-size: 12px; padding: 5px; }
+ .desk .slip b { font-size: 13px; }
+ .message { font-size: 14px; }
+ .reports .input label { flex-basis: 100%; }
+ .verdict { gap: 4px; font-size: 13px; }
+ .verdict code { font-size: 13px; }
+ .reports .tickets { grid-template-columns: 1fr; gap: 5px; }
+ .reports .tickets .slip { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding-inline: 8px; }
+ .reports .slip span { width: auto; }
+ .reports .slip span:first-child { min-width: 43px; }
+ .reports .slip span:last-child { margin-left: auto; }
  .top { font-size: 15px; }
  .top strong { width: 100%; }
  .desk .response { gap: 6px; flex-wrap: wrap; }

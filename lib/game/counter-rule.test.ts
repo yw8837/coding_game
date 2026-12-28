@@ -5,6 +5,7 @@ import {exampleSolution} from './career-evaluation.ts';
 import {cafeReturns} from './neighborhood-followthrough.ts';
 import {counterRuleLimit,previewCounter,runCounter,type CounterJob,type CounterMode} from './counter-rule.ts';
 import {readSave} from './save.ts';
+import {counterReport,reportCount,reportsPerShift,tryCounterReport} from './counter-reports.ts';
 
 function counter(id:CounterJob,js?:string){
  let s=createGame();
@@ -105,6 +106,68 @@ test('a counter must classify smaller options too and rejects empty, non-boolean
  assert.equal(runCounter(work,'regular','fee === 0').problem,'name');
  assert.equal(runCounter({...work,files:{}},'regular','total <= budget').problem,'delivery');
  assert.equal(runCounter(work,'other' as CounterMode,'total <= budget').passed,false);
+});
+
+test('report shifts reproduce six different bugs with real bakery and book club tickets and multiple solutions',()=>{
+ assert.equal(reportCount,2*reportsPerShift);
+ for(const id of ['bakery-price','library-loans'] as const){
+  const {s,work}=counter(id);
+  const before=JSON.stringify({s,work});
+  const rolls=id==='bakery-price';
+  const source=rolls?'budget - fee >= total':'party <= 3 - (reserved + taken)';
+  const played=runCounter(work,'special',source);
+  assert.ok(played.passed);
+  const bugs=new Set<string>();
+  const winningByPosition=new Map<string,number>();
+  for(let index=0;index<reportCount;index++){
+   const report=counterReport(id,index);
+   assert.ok(report);
+   bugs.add(report.id);
+   const reproductions=new Set<number>();
+   const misses=runCounter(work,'special',report.suspect);
+   assert.equal(misses.problem,null);
+   assert.equal(misses.passed,false);
+   for(const {number,request} of report.tickets){
+    assert.deepEqual(request,played.orders[number-1].request);
+    let differs=false;
+    for(let amount=1;amount<=(rolls?8:4);amount++){
+     const result=tryCounterReport(work,source,index,number,amount);
+     assert.ok(result);
+     assert.equal(result.sample.amount,amount);
+     assert.equal(result.mine,amount<=played.orders[number-1].amount);
+     assert.equal(result.found,result.mine!==result.suspect);
+     if(result.found){
+      reproductions.add(number);
+      differs=true;
+      const slot=report.tickets.findIndex(item=>item.number===number)+':'+amount;
+      winningByPosition.set(slot,(winningByPosition.get(slot)??0)+1);
+     }
+    }
+    assert.equal(differs,!!misses.orders[number-1].miss);
+   }
+   assert.ok(reproductions.size>=2,id+' '+report.id);
+  }
+  assert.equal(bugs.size,reportCount);
+  // Repeating a single position and quantity must fail on at least four reports.
+  assert.ok(Math.max(...winningByPosition.values())<=2);
+  assert.equal(JSON.stringify({s,work}),before);
+ }
+});
+
+test('a counter report cannot be completed with a blank, out-of-range or mismatched order',()=>{
+ const {work}=counter('bakery-price','function solve(input){return Math.floor(input.quantity / 6) * 10000 + input.quantity % 6 * 1800;}');
+ const rule='total + fee <= budget';
+ for(const [round,number,amount] of [[-1,2,6],[reportCount,2,6],[.1,2,6],[0,3,7],[0,999,1],[0,2,0],[0,2,-1],[0,2,9],[0,2,NaN],[0,2,1.5]]){
+  assert.equal(tryCounterReport(work,rule,round,number,amount),null);
+ }
+ for(const source of ['','notAName','false','total + fee','total + fee < budget']){
+  assert.equal(tryCounterReport(work,source,0,2,6),null);
+ }
+ const normal=tryCounterReport(work,rule,0,2,5);
+ assert.equal(normal?.found,false);
+ const boundary=tryCounterReport(work,rule,0,2,6);
+ assert.deepEqual(boundary,{sample:{amount:6,request:{kind:'rolls',budget:10500,fee:500},total:10000},mine:true,suspect:false,found:true});
+ assert.equal(tryCounterReport({...work,files:{}},rule,0,2,6),null);
 });
 
 test('preview uses the selected tray, not the previous sale, and never passes a whole queue',()=>{

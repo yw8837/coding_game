@@ -9,6 +9,7 @@ import {
 } from '@/lib/game/counter-rule';
 import type {DeliveredWork} from '@/lib/game/neighborhood-followthrough';
 import {playGameFeedback} from './useGameFeedback';
+import {CounterReports} from './CounterReports';
 import styles from './CounterDesk.module.css';
 
 type Translate=(ko:string,en:string,ja:string,zh:string)=>string;
@@ -119,6 +120,14 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
  const [drafts,setDrafts]=useState<CounterDrafts>(()=>({...saved,...initial}));
  const [run,setRun]=useState<CounterRun|null>(null),[hint,setHint]=useState(false);
  const [selected,selectTicket]=useState(0);
+ const [reporting,setReporting]=useState(false);
+ const reportButton=useRef<HTMLButtonElement>(null),fromReports=useRef(false);
+ useLayoutEffect(()=>{
+  if(!reporting&&fromReports.current){
+   fromReports.current=false;
+   reportButton.current?.focus();
+  }
+ },[reporting]);
  const [retry,setRetry]=useState<ManualReceipt>();
  const first=selected-selected%batchSize;
  const field=useRef<HTMLTextAreaElement>(null),notice=useRef<HTMLDivElement>(null);
@@ -174,6 +183,8 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
   [['total',tr('빵값','Roll cost','パン代','面包总价'),example?.total?won(example.total):''],['budget',tr('예산','To spend','予算','预算'),sample?.kind==='rolls'?won(sample.budget):''],['fee',tr('포장비','Gift wrap','包装料','包装费'),sample?.kind==='rolls'?won(sample.fee):'']]:
   [['taken',tr('착석','Seated','着席','已坐'),sample?.kind==='seats'?String(sample.taken):''],['party',tr('추가 인원','New group','追加人数','新增人数'),example?String(example.amount):''],['reserved',tr('예약석','Held seats','予約席','预留座位'),sample?.kind==='seats'?String(sample.reserved):'']];
  const nextLabel=bakery?tr('선물 포장','Gift wrap','ギフト包装','礼品包装'):tr('예약석','Reserved seats','予約席','预留座位');
+ if(reporting&&special&&run?.passed)return <CounterReports work={work} id={id} source={text} tr={tr}
+  onBack={()=>{fromReports.current=true;setReporting(false);}}/>;
  return <article className={styles.desk} data-testid="counter-desk" data-mode={mode}>
   <div className={styles.top}>
    <button type="button" data-testid="counter-back" onClick={()=>onBack(drafts)}><ArrowLeft size={15}/>{tr('직접 응대','Manual orders','手動に戻る','手动接待')}</button>
@@ -252,7 +263,10 @@ export function CounterDesk({id,work,last,saved,drafts:initial,onBack,onStore}:P
    <button type="button" data-testid="counter-save" disabled={kept} onClick={()=>onStore({type:'career-counter-rule',id,mode,source:text})}>
     <BookmarkCheck size={16}/>{kept?tr('보관됨','Saved','保存済み','已保存'):tr('조건 보관','Save rule','条件を保存','保存条件')}
    </button>
-   {!special&&<button type="button" data-testid="counter-upgrade" onClick={()=>switchMode('special')}>{nextLabel}<ArrowRight size={15}/></button>}
+   {!special?<button type="button" data-testid="counter-upgrade" onClick={()=>switchMode('special')}>{nextLabel}<ArrowRight size={15}/></button>:
+    <button type="button" ref={reportButton} data-testid="counter-reports-open" onClick={()=>setReporting(true)}>
+     {tr('손님 제보 3건 조사','Investigate 3 reports','お客さんの声を3件調査','调查 3 条顾客反馈')}<ArrowRight size={15}/>
+    </button>}
   </div>}
   </div>
  </article>;

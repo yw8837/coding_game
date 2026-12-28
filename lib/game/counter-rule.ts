@@ -45,7 +45,8 @@ export function isCounterJob(id:string):id is CounterJob{
  return counterJobs.some(item=>item===id);
 }
 
-function quote(work:DeliveredWork,request:CounterRequest,amount:number){
+export function quoteCounter(work:DeliveredWork,request:CounterRequest,amount:number){
+ if(!isCounterJob(work.job.id)||(work.job.id==='bakery-price')!==(request.kind==='rolls'))return null;
  if(request.kind==='rolls'){
   const sale=tryShop({id:'bakery-price',input:{quantity:amount}},work.files);
   if(!sale?.passed||typeof sale.actual!=='number')return null;
@@ -103,7 +104,7 @@ export function runCounter(work:DeliveredWork,mode:CounterMode,source:string):Co
  for(const request of counterRequests(id,mode)){
   const order:CounterOrder={request,amount:0,total:request.kind==='rolls'?0:null,miss:null};
   for(let amount=request.kind==='rolls'?8:4;amount>=1;amount--){
-   const price=quote(work,request,amount);
+   const price=quoteCounter(work,request,amount);
    if(!price)return fail('delivery');
    const answer=parsed.decide({request,amount,total:price.total});
    if(!answer)return fail('delivery');

@@ -98,6 +98,94 @@ def correct_visible_order(page, get, bakery):
         page.set_viewport_size(viewport)
 
 
+def guest_reports(page, view, job, lang, out, source):
+    """Reproduce real differences in the two rules, without mutating a save."""
+    before = saved(page)
+    bakery = job == 'bakery-price'
+    open_reports = view.get_by_test_id('counter-reports-open')
+    expect(open_reports).to_be_in_viewport(ratio=.98)
+    open_reports.click()
+    reports = view.get_by_test_id('counter-reports')
+    get = reports.get_by_test_id
+    amount = get('report-amount')
+    compare = get('report-compare')
+    proof = get('report-proof')
+    following = get('report-next')
+    expect(reports.locator('code').last).to_have_text(source)
+    expect(amount).to_be_focused()
+    # Inspect every ticket and reveal the hint. No attempt, score or next step.
+    for ticket in reports.locator('[data-testid^="report-ticket-"]').all():
+        ticket.click()
+        assert active_contrast(ticket) >= 4.5
+    get('report-hint').click()
+    expect(amount).to_have_value('')
+    expect(compare).to_be_disabled()
+    expect(following).to_have_count(0)
+    for bad in ('0', '9' if bakery else '5', '1.1', '-2', 'x'):
+        amount.fill(bad)
+        amount.press('Enter')
+        expect(compare).to_be_disabled()
+        expect(proof).to_have_attribute('data-status','ready')
+    get('report-hint').click()
+    get('report-ticket-2' if bakery else 'report-ticket-1').click()
+    amount.fill('1')
+    amount.press('Enter')
+    expect(proof).to_have_attribute('data-status','same')
+    expect(amount).to_be_focused()
+    expect(following).to_have_count(0)
+    expect(compare).to_be_disabled()
+    viewport = page.viewport_size
+    try:
+        tickets = ([(2,6), (6,2), (1,4), (12,8), (4,1), (10,6)] if bakery else
+                   [(1,2), (4,3), (7,2), (4,1), (10,2), (8,3)])
+        for index, (ticket, number) in enumerate(tickets):
+            if index == 1:
+                page.set_viewport_size({'width':390,'height':844})
+            elif index == 2:
+                page.set_viewport_size({'width':320,'height':568})
+            elif index == 3:
+                page.set_viewport_size({'width':844,'height':390})
+            elif index == 4:
+                page.set_viewport_size(viewport)
+            assert reports.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            get(f'report-ticket-{ticket}').click()
+            expect(amount).to_be_focused()
+            amount.fill(str(number))
+            expect(proof).to_have_attribute('data-status','ready')
+            expect(following).to_have_count(0)
+            amount.press('Enter')
+            expect(proof).to_have_attribute('data-status','found')
+            expect(following).to_be_focused()
+            expect(following).to_be_in_viewport(ratio=.98)
+            expect(amount).to_be_disabled()
+            if index == 0:
+                assert proof.locator('code').all_inner_texts() == (
+                    ['10000 + 500 < 10500', '10500 - 500 >= 10000'] if bakery else
+                    ['2 + 0 + 1 < 3', '0 + 1 + 2 <= 3'])
+            assert reports.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            assert not re.search('[가-힣]', reports.inner_text()) or lang == 'ko'
+            if index in (0,2,5):
+                page.screenshot(path=str(out / f'{lang}-{job}-report-{index+1}.png'),animations='disabled')
+            if index in (2,5):
+                expect(get('report-score')).to_contain_text('2 / 3' if index == 2 else '3 / 3')
+            following.press('Enter')
+            expect(amount).to_be_focused()
+            expect(amount).to_have_value('')
+            expect(compare).to_be_disabled()
+            expect(following).to_have_count(0)
+            expect(proof).to_have_attribute('data-status','ready')
+        expect(reports).to_have_attribute('data-report','strict')
+    finally:
+        page.set_viewport_size(viewport)
+    get('reports-back').click()
+    expect(open_reports).to_be_focused()
+    expect(view.get_by_test_id('counter-rule')).to_have_value(source)
+    expect(view.get_by_test_id('counter-result')).to_have_attribute('data-status','passed')
+    after = saved(page)
+    for key in ['gameplay', 'credits', 'xp', 'machines']:
+        assert before[key] == after[key], key
+
+
 def exercise_counter(page, view, job, lang, out, *, demo=False):
     original = saved(page)
     bakery = job == 'bakery-price'
@@ -116,6 +204,7 @@ def exercise_counter(page, view, job, lang, out, *, demo=False):
     expect(get('counter-run')).to_be_disabled()
     expect(get('counter-restore')).to_have_count(0)
     expect(get('counter-ticket')).to_have_count(3)
+    expect(get('counter-reports-open')).to_have_count(0)
     # Every order is inspectable without running, filling in or saving a rule.
     get('counter-batch-4').click()
     expect(get('counter-ticket')).to_have_count(3 if bakery else 1)
@@ -249,6 +338,7 @@ def exercise_counter(page, view, job, lang, out, *, demo=False):
     assert not re.search('[가-힣]', desk.inner_text()) or lang == 'ko'
     assert desk.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
     page.screenshot(path=str(out / f'{lang}-{job}-counter-perfect.png'), animations='disabled')
+    guest_reports(page, view, job, lang, out, extra)
     compact_counter(page, view, extra, demo)
     get('counter-regular').click()
     expect(rule).to_have_value(standard)
